@@ -141,6 +141,19 @@ class WarmValidator:
         with self._lock:
             self._holder.stop()
 
+    def status(self) -> dict:
+        """A snapshot for diagnostics (best effort: it does not wait for a check that is running)."""
+        worker = self._holder.worker
+        with self._cache_lock:
+            cached = len(self._cache)
+        return {
+            "python": self._python,
+            "running": worker is not None and worker.alive(),
+            "requests": worker.requests if worker is not None else 0,
+            "cached_results": cached,
+            "timeout_s": self._timeout,
+        }
+
     # -- internals ---------------------------------------------------------
     def _warm(self) -> None:
         with self._lock, contextlib.suppress(_StartFailed):  # a failure is reported to the next real check

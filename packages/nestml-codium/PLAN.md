@@ -54,7 +54,10 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
 11. Browser tests: DONE. `pnpm e2e` (`ui/e2e/`, `playwright-core`) drives Save, Open…, Library…, the findings panel and
    dark/light contrast (caret, tooltips, buttons) in headless Chromium: 60 checks, about 15 s, mutation-checked.
    Also: Prettier (120 columns) for the UI, `favicon.svg`.
-   NEXT: `get_nestml_environment` for the MCP server, then the other gaps in `LIMITATIONS.md`.
+12. `get_nestml_environment` MCP tool: DONE (`workbench/environment.py`, `WarmValidator.status()`,
+   `WorkbenchCore.environment()`, `WorkbenchLauncher.running`). It checks that the validator's interpreter can
+   import both NESTML and this package.
+   NEXT: the other gaps in `LIMITATIONS.md`.
 
 Differences from the first plan: `knowledge/` is a static vocabulary only (no docs fetching), `generate/` is
 not built, the API has no `/api/history` diff view in the UI, and `Backend` has only the HTTP implementation.

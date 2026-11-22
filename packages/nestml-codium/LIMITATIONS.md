@@ -96,7 +96,10 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **`get_ui_state` is only as fresh as the last interaction.** The page posts state on cursor or text
   changes; before that, it returns `{}`.
 - **The editor server never shuts down** while the MCP process lives (daemon thread, no idle timeout).
-- **Missing tools:** `get_nestml_environment`, `explain_error`, `generate_code`, `search_docs`.
+- **Missing tools:** `explain_error`, `generate_code`, `search_docs`.
+- **`NESTML_PYTHON` must have this package too.** The validator runs `python -m nestml_codium.validate.worker` in
+  that interpreter, so it needs `nestml-codium` installed as well as NESTML; an interpreter with only NESTML fails
+  with "No module named 'nestml_codium'". `get_nestml_environment` reports this as `ready: false` with a reason.
 - **Stdio only.** No HTTP transport for MCP.
 
 ## Environment

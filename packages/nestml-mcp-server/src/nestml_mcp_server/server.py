@@ -12,6 +12,7 @@ from nestml_mcp_server.server_models import register_models
 from nestml_mcp_server.server_workbench import register_workbench
 
 INSTRUCTIONS = """NESTML Codium: write, check and edit NESTML (.nestml) neuron and synapse models.
+Start with get_nestml_environment: it says whether NESTML is usable and how many models exist.
 Workflow: draft code, run check_code until `ok` is true, then save_model (a new version each time; pass
 base_version to avoid overwriting concurrent edits). Use search_syntax for keywords, blocks, units and
 built-ins. fetch_model_library downloads the official NESTML models from GitHub once; then browse them with

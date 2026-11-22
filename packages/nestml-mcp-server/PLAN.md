@@ -30,10 +30,13 @@ Thin MCP glue over `nestml-codium`, mirroring `nest-mcp-server` in `../nest-mcp-
   `server.py`, `.mcp.json`. 7 in-memory-client tests.
 - DONE: `server_library.py` with `fetch_model_library` (network, GitHub), `list_library_models`,
   `get_library_model`, `import_library_model`; 4 tests with an injected fake downloader.
-- NOT built: `get_nestml_environment`, `explain_error`, `generate_code`, `search_docs`, docs resources,
+- DONE: `get_nestml_environment` (in `server_workbench.py`; the report is built by the engine's
+  `workbench/environment.py`): NESTML version and whether the validator can run (`ready`, `problem`), workspace and
+  library folders with counts, validator state, limits, and whether the browser editor is running. The agent
+  instructions say to call it first. 2 MCP tests plus 6 engine tests.
+- NOT built: `explain_error`, `generate_code`, `search_docs`, docs resources,
   `server_app.py` (MCP App page and `workbench_*` app-only tools), `server_generate.py`.
-- NEXT: `get_nestml_environment` (NESTML version, interpreter), then the MCP App path once the UI is
-  verified in a browser.
+- NEXT: pick from `LIMITATIONS.md` (a "Fetch from GitHub" editor button, a code-generation check, the MCP App path).
 - The instructions text in `server.py` mentions only tools that exist; update it when adding new ones.
 
 ## Verification

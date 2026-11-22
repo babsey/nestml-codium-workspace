@@ -78,3 +78,21 @@ def test_search_syntax(server):
     result = call(server, "search_syntax", query="equ")  # list results: one content block per item
     labels = [json.loads(block.text)["label"] for block in result.content]
     assert "equations" in labels
+
+
+def test_the_environment_tool_describes_the_setup(tmp_path):
+    server = create_server(tmp_path / "ws", tmp_path / "lib")  # explicit folders: never the user's real ones
+    env = data(call(server, "get_nestml_environment"))
+    assert env["nestml"]["ready"] is True and env["nestml"]["version"]
+    assert env["workspace"] == {"dir": str(tmp_path / "ws"), "models": 0}
+    assert env["library"]["total"] == 0 and env["editor"] == {"running": False}
+    call(server, "save_model", model_id="iaf", code=GOOD)
+    assert data(call(server, "get_nestml_environment"))["workspace"]["models"] == 1
+    call(server, "edit_model", model_id="iaf")
+    assert data(call(server, "get_nestml_environment"))["editor"] == {"running": True}
+
+
+def test_the_instructions_say_to_start_with_the_environment_tool():
+    from nestml_mcp_server.server import INSTRUCTIONS
+
+    assert INSTRUCTIONS.index("get_nestml_environment") < INSTRUCTIONS.index("check_code")

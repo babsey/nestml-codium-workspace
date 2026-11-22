@@ -23,6 +23,18 @@ def register_workbench(mcp: MCPServer, core: WorkbenchCore, launcher: WorkbenchL
 
     @mcp.tool()
     @tool_guard
+    def get_nestml_environment() -> dict:
+        """Describe the setup. Call this first.
+
+        Returns: nestml (installed version, the Python it runs in, `ready`, and a `problem` text if it cannot be
+        used, in which case check_code will fail), workspace and library (folder and how many models each holds),
+        validator (whether its worker is running), limits (largest code accepted), and editor (whether the browser
+        editor is running). An empty library means fetch_model_library has not been run yet.
+        """
+        return {**core.environment(), "editor": {"running": launcher.running}}
+
+    @mcp.tool()
+    @tool_guard
     def get_ui_state() -> dict:
         """What the user currently has open in the editor: model_id, version, cursor_line, selection."""
         return core.ui_state

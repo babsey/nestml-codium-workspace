@@ -16,6 +16,7 @@ from nestml_codium.library.fetch import (
     read_library_model,
 )
 from nestml_codium.validate.warm import WarmValidator
+from nestml_codium.workbench.environment import describe
 
 UI_STATE_KEYS = ("model_id", "version", "cursor_line", "selection")
 
@@ -57,6 +58,10 @@ class WorkbenchCore:
     # -- checks ----------------------------------------------------------
     def check(self, code: str) -> list[Finding]:
         return self.validator.check(code)
+
+    def environment(self) -> dict:
+        """What is installed and where things live (see ``workbench/environment.py``)."""
+        return describe(self)
 
     def warm_up(self) -> None:
         """Start the validator in the background (the editor does this at startup)."""

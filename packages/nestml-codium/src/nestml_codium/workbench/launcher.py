@@ -27,6 +27,10 @@ class WorkbenchLauncher:
         self._server: uvicorn.Server | None = None
         self._lock = threading.Lock()
 
+    @property
+    def running(self) -> bool:
+        return self._server is not None
+
     def _ensure_started(self) -> int:
         with self._lock:
             if self._server is None:
