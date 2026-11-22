@@ -1,0 +1,18 @@
+# nestml-codium
+
+Engine, HTTP API and browser editor. The root `CLAUDE.md` has the commands and workspace-wide gotchas.
+
+## Layout (`src/nestml_codium/`)
+- `core/` - findings shape, versioned `Workspace` (atomic saves via temp file + `os.link`, `base_version` conflicts).
+- `validate/` - `warm.py` (long-lived worker, JSON lines, SHA-256 cache), `worker.py`, `generation.py` + `generate_worker.py` (code-generation check, `python_standalone` target).
+- `workbench/` - `core.py` (`WorkbenchCore`, the one place logic lives), `api.py` (Starlette routes), `environment.py`, `static/` (committed UI build).
+- `library/` - fetch of `nest/nestml` models (GitHub hosts allowlisted, `.nestml` files only).
+- `ui/` - TypeScript source, vitest tests in `test/`, Playwright browser tests in `e2e/`.
+
+## Rules
+- New behaviour goes into `WorkbenchCore` first, then a thin route in `api.py`, then the MCP tool if agents need it.
+- Every API route is wrapped in `guarded` (loopback only, bearer token, Host/Origin checks). Test the 401 path.
+- Blocking work in a route runs through `run_in_threadpool`.
+- Generation verdicts: `generated`, `model_errors` (a logged ERROR), `inconclusive` (target crash, never reported as a model error), `timeout`, `internal`.
+- Tests: `tests/` for Python; add a unit test in `ui/test/` and a check in `ui/e2e/` for UI behaviour. Run `pnpm e2e` after UI changes.
+- Update `LIMITATIONS.md` when a limit changes, and `PLAN.md` / `THINGS_TO_KNOW.md` when design or usage changes.
