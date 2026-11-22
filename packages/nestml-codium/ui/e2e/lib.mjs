@@ -68,6 +68,24 @@ const freePort = () =>
     });
   });
 
+/** Resolve once something accepts TCP connections on the port (the URL is printed slightly before that). */
+async function waitForPort(port, timeoutMs = 30_000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const open = await new Promise((resolve) => {
+      const socket = net.connect(port, "127.0.0.1");
+      socket.once("connect", () => {
+        socket.destroy();
+        resolve(true);
+      });
+      socket.once("error", () => resolve(false));
+    });
+    if (open) return;
+    if (Date.now() > deadline) throw new Error(`nothing listened on port ${port} within ${timeoutMs / 1000} s`);
+    await sleep(100);
+  }
+}
+
 /** Start a throw-away `nestml-codium` on a free port with its own empty workspace and library folders. */
 export async function startServer() {
   const dirs = {
@@ -104,6 +122,7 @@ export async function startServer() {
     });
   });
   const parsed = new URL(url);
+  await waitForPort(Number(parsed.port));
   return {
     base: parsed.origin,
     token: parsed.searchParams.get("t"),
@@ -135,11 +154,14 @@ export const pageUrl = (server, model) =>
 
 export const BROKEN_MODEL = "model broken:\n    state:\n        V_m mV = -70 mV\n    update:\n        V_m = zzz\n";
 
-/** A model whose code has an error (an unknown name), saved once under the id "broken". */
-export async function seedBroken(server) {
+/** Save a model once under this id (nothing happens if it already exists). */
+export async function seedModel(server, id, code) {
   const known = (await api(server, "/api/models")).data.map((m) => m.id);
-  if (!known.includes("broken")) await api(server, "/api/save", { id: "broken", code: BROKEN_MODEL });
+  if (!known.includes(id)) await api(server, "/api/save", { id, code });
 }
+
+/** A model whose code has an error (an unknown name), saved once under the id "broken". */
+export const seedBroken = (server) => seedModel(server, "broken", BROKEN_MODEL);
 
 // -- page helpers -------------------------------------------------------------------------------
 export const docText = (page) =>

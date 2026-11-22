@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Finding } from "../src/api";
-import { displayPosition, matchesFilter, sortFindings, summarize, summaryText, wordRange } from "../src/findings-model";
+import {
+  displayPosition,
+  matchesFilter,
+  sortBySeverity,
+  sortFindings,
+  summarize,
+  summaryText,
+  wordRange,
+} from "../src/findings-model";
 
 const f = (severity: Finding["severity"], line?: number, column?: number, message = "m"): Finding => ({
   severity,
@@ -83,5 +91,24 @@ describe("wordRange", () => {
     expect(wordRange("ab ", 99)).toEqual([2, 3]);
     expect(wordRange("", 4)).toEqual([0, 0]);
     expect(wordRange("abc", -3)).toEqual([0, 3]);
+  });
+});
+
+describe("sortBySeverity", () => {
+  it("puts errors before warnings before info, each group in document order", () => {
+    const input = [f("warning", 1, 0), f("error", 9, 4), f("info", 2, 0), f("warning", 3, 0), f("error", 7, 8)];
+    expect(sortBySeverity(input).map((x) => [x.severity, x.line])).toEqual([
+      ["error", 7],
+      ["error", 9],
+      ["warning", 1],
+      ["warning", 3],
+      ["info", 2],
+    ]);
+  });
+
+  it("does not modify its input", () => {
+    const input = [f("warning", 1), f("error", 5)];
+    sortBySeverity(input);
+    expect(input.map((x) => x.severity)).toEqual(["warning", "error"]);
   });
 });

@@ -25,6 +25,7 @@ def test_an_empty_setup_is_described(tmp_path):
     assert env["library"] == {"dir": str(tmp_path / "lib"), "total": 0, "by_kind": {}}
     assert env["validator"]["running"] is False and env["validator"]["checks_since_start"] == 0
     assert env["limits"]["max_code_bytes"] == 1_000_000
+    assert env["generation"] == {"target": "python_standalone", "timeout_s": 180, "cached_reports": 0}
 
 
 def test_counts_follow_the_data(tmp_path):

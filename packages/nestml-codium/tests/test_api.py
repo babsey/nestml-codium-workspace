@@ -97,3 +97,43 @@ def test_unknown_api_path_is_a_json_404_not_plain_text(client):
     assert r.status_code == 404 and r.json()["kind"] == "not_found" and "restart" in r.json()["message"]
     assert client.post("/api/does-not-exist", headers=H, json={}).json()["kind"] == "not_found"
     assert client.get("/api/does-not-exist", headers={"Host": H["Host"]}).status_code == 401  # still guarded
+
+
+@pytest.fixture
+def generation_client(tmp_path, monkeypatch):
+    """A client whose core answers generation checks from a fake (the real check is tested in test_generation.py)."""
+    parts = build_parts(tmp_path)
+    calls = []
+
+    def fake(code):
+        calls.append(code)
+        return {"target": "python_standalone", "verdict": "generated", "findings": [], "detail": None, "cached": False}
+
+    monkeypatch.setattr(parts.core, "check_generation", fake)
+    return TestClient(create_app(parts.core, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}"), calls
+
+
+def test_generation_check_over_http_returns_the_report(generation_client):
+    client, calls = generation_client
+    response = client.post("/api/generation", headers=H, json={"code": "model m:\n"})
+    assert response.status_code == 200 and response.json()["ok"] is True
+    assert response.json()["data"]["verdict"] == "generated" and calls == ["model m:\n"]
+
+
+def test_generation_check_is_guarded_and_validates_its_input(generation_client):
+    client, calls = generation_client
+    assert client.post("/api/generation", headers={"Host": H["Host"]}, json={"code": "x"}).status_code == 401
+    assert (
+        client.post("/api/generation", headers={**H, "Origin": "http://evil.com"}, json={"code": "x"}).status_code
+        == 403
+    )
+    assert client.post("/api/generation", headers=H, json=[1]).status_code == 400
+    assert client.get("/api/generation", headers=H).status_code in (404, 405)  # POST only
+    assert calls == []  # none of the rejected requests reached the check
+
+
+def test_generation_check_turns_bad_code_into_a_400(tmp_path):
+    parts = build_parts(tmp_path)  # the real check: it rejects a non-string before starting any process
+    client = TestClient(create_app(parts.core, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}")
+    response = client.post("/api/generation", headers=H, json={"code": 123})
+    assert response.status_code == 400 and response.json()["kind"] == "invalid"

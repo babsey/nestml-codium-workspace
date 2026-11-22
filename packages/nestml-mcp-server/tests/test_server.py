@@ -97,3 +97,40 @@ def test_the_instructions_say_to_start_with_the_environment_tool():
     from nestml_mcp_server.server import INSTRUCTIONS
 
     assert INSTRUCTIONS.index("get_nestml_environment") < INSTRUCTIONS.index("check_code")
+
+
+UNIT_ERROR = (
+    "model unit_error:\n    state:\n        V_m mV = -70 mV\n    parameters:\n        tau_m ms = 10 ms\n"
+    "    equations:\n        V_m' = -V_m\n    update:\n        integrate_odes()\n"
+)
+
+
+def test_check_generation_finds_what_check_code_cannot(server):
+    assert data(call(server, "check_code", code=UNIT_ERROR))["ok"] is True  # parses and passes every semantic check
+    report = data(call(server, "check_generation", code=UNIT_ERROR))
+    assert report["verdict"] == "model_errors" and report["target"] == "python_standalone"
+    errors = [f for f in report["findings"] if f["severity"] == "error"]
+    assert len(errors) == 1 and "inconsistent units" in errors[0]["message"] and errors[0]["line"] == 7
+
+
+def test_check_generation_works_on_a_saved_model_and_a_good_one(server):
+    call(server, "save_model", model_id="iaf", code=GOOD)
+    report = data(call(server, "check_generation", model_id="iaf"))
+    assert report["verdict"] == "generated" and report["cached"] is False
+    again = data(call(server, "check_generation", code=GOOD))  # the same text: answered from the cache
+    assert again["cached"] is True
+
+
+def test_check_generation_needs_exactly_one_of_model_or_code(server):
+    both = call(server, "check_generation", model_id="iaf", code=GOOD)
+    neither = call(server, "check_generation")
+    assert both.is_error and "exactly one" in both.content[0].text
+    assert neither.is_error and "exactly one" in neither.content[0].text
+    assert call(server, "check_generation", model_id="nope").is_error  # unknown model: a readable error
+
+
+def test_the_instructions_explain_the_generation_verdicts():
+    from nestml_mcp_server.server import INSTRUCTIONS
+
+    assert "check_generation" in INSTRUCTIONS and "inconclusive" in INSTRUCTIONS
+    assert INSTRUCTIONS.index("check_code") < INSTRUCTIONS.index("check_generation")

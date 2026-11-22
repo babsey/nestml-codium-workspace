@@ -104,5 +104,6 @@ def describe(core: WorkbenchCore) -> dict:
             "cached_results": status["cached_results"],
             "timeout_s": status["timeout_s"],
         },
+        "generation": core.generation.status(),
         "limits": {"max_code_bytes": MAX_BYTES},
     }

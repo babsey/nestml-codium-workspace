@@ -18,6 +18,11 @@ export function sortFindings(items: readonly Finding[]): Finding[] {
   );
 }
 
+/** Errors first, then warnings, then info; each group in document order. For lists where the errors matter most. */
+export function sortBySeverity(items: readonly Finding[]): Finding[] {
+  return sortFindings(items).sort((a, b) => RANK[a.severity] - RANK[b.severity]); // sort is stable: positions stay
+}
+
 export function summarize(items: readonly Finding[]): Counts {
   const counts: Counts = { error: 0, warning: 0, info: 0, total: items.length };
   for (const f of items) counts[f.severity] += 1;

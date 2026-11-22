@@ -34,8 +34,27 @@ Things that do not work, or work only partly, as of the first version. Each is v
   `refr_t' = -1000 ms / s` (a countdown 1000x too fast) produces no message at all, and only simulating the model
   reveals it. "Validates cleanly" therefore does not mean "behaves correctly" (see THINGS_TO_KNOW for how to
   simulate a model without compiling NEST). Findings have no `suggestion` yet.
-- **Valid is not the same as generatable.** pynestml accepted `V_m += spikes * 1 mV / (1 / s)` without any message,
-  yet the Python target produced no code for it. The editor only checks parsing and semantics, not code generation.
+- **Valid is not the same as generatable; the generation check covers part of that gap.** The live check only parses
+  and checks semantics, so it accepts models NESTML will not generate code for (an ODE with mismatched units,
+  `V_m += spikes * 1 mV / (1 / s)`). The on-demand generation check ("Check generation" in the editor,
+  `check_generation` over MCP, `POST /api/generation`) asks NESTML to generate code and reports those. It has
+  limits you should know:
+  - **It uses NESTML's Python target, not NEST's.** NEST code is never generated (that needs NEST and a compiler),
+    so a problem that only appears in NEST's templates is invisible, and a "generated" verdict means "accepted by
+    NESTML's analysis and by the Python target", not "will build in NEST".
+  - **The Python target fails on many valid models.** Measured on NESTML 9.0.1 over the 40 official models: 25 of
+    30 neurons generate; all 10 synapses and 5 neurons crash the target (`UndefinedError`, "Synapses only support
+    one spiking input port"). Those are reported as `inconclusive`, never as errors, because no model error was
+    logged. So for synapses the check can only find errors, never confirm a model.
+  - **Only errors NESTML logs are model errors.** If a model is wrong in a way NESTML does not notice, it
+    generates fine (the first `iaf_psc_delta` example generated in 9.x despite a 1000x-too-fast timer).
+  - **Slow and heavy:** about 2 s for a small model, a median of 5 s over the official models, 48 s for the worst,
+    one CPU-heavy process per call, one at a time (others queue), 180 s timeout. Not run while typing.
+  - **Results are cached in memory** (32 reports, by hash of the text); failures of the check itself are not.
+  - **No position for some errors** (for example "No free-standing physical units allowed (s)"), and NESTML adds
+    warnings such as "Input block not defined!" that are normal for small models.
+  - **The editor shows it in a dialog**, separate from the live findings panel, which keeps saying "No problems"
+    for a model the generation check rejects (that difference is the point, but it can surprise).
 - **Duplicate messages are collapsed** by (severity, text, line, column); pynestml often reports the same
   problem twice.
 - **Columns are 0-based, lines are 1-based**, as pynestml reports them. The editor underlines one character
@@ -75,8 +94,9 @@ Things that do not work, or work only partly, as of the first version. Each is v
   (`~/.local/share/nestml-codium/models` by default). There is no "open a `.nestml` from disk".
 - **The editor starts with a sample neuron** until a model is opened, and the model-id box defaults to
   `my_neuron`; saving without changing it creates or versions that id.
-- **Browser coverage is headless Chromium only, and opt-in.** `pnpm e2e` (60 checks) drives the Save, Open… and
-  Library… dialogs, the findings panel and the dark/light contrast of the caret, tooltips and buttons. It is not
+- **Browser coverage is headless Chromium only, and opt-in.** `pnpm e2e` (95 checks) drives the Save, Open… and
+  Library… dialogs, the findings panel, the code generation check (with real NESTML) and the dark/light contrast
+  of the caret, tooltips, buttons and secondary text. It is not
   run automatically (there is no CI) and needs a Chromium on the machine. Firefox, Safari, touch input and screen
   readers were not tried (the markup has ARIA labels, untested with a real screen reader). Not covered by it:
   the phone-width layout (only screenshots were looked at), completion/hover content beyond readability, the
@@ -96,7 +116,8 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **`get_ui_state` is only as fresh as the last interaction.** The page posts state on cursor or text
   changes; before that, it returns `{}`.
 - **The editor server never shuts down** while the MCP process lives (daemon thread, no idle timeout).
-- **Missing tools:** `explain_error`, `generate_code`, `search_docs`.
+- **Missing tools:** `explain_error`, `generate_code` (actually writing NEST code to disk; `check_generation` only
+  checks that NESTML can generate), `search_docs`.
 - **`NESTML_PYTHON` must have this package too.** The validator runs `python -m nestml_codium.validate.worker` in
   that interpreter, so it needs `nestml-codium` installed as well as NESTML; an interpreter with only NESTML fails
   with "No module named 'nestml_codium'". `get_nestml_environment` reports this as `ready: false` with a reason.

@@ -14,6 +14,14 @@
       <button id="library" type="button" class="secondary">Library…</button>
       <input id="model-id" value="my_neuron" aria-label="Model id" spellcheck="false" />
       <button id="save" type="button">Save (Ctrl+S)</button>
+      <button
+        id="generation"
+        type="button"
+        class="secondary"
+        title="Ask NESTML to generate code for this model (a few seconds)"
+      >
+        Check generation
+      </button>
       <span id="status" role="status"></span>
       <button id="findings-pill" type="button" class="pill idle" aria-label="Findings summary">Not checked</button>
     </header>
@@ -62,6 +70,15 @@
       <div class="actions">
         <button id="library-cancel" type="button" class="secondary">Cancel</button>
         <button id="library-confirm" type="button">Load</button>
+      </div>
+    </dialog>
+    <dialog id="generation-dialog" aria-labelledby="generation-title">
+      <h2 id="generation-title">Code generation check</h2>
+      <p id="generation-headline" class="headline" role="status"></p>
+      <p id="generation-explanation" class="hint"></p>
+      <ul id="generation-findings" aria-label="Findings of the generation check"></ul>
+      <div class="actions">
+        <button id="generation-close" type="button" class="secondary">Close</button>
       </div>
     </dialog>
     <script type="module" src="app.js"></script>

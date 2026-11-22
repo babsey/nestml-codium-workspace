@@ -15,6 +15,7 @@ from nestml_codium.library.fetch import (
     list_library,
     read_library_model,
 )
+from nestml_codium.validate.generation import GenerationChecker
 from nestml_codium.validate.warm import WarmValidator
 from nestml_codium.workbench.environment import describe
 
@@ -32,6 +33,7 @@ class WorkbenchCore:
         self.workspace = workspace
         self.python = python
         self.validator = WarmValidator(python)  # one long-lived pynestml process, started on first use
+        self.generation = GenerationChecker(python)  # one process per call: generating code takes seconds
         self.library_dir = Path(library_dir) if library_dir else default_library_dir()
         self._getter = getter  # injectable so tests never touch the network
         self.ui_state: dict = {}
@@ -58,6 +60,10 @@ class WorkbenchCore:
     # -- checks ----------------------------------------------------------
     def check(self, code: str) -> list[Finding]:
         return self.validator.check(code)
+
+    def check_generation(self, code: str) -> dict:
+        """Ask NESTML to generate code for the model: finds problems that ``check`` cannot see (slow, on demand)."""
+        return self.generation.check(code)
 
     def environment(self) -> dict:
         """What is installed and where things live (see ``workbench/environment.py``)."""

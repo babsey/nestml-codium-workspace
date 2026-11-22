@@ -36,7 +36,9 @@ Thin MCP glue over `nestml-codium`, mirroring `nest-mcp-server` in `../nest-mcp-
   instructions say to call it first. 2 MCP tests plus 6 engine tests.
 - NOT built: `explain_error`, `generate_code`, `search_docs`, docs resources,
   `server_app.py` (MCP App page and `workbench_*` app-only tools), `server_generate.py`.
-- NEXT: pick from `LIMITATIONS.md` (a "Fetch from GitHub" editor button, a code-generation check, the MCP App path).
+- DONE: `check_generation` (in `server_models.py`): asks NESTML to generate code for saved or unsaved text and returns
+  a verdict (generated / model_errors / inconclusive / timeout / internal); the agent instructions explain it.
+- NEXT: pick from `LIMITATIONS.md` (a "Fetch from GitHub" editor button, the MCP App path).
 - The instructions text in `server.py` mentions only tools that exist; update it when adding new ones.
 
 ## Verification

@@ -52,7 +52,7 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    the official model exactly. The validator now reports silent unit scale factors as `IMPLICIT_UNIT_FACTOR`
    warnings, and `test_examples` requires examples to be free of warnings (3 new tests).
 11. Browser tests: DONE. `pnpm e2e` (`ui/e2e/`, `playwright-core`) drives Save, Open…, Library…, the findings panel and
-   dark/light contrast (caret, tooltips, buttons) in headless Chromium: 60 checks, about 15 s, mutation-checked.
+   dark/light contrast (caret, tooltips, buttons) in headless Chromium (now 95 checks, about 25 s, mutation-checked).
    Also: Prettier (120 columns) for the UI, `favicon.svg`.
 12. `get_nestml_environment` MCP tool: DONE (`workbench/environment.py`, `WarmValidator.status()`,
    `WorkbenchCore.environment()`, `WorkbenchLauncher.running`). It checks that the validator's interpreter can
@@ -63,11 +63,18 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    `get_log()`). New `test_example_simulation.py` (8 tests that generate Python code with NESTML and simulate the
    example; 7 fail on the old broken example). DECIDED: the supported floor is `NESTML>=9.0` (the example cannot be
    generated on NESTML 8); the wheel requires `nestml>=9.0`, the installer refuses 8.x, and 9.0.0 and 9.0.1 both pass
-   all 101 tests.
+   all 101 tests (135 after step 15).
 14. `supported` / `warning` in the environment report: DONE. `get_nestml_environment` now flags an interpreter whose
    NESTML is older than 9.0 (`NESTML_PYTHON` can bypass the installer's floor) without claiming the validator cannot
    run (`ready` is unchanged); unknown versions are `null`, not unsupported. A test keeps `MIN_NESTML` equal to the
    requirement in `pyproject.toml`. Checked with a real interpreter that has NESTML 8.3.0.
+15. Code generation check: DONE. `validate/generate_worker.py` (classify: generated / model_errors / inconclusive),
+   `validate/generation.py` (process per call, process-group kill on timeout, cache), `core.check_generation`,
+   `POST /api/generation`, MCP `check_generation`, environment report, and the editor's "Check generation" dialog
+   (`ui/src/generation.ts`, `dom.ts`). Designed from a measurement over the 40 official models: the Python target
+   cannot generate any official synapse and 5 neurons, so those are `inconclusive`, never errors. Also fixed along the
+   way: secondary text contrast in the light theme (new `--muted`), the e2e harness racing the server's start.
+   Tests: 22 Python, 12 UI unit, 12 browser checks for the dialog, 14 theme checks.
    NEXT: the other gaps in `LIMITATIONS.md`.
 
 Differences from the first plan: `knowledge/` is a static vocabulary only (no docs fetching), `generate/` is

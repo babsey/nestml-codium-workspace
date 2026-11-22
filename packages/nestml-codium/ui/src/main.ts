@@ -8,6 +8,7 @@ import { tags as t } from "@lezer/highlight";
 import { ApiError, Backend, Finding, HttpBackend } from "./api";
 import { wordRange } from "./findings-model";
 import { FindingsPanel } from "./findings-panel";
+import { GenerationDialog } from "./generation";
 import { nestml } from "./nestml-language";
 
 const highlight = HighlightStyle.define([
@@ -73,6 +74,30 @@ const panel = new FindingsPanel(
   },
   jumpTo,
 );
+
+const generation = new GenerationDialog(
+  {
+    dialog: $<HTMLDialogElement>("generation-dialog"),
+    headline: $("generation-headline"),
+    explanation: $("generation-explanation"),
+    list: $("generation-findings"),
+    close: $<HTMLButtonElement>("generation-close"),
+    trigger: $<HTMLButtonElement>("generation"),
+  },
+  jumpTo,
+  (message) => status(message),
+);
+
+async function runGeneration() {
+  if (generation.isRunning) return;
+  const code = view.state.doc.toString();
+  generation.start();
+  try {
+    generation.show(await backend.generation(code), view.state.doc.toString() !== code);
+  } catch (e) {
+    generation.fail((e as Error).message);
+  }
+}
 
 const checker = linter(
   async (view) => {
@@ -281,6 +306,7 @@ $("library").onclick = () => void showLibraryDialog().catch((e: Error) => status
 $("library-confirm").onclick = () => void loadFromLibrary().catch((e: Error) => status(`library failed: ${e.message}`));
 $("library-cancel").onclick = () => libraryDialog.close();
 $("save").onclick = () => void save();
+$("generation").onclick = () => void runGeneration();
 void refreshModels().then(() => {
   const id = params.get("model");
   if (id) {

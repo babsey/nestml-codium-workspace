@@ -89,6 +89,11 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         data = await body(request)
         return _ok(core.save(data.get("id", ""), data.get("code", ""), _opt_int(data.get("base_version"))))
 
+    async def generation(request: Request) -> Response:
+        data = await body(request)
+        # seconds of work in another process: wait for it in a thread so the server keeps answering
+        return _ok(await run_in_threadpool(core.check_generation, data.get("code", "")))
+
     async def library(request: Request) -> Response:
         return _ok(core.library(request.query_params.get("kind")))
 
@@ -120,6 +125,7 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         Route("/api/library", guarded(library)),
         Route("/api/library/{kind}/{name}", guarded(library_model)),
         Route("/api/check", guarded(check), methods=["POST"]),
+        Route("/api/generation", guarded(generation), methods=["POST"]),
         Route("/api/save", guarded(save), methods=["POST"]),
         Route("/api/completions", guarded(completions)),
         Route("/api/hover", guarded(hover)),

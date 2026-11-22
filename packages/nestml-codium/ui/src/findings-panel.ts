@@ -1,5 +1,6 @@
 import type { Finding } from "./api";
-import { Counts, Filter, displayPosition, matchesFilter, sortFindings, summarize, summaryText } from "./findings-model";
+import { ICON, el, findingRow } from "./dom";
+import { Counts, Filter, matchesFilter, sortFindings, summarize, summaryText } from "./findings-model";
 
 export interface PanelElements {
   state: HTMLElement; // "Checking…" / "Up to date" (a status region)
@@ -10,23 +11,11 @@ export interface PanelElements {
 }
 
 type Phase = "idle" | "checking" | "done" | "failed";
-const ICON = { error: "✖", warning: "▲", info: "ℹ" } as const;
 const FILTER_EMPTY: Record<Filter, string> = {
   all: "No problems found",
   error: "No errors",
   warning: "No warnings",
 };
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text; // textContent only: messages come from the server and model code
-  return node;
-}
 
 /** The findings panel and the header pill. It only shows what it is given; main.ts decides when to check. */
 export class FindingsPanel {
@@ -131,26 +120,9 @@ export class FindingsPanel {
     if (this.phase !== "failed" && this.phase !== "idle" && shown.length === 0) {
       rows.push(el("li", "notice ok", `✓ ${FILTER_EMPTY[this.filter]}`));
     }
-    for (const f of shown) rows.push(this.row(f));
+    for (const f of shown) rows.push(findingRow(f, this.onSelect));
     this.els.list.replaceChildren(...rows);
     this.els.list.toggleAttribute("aria-busy", this.phase === "checking");
-  }
-
-  private row(f: Finding): HTMLElement {
-    const li = el("li");
-    const button = el("button", `finding ${f.severity}`);
-    button.type = "button";
-    button.title = f.code;
-    button.append(
-      el("span", "sev", ICON[f.severity]),
-      el("span", "sr-only", f.severity),
-      el("span", "where", displayPosition(f)),
-      el("span", "msg", f.message),
-      el("span", "code", f.code),
-    );
-    button.addEventListener("click", () => this.onSelect(f));
-    li.append(button);
-    return li;
   }
 
   private renderPill(counts: Counts): void {

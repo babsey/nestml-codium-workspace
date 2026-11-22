@@ -9,13 +9,14 @@
   --tok-unit: #116329;
   --tok-number: #0a7a8f;
   --tok-string: #0a3069;
-  --tok-comment: #6e7781;
+  --tok-comment: #5a626b;
   --tok-meta: #953800;
   --tok-derivative: #cf222e;
   --tok-operator: #57606a;
   --err: #cf222e;
   --warn: #9a6700;
   --accent-fg: #fff; /* text on an --accent background */
+  --muted: #4b535c; /* secondary UI text: at least 4.5:1 on the page, the panels and hovered rows */
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -35,6 +36,7 @@
     --tok-operator: #9ba5b0;
     --err: #ff7b72;
     --warn: #e3b341;
+    --muted: #9ba5b0;
     --accent-fg: #0d1117; /* the dark-mode accent is light, so white text on it is hard to read */
   }
 }
@@ -118,7 +120,7 @@ dialog .hint {
   margin: 0 0 4px;
   max-width: 300px;
   font-size: 12px;
-  color: var(--tok-comment);
+  color: var(--muted);
 }
 dialog .actions {
   display: flex;
@@ -177,7 +179,7 @@ aside li:hover {
 }
 .state {
   font-size: 12px;
-  color: var(--tok-comment);
+  color: var(--muted);
 }
 .state[data-phase="checking"] {
   color: var(--accent);
@@ -264,7 +266,7 @@ aside li:has(> .finding) {
     Menlo,
     Consolas,
     monospace;
-  color: var(--tok-comment);
+  color: var(--muted);
 }
 .finding .msg {
   grid-column: 1 / -1;
@@ -277,11 +279,11 @@ aside li:has(> .finding) {
     Menlo,
     Consolas,
     monospace;
-  color: var(--tok-comment);
+  color: var(--muted);
 }
 .notice {
   cursor: default;
-  color: var(--tok-comment);
+  color: var(--muted);
 }
 .notice.ok {
   color: var(--tok-unit);
@@ -311,7 +313,7 @@ aside li:has(> .finding) {
   color: var(--warn);
 }
 .pill.idle {
-  color: var(--tok-comment);
+  color: var(--muted);
 }
 .pill.busy {
   opacity: 0.6;
@@ -330,7 +332,7 @@ header #status {
 }
 #editor .cm-gutters {
   background: var(--panel);
-  color: var(--tok-comment);
+  color: var(--muted);
   border-right: 1px solid var(--border);
 }
 #editor .cm-activeLine {
@@ -385,4 +387,36 @@ header #status {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr auto;
   }
+}
+
+/* the code generation check dialog */
+#generation-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+#generation-dialog .headline {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+#generation-dialog .headline[data-tone="running"] {
+  color: var(--accent);
+}
+#generation-dialog .headline[data-tone="ok"] {
+  color: var(--tok-unit);
+}
+#generation-dialog .headline[data-tone="error"],
+#generation-dialog .headline[data-tone="failed"] {
+  color: var(--err);
+}
+#generation-dialog .hint {
+  max-width: none;
+}
+#generation-dialog ul {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  max-height: 40vh;
+  overflow: auto;
+}
+#generation-dialog li {
+  border-radius: 4px;
 }

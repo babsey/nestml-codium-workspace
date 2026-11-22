@@ -25,6 +25,14 @@ export interface LibraryDoc {
   name: string;
   code: string;
 }
+export interface GenerationReport {
+  target: string;
+  verdict: "generated" | "model_errors" | "inconclusive" | "timeout" | "internal";
+  findings: Finding[];
+  detail: string | null;
+  duration_s: number;
+  cached: boolean;
+}
 export interface VersionInfo {
   version: number;
   validated: boolean;
@@ -54,6 +62,7 @@ export interface Backend {
   library(): Promise<LibraryItem[]>;
   libraryModel(kind: string, name: string): Promise<LibraryDoc>;
   check(code: string): Promise<Finding[]>;
+  generation(code: string): Promise<GenerationReport>;
   save(id: string, code: string, baseVersion?: number): Promise<{ id: string; version: number }>;
   completions(prefix: string): Promise<Completion[]>;
   hover(word: string): Promise<string | null>;
@@ -99,6 +108,9 @@ export class HttpBackend implements Backend {
   }
   check(code: string) {
     return this.call<Finding[]>("/api/check", { code });
+  }
+  generation(code: string) {
+    return this.call<GenerationReport>("/api/generation", { code });
   }
   save(id: string, code: string, baseVersion?: number) {
     return this.call<{ id: string; version: number }>("/api/save", { id, code, base_version: baseVersion });

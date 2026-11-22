@@ -1,0 +1,112 @@
+// The code generation check: "Check generation" asks NESTML (for real) to generate code and the dialog explains it.
+import { appendToDoc, check, pageUrl, seedModel, setDoc, sleep, trackProblems } from "./lib.mjs";
+
+const FINE =
+  "model fine:\n    state:\n        V_m mV = -70 mV\n    parameters:\n        tau_m ms = 10 ms\n" +
+  "    equations:\n        V_m' = -V_m / tau_m\n    update:\n        integrate_odes()\n";
+// parses and passes every live check, yet NESTML refuses to generate code: the ODE is mV, not mV / ms
+const UNIT_ERROR = FINE.replace("V_m' = -V_m / tau_m", "V_m' = -V_m").replace("model fine", "model unit_error");
+// valid for NEST; NESTML's Python target cannot handle synapses of this kind (a limitation of the target)
+const SYNAPSE =
+  "model my_static_synapse:\n    parameters:\n        w real = 2.0\n    input:\n        pre_spikes <- spike\n" +
+  "    output:\n        spike\n    onReceive(pre_spikes):\n        emit_spike(w)\n";
+
+export async function generation({ browser, server }) {
+  console.log("\n== Code generation check");
+  await seedModel(server, "unit_error", UNIT_ERROR);
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const problems = trackProblems(page, ["ERR_FAILED"]); // the blocked request below is deliberate
+  const headline = () => page.locator("#generation-headline").innerText();
+  const tone = () => page.locator("#generation-headline").getAttribute("data-tone");
+  const dialogOpen = () => page.locator("#generation-dialog").evaluate((d) => d.open);
+  const run = async () => {
+    await page.locator("#generation").click();
+    await page.waitForSelector("#generation-dialog[open]");
+  };
+  const waitDone = (expected) =>
+    page.waitForFunction(
+      (tones) => tones.includes(document.getElementById("generation-headline").dataset.tone),
+      expected,
+      { timeout: 90_000 },
+    );
+
+  await page.goto(pageUrl(server, "unit_error"));
+  await page.waitForSelector("#findings-pill:has-text('No problems')", { timeout: 60_000 });
+  check("the live check calls the unit error model clean (the reason for this check)", true);
+
+  // -- a model NESTML rejects ---------------------------------------------------------------------
+  await run();
+  check("the dialog opens at once, in a running state", (await tone()) === "running", await headline());
+  check("and the button cannot start a second check", await page.locator("#generation").isDisabled());
+  await waitDone(["error"]);
+  check("NESTML's rejection is reported", (await headline()).includes("rejects this model"), await headline());
+  const errorRows = page.locator("#generation-findings button.finding.error");
+  check("with exactly one error row", (await errorRows.count()) === 1);
+  check(
+    "the error is listed first, above NESTML's warnings",
+    ((await page.locator("#generation-findings button.finding").first().getAttribute("class")) ?? "").includes("error"),
+  );
+  check("at the ODE's line and column", (await errorRows.first().locator(".where").innerText()) === "7:9");
+  check("explaining the units", (await errorRows.first().locator(".msg").innerText()).includes("inconsistent units"));
+  check("and the button is usable again", (await page.locator("#generation").innerText()) === "Check generation");
+
+  await errorRows.first().click();
+  check("clicking the error closes the dialog", !(await dialogOpen()));
+  const selection = await page.evaluate(() => ({
+    text: window.getSelection().toString(),
+    line: document.querySelector(".cm-activeLine")?.innerText ?? "",
+  }));
+  check(
+    "and selects the offending ODE in the editor",
+    selection.text === "V_m'" && selection.line.includes("V_m' = -V_m"),
+  );
+
+  // -- fixing it, and the cache --------------------------------------------------------------------
+  await setDoc(page, FINE);
+  await run();
+  await waitDone(["ok"]);
+  check("the fixed model is reported as generated", (await headline()).includes("generated code"), await headline());
+  await page.locator("#generation-close").click();
+  await run();
+  await waitDone(["ok"]);
+  check(
+    "asking again about the same text is answered from the cache",
+    (await page.locator("#generation-explanation").innerText()).includes("from the cache"),
+  );
+  await page.locator("#generation-close").click();
+
+  // -- NESTML's Python target gives up on a valid synapse: that must not look like an error in the model --
+  await setDoc(page, SYNAPSE);
+  await run();
+  await waitDone(["neutral", "ok"]);
+  const synapse = await headline();
+  check("a valid synapse is never reported as rejected", !synapse.includes("rejects"), synapse);
+  check("an inconclusive result lists no errors", (await tone()) !== "neutral" || (await errorRows.count()) === 0);
+  await page.locator("#generation-close").click();
+
+  // -- closing the window while NESTML works: the result still arrives, in the status line -----------
+  await setDoc(page, UNIT_ERROR + `# edited ${Date.now()}\n`); // new text: not answered from the cache
+  await run();
+  await page.locator("#generation-close").click();
+  check("closing while it runs leaves the editor usable", !(await dialogOpen()));
+  await page.waitForFunction(() => document.getElementById("status").textContent.startsWith("code generation:"), null, {
+    timeout: 90_000,
+  });
+  check("the result then appears in the status line", (await page.locator("#status").innerText()).includes("rejects"));
+  check("without reopening the dialog", !(await dialogOpen()));
+  await appendToDoc(page, "# still editing\n");
+
+  // -- the request fails: said so, and the button recovers -----------------------------------------
+  await setDoc(page, UNIT_ERROR + `# again ${Date.now()}\n`);
+  await page.route("**/api/generation", (route) => route.abort());
+  await run();
+  await waitDone(["failed"]);
+  check("a failing request is reported as such", (await headline()).includes("could not run"), await headline());
+  check("and the button is usable again", !(await page.locator("#generation").isDisabled()));
+  await page.unroute("**/api/generation");
+  await page.locator("#generation-close").click();
+  await sleep(100);
+
+  check("no console or page errors", problems.length === 0, problems.join(" ; "));
+  await page.close();
+}

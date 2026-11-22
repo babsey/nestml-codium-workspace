@@ -46,6 +46,11 @@ export async function theme({ browser, server }) {
       `${caret.color} on ${caret.background}: ${contrast(caret.color, caret.background).toFixed(2)}:1`,
     );
 
+    // secondary text: it was grey on grey (4.0:1) in the light theme
+    await expectReadable(page, scheme, "the findings panel's state text", "#findings-state");
+    await expectReadable(page, scheme, "a finding's position", "#findings button.finding .where");
+    await expectReadable(page, scheme, "a finding's code", "#findings button.finding .code");
+    await expectReadable(page, scheme, "the line numbers", ".cm-gutters .cm-lineNumbers .cm-gutterElement");
     await expectReadable(page, scheme, "the Save button", "#save");
     await expectReadable(page, scheme, "the active filter tab", '[data-filter="all"]');
 
@@ -69,6 +74,16 @@ export async function theme({ browser, server }) {
       ".cm-tooltip-autocomplete li:not([aria-selected])",
     );
     await expectReadable(page, scheme, "the selected completion row", ".cm-tooltip-autocomplete li[aria-selected]");
+
+    // the code generation dialog, with an error result (the "broken" model uses an unknown name)
+    await page.keyboard.press("Escape");
+    await page.locator("#generation").click();
+    await page.waitForFunction(() => document.getElementById("generation-headline").dataset.tone === "error", null, {
+      timeout: 90_000,
+    });
+    await expectReadable(page, scheme, "the generation error headline", "#generation-headline");
+    await expectReadable(page, scheme, "the generation explanation", "#generation-explanation");
+    await expectReadable(page, scheme, "a generation finding", "#generation-findings button.finding .msg");
     await page.close();
   }
 }

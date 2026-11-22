@@ -39,13 +39,33 @@ Facts that cost time to find out. Read before changing the validator, the API or
   cannot regress unnoticed on the newest version only.
 - **Test against the package, across NESTML versions:** `scripts/test-nestml-versions.sh [VERSION ...]` (default
   `9.0.0 9.0.1`) builds both wheels, makes a clean venv per NESTML version, installs the wheels (not the source tree)
-  and runs the whole suite (101 tests, about 1.5 minutes for both). Pass other versions as arguments, for example a
+  and runs the whole suite (135 tests, about 2 minutes for both). Pass other versions as arguments, for example a
   newly released one. That kind of run found the 8.2.0 break above, which the repo's own single environment could
   never show. The installer enforces the floor: `uv pip install <wheel> NESTML==8.3.0` fails to resolve.
 - **Simulation tests** (`tests/test_example_simulation.py`) generate Python code from the example with NESTML's
   `python_standalone` target and check the physics: a weight-1 spike adds exactly 1 mV, the membrane leaks with
   tau_m, the threshold gives one spike and a reset, the refractory period lasts about refr_T and discards spikes.
   Against the first, broken version of the example 7 of the 8 fail. They run in about 3 s and need no compiler.
+- **The code generation check** (`validate/generation.py` + `validate/generate_worker.py`): a fresh process per call
+  runs `generate_python_standalone_target` on the code in a temporary folder and classifies the outcome with the pure
+  function `classify`: `generated` (every `model <name>` produced `<name>.py` and nothing raised), `model_errors`
+  (NESTML logged at least one ERROR), `inconclusive` (no code and no logged error, i.e. the Python target crashed),
+  plus `timeout` / `internal` when the check itself failed. The rule "no logged error means inconclusive, not a model
+  error" comes from measuring all 40 official models first: the 15 that fail (all 10 synapses, 5 neurons) had zero
+  logged errors, and the 25 that generate also had zero, so a logged ERROR is a reliable sign of a real model problem.
+  Findings come from `Logger.get_log()` through the same `findings_from_log`, so positions match the live check
+  (a syntax error is reported at the same line and column by both).
+- Process handling: `Popen(start_new_session=True)`, killed with `os.killpg` on timeout (a test proves a child the
+  worker started is gone, not only the shell); one run at a time (`_run_lock`); a second caller with the same text
+  waits and is answered from the cache; only deterministic verdicts are cached. Tests use real NESTML for
+  generated / unit error / unsupported expression / syntax error, and a fake shell-script "interpreter" for
+  timeouts, crashes and garbled output, so those failure paths run without NESTML.
+- The MCP SDK runs synchronous tools in a worker thread (`anyio.to_thread.run_sync`), so a long generation does not
+  block the server. The HTTP route waits in `run_in_threadpool`.
+- **Editor UI** (`ui/src/generation.ts`, `dom.ts`): a "Check generation" header button opens a dialog. Errors are
+  listed first (`sortBySeverity`): sorted by position alone, NESTML's three warnings at line 1 pushed the real error
+  off the bottom of the list. A result that arrives after the dialog was closed goes to the status line. Seen only by
+  looking at screenshots: that ordering, and "No findings." wrongly shown while the check was still running.
 - **Hidden info messages matter.** The worker drops INFO messages, except `unit_factor()` promotes "Implicit
   magnitude conversion ... with factor F" (F != 1) to the warning `IMPLICIT_UNIT_FACTOR`. Why: the first
   `iaf_psc_delta` example had `V_m += spikes * 1 mV * ms`; a spike port carries the unit 1/s, so that is a jump of
@@ -116,10 +136,10 @@ Facts that cost time to find out. Read before changing the validator, the API or
   jsdom` at the top of the file) and checks real DOM behaviour, including that messages are rendered as text and
   never as HTML. I also mutation-checked the tests (rendering messages as HTML and showing a 0-based column each
   made tests fail). jsdom cannot show layout or colours.
-- **Browser tests: `pnpm e2e`** (in `packages/nestml-codium/ui`; `pnpm e2e dialogs|findings|theme` runs one part).
+- **Browser tests: `pnpm e2e`** (in `packages/nestml-codium/ui`; `pnpm e2e dialogs|findings|generation|theme` runs one part).
   It starts its own `uv run nestml-codium` on a free port with temporary workspace and library folders (removed
-  afterwards), opens the real page in headless Chromium through `playwright-core`, and takes about 15 s for 60
-  checks. `e2e/lib.mjs` has the helpers, `dialogs.mjs` / `findings.mjs` / `theme.mjs` the scenarios. Order matters:
+  afterwards), opens the real page in headless Chromium through `playwright-core`, and takes about 25 s for 95
+  checks. `e2e/lib.mjs` has the helpers, `dialogs.mjs` / `findings.mjs` / `generation.mjs` / `theme.mjs` the scenarios. Order matters:
   `dialogs` runs first because it expects an empty workspace and library. Chromium: `$NESTML_E2E_CHROMIUM`, else the
   newest one in `~/.cache/ms-playwright` (get one with `npx playwright-core install chromium`). Exit code 0 all
   passed, 1 a check failed, 2 it could not run (no browser, server did not start). The browser logs the

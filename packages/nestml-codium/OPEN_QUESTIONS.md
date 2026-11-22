@@ -11,9 +11,13 @@ Decisions that are not made yet. Each has a suggested default so work can contin
    would mean showing "valid" for models that cannot be generated. Still open: what to do when a newer major
    version appears (nothing above 9.0.1 has been tested), and whether the browser editor should show the
    `supported` warning too (the MCP `get_nestml_environment` report already has it).
-3. **Should the app generate code?** A `generate_code` tool (NEST target) needs the NEST simulator and a
-   build toolchain, and creates files on disk. Default: add it later as an opt-in tool with an approval step,
-   like `run_simulation` in nest-mcp-server.
+3. **Should the app generate code?** PARTLY DONE: the generation *check* exists (Python target, on demand, see
+   LIMITATIONS). Still open: a `generate_code` tool for the NEST target, which needs the NEST simulator and a build
+   toolchain and creates files on disk (default: an opt-in tool with an approval step, like `run_simulation` in
+   nest-mcp-server); and whether the check could also try NEST's own generator without building, to remove the
+   Python target's false "inconclusive" results (not tried: NEST's generator also runs a build step).
+   Also open: show the generation result in the live findings panel instead of a separate dialog, and run it
+   automatically on Save when the live check is clean (it is slow, so probably not).
 4. **Should saving require a clean validation?** Today any text is saved. Default: keep, because drafts with
    errors are useful, and let `validated` carry the signal.
 5. **One model per file, or several?** NESTML allows several models in a compilation unit; the workspace

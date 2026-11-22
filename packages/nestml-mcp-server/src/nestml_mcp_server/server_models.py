@@ -44,6 +44,29 @@ def register_models(mcp: MCPServer, core: WorkbenchCore) -> None:
 
     @mcp.tool()
     @tool_guard
+    def check_generation(model_id: str | None = None, code: str | None = None, version: int | None = None) -> dict:
+        """Ask NESTML to generate code for a model, to find problems that check_code cannot see.
+
+        Pass exactly one of model_id (a saved model; version defaults to the latest) or code (unsaved text).
+        Run it after check_code is clean. It is slow: usually 2-10 s, up to a minute or more for big models.
+
+        It generates Python code (NESTML's python_standalone target; NEST is not needed) and returns `verdict`:
+        - generated: code was produced; the model is not rejected by NESTML's analysis.
+        - model_errors: NESTML logged errors about the model (see `findings`, with line and column where known),
+          for example an ODE whose units do not match. These hold for every code generator: fix them.
+        - inconclusive: no code, but no model error either; the Python target itself failed (see `detail`). This is
+          common for valid models (all official synapse models) and does NOT mean the model is wrong.
+        - timeout / internal: the check itself could not finish (see `detail`).
+        Findings may include warnings. A "generated" verdict does not prove the model behaves correctly.
+        """
+        if (model_id is None) == (code is None):
+            raise ValueError("pass exactly one of model_id or code")
+        if model_id is not None:
+            code = core.model(model_id, version)["code"]
+        return core.check_generation(code)
+
+    @mcp.tool()
+    @tool_guard
     def validate_model(model_id: str, version: int | None = None) -> dict:
         """Check a saved model version and remember whether it is valid."""
         return core.validate(model_id, version)
