@@ -95,6 +95,17 @@ Facts that cost time to find out. Read before changing the validator, the API or
 - Theme: the editor's gutter, active line and cursor are coloured from the same CSS variables as the rest of the
   page (`#editor .cm-gutters` and friends in `app.css`); without that the gutter stayed light in dark mode and the
   cursor was invisible.
+- Tooltips (hover docs, lint messages, the completion list) are `.cm-tooltip` elements. CodeMirror gives them a
+  light grey background of its own, so with the page's light dark-mode text they measured 1.08:1 contrast
+  (unreadable). `app.css` now colours them from `--panel`, `--fg` and `--border`; every probed pair is at least
+  5.28:1 in both themes. The override must be scoped with `#editor` because CodeMirror injects its styles after
+  `app.css` and equal specificity would lose.
+- `--accent-fg` is the text colour for anything on an `--accent` background: white on the light theme's dark blue,
+  but near-black on dark mode's light blue (white there was 2.53:1: Save button, active filter, selected
+  completion). Use it instead of `#fff` for new accent-coloured controls.
+- To check contrast, open the page with Playwright's `colorScheme: "dark"` (this works, unlike the Chrome flag),
+  trigger each tooltip (hover the underlined word, hover a keyword, type `s` for completion) and compare
+  `getComputedStyle` colours, walking up to the first non-transparent ancestor for the background.
 - The page has an inline SVG favicon so the browser does not request `/favicon.ico` (the server would answer 404,
   which shows up as a console error).
 - Findings are rendered with `textContent`, never as HTML, so model text and messages cannot inject markup.

@@ -3,6 +3,7 @@
   --tok-keyword: #8250df; --tok-type: #0550ae; --tok-unit: #116329; --tok-number: #0a7a8f;
   --tok-string: #0a3069; --tok-comment: #6e7781; --tok-meta: #953800; --tok-derivative: #cf222e;
   --tok-operator: #57606a; --err: #cf222e; --warn: #9a6700;
+  --accent-fg: #fff; /* text on an --accent background */
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -10,13 +11,14 @@
     --tok-keyword: #d2a8ff; --tok-type: #79c0ff; --tok-unit: #7ee787; --tok-number: #56d4dd;
     --tok-string: #a5d6ff; --tok-comment: #8b949e; --tok-meta: #ffa657; --tok-derivative: #ff7b72;
     --tok-operator: #9ba5b0; --err: #ff7b72; --warn: #e3b341;
+    --accent-fg: #0d1117; /* the dark-mode accent is light, so white text on it is hard to read */
   }
 }
 * { box-sizing: border-box; }
 body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); font: 14px system-ui, sans-serif; }
 header { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
 header input { font: inherit; padding: 4px 8px; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; }
-button { font: inherit; padding: 4px 12px; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 4px; cursor: pointer; }
+button { font: inherit; padding: 4px 12px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-fg); border-radius: 4px; cursor: pointer; }
 button.secondary { background: transparent; color: var(--fg); border-color: var(--border); }
 dialog { background: var(--panel); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; min-width: 280px; }
 dialog::backdrop { background: rgb(0 0 0 / 0.4); }
@@ -44,7 +46,7 @@ aside li:hover { background: var(--border); }
 .filters { display: flex; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
 .filters button { flex: 1; padding: 3px 4px; font-size: 12px; background: transparent; color: var(--fg); border: 0; border-radius: 0; }
 .filters button + button { border-left: 1px solid var(--border); }
-.filters button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.filters button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
 aside li:has(> .finding) { padding: 0; }
 .finding { display: grid; grid-template-columns: auto auto 1fr; gap: 2px 8px; width: 100%; text-align: left; padding: 6px; background: transparent; color: var(--fg); border: 0; border-radius: 4px; font: inherit; }
 .finding:hover, .finding:focus-visible { background: var(--border); }
@@ -66,6 +68,14 @@ header #status { margin-left: auto; }
 #editor .cm-activeLine { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 #editor .cm-activeLineGutter { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 #editor .cm-cursor { border-left-color: var(--fg); }
+/* Tooltips (hover docs, lint messages, completion list): CodeMirror's own light grey would put the page's
+   light dark-mode text on a light box. Colour them from the same variables as everything else. */
+#editor .cm-tooltip { background: var(--panel); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 14px rgb(0 0 0 / .3); }
+#editor .cm-tooltip-autocomplete > ul > li { color: var(--fg); }
+#editor .cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--accent); color: var(--accent-fg); }
+#editor .cm-tooltip .cm-completionDetail { opacity: .8; }
+#editor .cm-diagnostic-error { border-left-color: var(--err); }
+#editor .cm-diagnostic-warning { border-left-color: var(--warn); }
 #editor .cm-scroller { font: 14px ui-monospace, Menlo, Consolas, monospace; }
 .tip { padding: 4px 8px; max-width: 360px; }
 @media (max-width: 800px) { main { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; } }
