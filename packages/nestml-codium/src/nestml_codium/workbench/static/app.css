@@ -420,3 +420,16 @@ header #status {
 #generation-dialog li {
   border-radius: 4px;
 }
+
+#environment-banner {
+  margin: 0;
+  padding: 6px 16px;
+  font-size: 13px;
+  color: var(--warn);
+  background: var(--panel);
+  border-bottom: 1px solid var(--warn);
+}
+#environment-banner[hidden],
+.pill[hidden] {
+  display: none;
+}

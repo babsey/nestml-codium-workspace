@@ -94,6 +94,9 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         # seconds of work in another process: wait for it in a thread so the server keeps answering
         return _ok(await run_in_threadpool(core.check_generation, data.get("code", "")))
 
+    async def environment(request: Request) -> Response:
+        return _ok(core.environment()["nestml"])  # only the NESTML part: the editor needs no paths
+
     async def library(request: Request) -> Response:
         return _ok(core.library(request.query_params.get("kind")))
 
@@ -126,6 +129,7 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         Route("/api/library/{kind}/{name}", guarded(library_model)),
         Route("/api/check", guarded(check), methods=["POST"]),
         Route("/api/generation", guarded(generation), methods=["POST"]),
+        Route("/api/environment", guarded(environment)),
         Route("/api/save", guarded(save), methods=["POST"]),
         Route("/api/completions", guarded(completions)),
         Route("/api/hover", guarded(hover)),

@@ -5,6 +5,7 @@ import { sortBySeverity } from "./findings-model";
 export type Tone = "ok" | "error" | "neutral" | "failed";
 export interface Description {
   tone: Tone;
+  short: string; // for the header pill
   headline: string;
   explanation: string;
 }
@@ -18,6 +19,7 @@ export function describeReport(report: GenerationReport): Description {
     case "generated":
       return {
         tone: "ok",
+        short: "Generation ✓",
         headline: "✓ NESTML generated code for this model",
         explanation:
           `Checked with NESTML's Python target (${took}). ` +
@@ -27,6 +29,7 @@ export function describeReport(report: GenerationReport): Description {
       const errors = report.findings.filter((f) => f.severity === "error").length;
       return {
         tone: "error",
+        short: `Generation ✖ ${plural(errors, "error")}`,
         headline: `✖ NESTML rejects this model (${plural(errors, "error")})`,
         explanation:
           "These errors come from NESTML's own analysis, which every code generator shares, " +
@@ -36,6 +39,7 @@ export function describeReport(report: GenerationReport): Description {
     case "inconclusive":
       return {
         tone: "neutral",
+        short: "Generation ?",
         headline: "? Inconclusive: the Python target could not process this model",
         explanation:
           "NESTML found no error in the model itself. Its Python target fails on many valid models " +
@@ -43,9 +47,19 @@ export function describeReport(report: GenerationReport): Description {
           (report.detail ? ` Detail: ${report.detail}` : ""),
       };
     case "timeout":
-      return { tone: "failed", headline: "! The check timed out", explanation: report.detail ?? "" };
+      return {
+        tone: "failed",
+        short: "Generation ! timed out",
+        headline: "! The check timed out",
+        explanation: report.detail ?? "",
+      };
     default:
-      return { tone: "failed", headline: "! The check could not run", explanation: report.detail ?? "" };
+      return {
+        tone: "failed",
+        short: "Generation ! failed",
+        headline: "! The check could not run",
+        explanation: report.detail ?? "",
+      };
   }
 }
 
@@ -56,6 +70,7 @@ export interface GenerationElements {
   list: HTMLElement;
   close: HTMLButtonElement;
   trigger: HTMLButtonElement; // the header button that starts a check
+  pill: HTMLButtonElement; // the header pill that keeps the last result in view and reopens the dialog
 }
 
 const TRIGGER_TEXT = "Check generation";
@@ -70,6 +85,14 @@ export class GenerationDialog {
     private readonly notify: (message: string) => void, // for a result that arrives after the dialog was closed
   ) {
     els.close.addEventListener("click", () => els.dialog.close());
+    els.pill.addEventListener("click", () => els.dialog.showModal());
+    this.forget();
+  }
+
+  /** The text changed: the last result describes other text, so stop showing it. */
+  forget(): void {
+    if (this.running) return;
+    this.els.pill.hidden = true;
   }
 
   get isRunning(): boolean {
@@ -78,6 +101,7 @@ export class GenerationDialog {
 
   start(): void {
     this.running = true;
+    this.els.pill.hidden = true;
     this.els.trigger.disabled = true;
     this.els.trigger.textContent = "Checking generation…";
     this.render(
@@ -94,6 +118,11 @@ export class GenerationDialog {
     const described = describeReport(report);
     const note = stale ? " The text changed while NESTML was working, so positions may not match any more." : "";
     this.finish(described.tone, described.headline, described.explanation + note, report.findings);
+    if (stale) return; // the result is about text that is no longer there
+    this.els.pill.className = `pill ${described.tone === "neutral" ? "idle" : described.tone}`;
+    this.els.pill.textContent = described.short;
+    this.els.pill.title = "Show the code generation result";
+    this.els.pill.hidden = false;
   }
 
   fail(message: string): void {

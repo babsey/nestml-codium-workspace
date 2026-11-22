@@ -53,8 +53,9 @@ Things that do not work, or work only partly, as of the first version. Each is v
   - **Results are cached in memory** (32 reports, by hash of the text); failures of the check itself are not.
   - **No position for some errors** (for example "No free-standing physical units allowed (s)"), and NESTML adds
     warnings such as "Input block not defined!" that are normal for small models.
-  - **The editor shows it in a dialog**, separate from the live findings panel, which keeps saying "No problems"
-    for a model the generation check rejects (that difference is the point, but it can surprise).
+  - **The editor shows it in a dialog and a header pill** ("Generation ✖ 1 error"), separate from the live findings
+    panel, which keeps saying "No problems" for a model the generation check rejects (that difference is the point).
+    The pill disappears as soon as the text changes, because the result described other text.
 - **Duplicate messages are collapsed** by (severity, text, line, column); pynestml often reports the same
   problem twice.
 - **Columns are 0-based, lines are 1-based**, as pynestml reports them. The editor underlines one character
@@ -94,7 +95,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
   (`~/.local/share/nestml-codium/models` by default). There is no "open a `.nestml` from disk".
 - **The editor starts with a sample neuron** until a model is opened, and the model-id box defaults to
   `my_neuron`; saving without changing it creates or versions that id.
-- **Browser coverage is headless Chromium only, and opt-in.** `pnpm e2e` (95 checks) drives the Save, Open… and
+- **Browser coverage is headless Chromium only, and opt-in.** `pnpm e2e` (100 checks) drives the Save, Open… and
   Library… dialogs, the findings panel, the code generation check (with real NESTML) and the dark/light contrast
   of the caret, tooltips, buttons and secondary text. It is not
   run automatically (there is no CI) and needs a Chromium on the machine. Firefox, Safari, touch input and screen
@@ -102,7 +103,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
   the phone-width layout (only screenshots were looked at), completion/hover content beyond readability, the
   Library button with a very long list, and the MCP-launched editor link.
 - **Colour contrast was only audited for tooltips and accent-coloured buttons.** Those now meet 4.5:1 in both
-  themes. The syntax token colours, the count badges, the grey secondary text and the pills were looked at in
+  themes. The new generation pill and the environment banner are not measured. The syntax token colours, the count badges, the grey secondary text and the pills were looked at in
   screenshots but not measured.
 - **Findings panel details.** It lists findings in document order; two findings at the same spot are both shown
   (pynestml often reports one problem twice). A finding without a line jumps to line 1. F8 / Shift+F8 use
@@ -134,7 +135,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
   cannot tell, because it does not run the ODE unit check that code generation does. The installer enforces the floor,
   but `NESTML_PYTHON` can point at another interpreter that has an older NESTML. The validator still runs there
   (`ready: true`); `get_nestml_environment` reports `supported: false` with a `warning`, but nothing stops the
-  validator or tells users of the browser editor, which has no environment view. See OPEN_QUESTIONS.md, question 2.
+  validator. The browser editor shows the warning as a banner under the header. See OPEN_QUESTIONS.md, question 2.
 - **Python 3.15 is not supported.** The workspace pins 3.12 and requires `>=3.11`; NESTML packages for newer
   versions were not checked.
 - **The Chrome DevTools plugin cannot run here** (it looks for `/opt/google/chrome/chrome`, which is not

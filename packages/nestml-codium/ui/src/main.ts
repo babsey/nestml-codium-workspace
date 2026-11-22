@@ -83,6 +83,7 @@ const generation = new GenerationDialog(
     list: $("generation-findings"),
     close: $<HTMLButtonElement>("generation-close"),
     trigger: $<HTMLButtonElement>("generation"),
+    pill: $<HTMLButtonElement>("generation-pill"),
   },
   jumpTo,
   (message) => status(message),
@@ -170,6 +171,7 @@ const view = new EditorView({
       checker,
       lintGutter(),
       EditorView.updateListener.of((u) => {
+        if (u.docChanged) generation.forget();
         if (u.selectionSet || u.docChanged) {
           void backend
             .reportState({ ...current, cursor_line: u.state.doc.lineAt(u.state.selection.main.head).number })
@@ -314,3 +316,15 @@ void refreshModels().then(() => {
     return open(id, v ? Number(v) : undefined);
   }
 });
+
+// A NESTML that is missing or too old is worth saying once, where the user will see it.
+backend
+  .environment()
+  .then((nestml) => {
+    const text = nestml.ready ? nestml.warning : `Checks cannot run: ${nestml.problem ?? "NESTML is not usable"}`;
+    if (!text) return;
+    const banner = $("environment-banner");
+    banner.textContent = text;
+    banner.hidden = false;
+  })
+  .catch(() => {}); // the banner is a courtesy: the editor works without it

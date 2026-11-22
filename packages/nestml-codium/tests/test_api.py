@@ -137,3 +137,11 @@ def test_generation_check_turns_bad_code_into_a_400(tmp_path):
     client = TestClient(create_app(parts.core, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}")
     response = client.post("/api/generation", headers=H, json={"code": 123})
     assert response.status_code == 400 and response.json()["kind"] == "invalid"
+
+
+def test_environment_route_gives_the_nestml_part_only_and_is_guarded(client):
+    assert client.get("/api/environment", headers={"Host": H["Host"]}).status_code == 401
+    data = client.get("/api/environment", headers=H).json()["data"]
+    assert set(data) >= {"version", "ready", "problem", "supported", "warning"}
+    assert data["ready"] is True and data["supported"] is True
+    assert "dir" not in data and "workspace" not in data

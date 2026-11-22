@@ -69,7 +69,7 @@ describe("describeReport", () => {
 });
 
 const PAGE = `
-  <button id="trigger">Check generation</button>
+  <button id="trigger">Check generation</button><button id="pill" hidden></button>
   <dialog id="dialog">
     <p id="headline"></p><p id="explanation"></p><ul id="list"></ul>
     <button id="close">Close</button>
@@ -105,6 +105,7 @@ beforeEach(() => {
       list: q("list"),
       close: q("close") as HTMLButtonElement,
       trigger: q("trigger") as HTMLButtonElement,
+      pill: q("pill") as HTMLButtonElement,
     },
     onSelect,
     notify,
@@ -195,5 +196,34 @@ describe("GenerationDialog", () => {
     dialog.fail(evil);
     expect(q("dialog").querySelector("img, b, script")).toBeNull();
     expect((window as unknown as { __pwned?: boolean }).__pwned).toBeUndefined();
+  });
+
+  it("keeps the last result in a pill, hides it when the text changes, and reopens the dialog from it", () => {
+    const pill = q("pill") as HTMLButtonElement;
+    expect(pill.hidden).toBe(true);
+    dialog.start();
+    expect(pill.hidden).toBe(true); // nothing known while running
+    dialog.show(report({ verdict: "model_errors", findings: [finding("error", 7, "a"), finding("error", 8, "b")] }));
+    expect(pill.hidden).toBe(false);
+    expect(pill.textContent).toBe("Generation ✖ 2 errors");
+    expect(pill.className).toContain("error");
+    q("close").click();
+    pill.click();
+    expect(isOpen()).toBe(true);
+    dialog.forget();
+    expect(pill.hidden).toBe(true);
+  });
+
+  it("shows no pill for a result about text that has since changed", () => {
+    dialog.start();
+    dialog.show(report(), true);
+    expect((q("pill") as HTMLButtonElement).hidden).toBe(true);
+  });
+
+  it("words an inconclusive pill neutrally", () => {
+    dialog.start();
+    dialog.show(report({ verdict: "inconclusive" }));
+    expect(q("pill").textContent).toBe("Generation ?");
+    expect(q("pill").className).toContain("idle");
   });
 });

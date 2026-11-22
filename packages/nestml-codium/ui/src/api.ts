@@ -33,6 +33,13 @@ export interface GenerationReport {
   duration_s: number;
   cached: boolean;
 }
+export interface NestmlEnvironment {
+  version: string | null;
+  ready: boolean;
+  problem: string | null;
+  supported: boolean | null;
+  warning: string | null;
+}
 export interface VersionInfo {
   version: number;
   validated: boolean;
@@ -64,6 +71,7 @@ export interface Backend {
   check(code: string): Promise<Finding[]>;
   generation(code: string): Promise<GenerationReport>;
   save(id: string, code: string, baseVersion?: number): Promise<{ id: string; version: number }>;
+  environment(): Promise<NestmlEnvironment>;
   completions(prefix: string): Promise<Completion[]>;
   hover(word: string): Promise<string | null>;
   reportState(state: Record<string, unknown>): Promise<void>;
@@ -114,6 +122,9 @@ export class HttpBackend implements Backend {
   }
   save(id: string, code: string, baseVersion?: number) {
     return this.call<{ id: string; version: number }>("/api/save", { id, code, base_version: baseVersion });
+  }
+  environment() {
+    return this.call<NestmlEnvironment>("/api/environment");
   }
   completions(prefix: string) {
     return this.call<Completion[]>(`/api/completions?prefix=${encodeURIComponent(prefix)}`);

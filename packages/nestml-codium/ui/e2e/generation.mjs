@@ -59,6 +59,12 @@ export async function generation({ browser, server }) {
   check("explaining the units", (await errorRows.first().locator(".msg").innerText()).includes("inconsistent units"));
   check("and the button is usable again", (await page.locator("#generation").innerText()) === "Check generation");
 
+  const pill = page.locator("#generation-pill");
+  check(
+    "the header keeps the verdict in a pill",
+    (await pill.isVisible()) && (await pill.innerText()) === "Generation ✖ 1 error",
+    await pill.innerText(),
+  );
   await errorRows.first().click();
   check("clicking the error closes the dialog", !(await dialogOpen()));
   const selection = await page.evaluate(() => ({
@@ -75,7 +81,11 @@ export async function generation({ browser, server }) {
   await run();
   await waitDone(["ok"]);
   check("the fixed model is reported as generated", (await headline()).includes("generated code"), await headline());
+  check("the pill follows to the new verdict", (await pill.innerText()) === "Generation ✓");
   await page.locator("#generation-close").click();
+  await appendToDoc(page, "# edit\n");
+  check("editing the text hides the pill, since it described other text", !(await pill.isVisible()));
+  await setDoc(page, FINE);
   await run();
   await waitDone(["ok"]);
   check(
@@ -124,6 +134,24 @@ export async function generation({ browser, server }) {
   await page.unroute("**/api/generation");
   await page.locator("#generation-close").click();
   await sleep(100);
+
+  // -- the environment banner ------------------------------------------------------------------------
+  const banner = page.locator("#environment-banner");
+  check("a supported NESTML shows no banner", !(await banner.isVisible()));
+  const old = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await old.route("**/api/environment", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        ok: true,
+        data: { version: "8.2.0", ready: true, problem: null, supported: false, warning: "NESTML 8.2.0 is older" },
+      }),
+    }),
+  );
+  await old.goto(pageUrl(server, "unit_error"));
+  await old.waitForSelector("#environment-banner:not([hidden])");
+  check("an unsupported NESTML is announced", (await old.locator("#environment-banner").innerText()).includes("8.2.0"));
+  await old.close();
 
   check("no console or page errors", problems.length === 0, problems.join(" ; "));
   await page.close();
