@@ -18,10 +18,15 @@ Things that do not work, or work only partly, as of the first version. Each is v
 ## Validation
 - **Only parsing and semantic checks.** Findings come from pynestml's parser and symbol checks. There is no
   code generation, no target-specific check (for example NEST), and no model-level lint rules of our own.
-- **Slow per check.** Each check starts a fresh Python process and imports pynestml. The test suite spends
-  about 11 s on 33 tests, mostly on this. The editor re-checks 600 ms after you stop typing, so every pause
-  spawns a process. There is no caching or worker pool.
-- **Nothing is cancelled.** A new check does not stop an older one still running; the timeout is 60 s.
+- **Checks are still not instant.** A warm worker answers a small model in about 0.4-0.6 s and a 5.6 KB model in
+  about 1.4 s (was about 2 s and 2.7 s). The rest is pynestml itself, about half of it ANTLR's pure-Python lexer,
+  which we cannot speed up from here. Only an identical text is instant (result cache, 128 entries, in memory).
+  The first check after starting a server that did not pre-warm (the MCP server does not) pays about 1.5 s.
+- **The worker costs memory while the server runs.** One pynestml process stays alive (it is recycled after 500
+  checks, and exits when the server stops). There is no idle timeout and no setting to turn it off.
+- **One check at a time.** Requests queue behind a single worker; a slow check delays the ones after it. The
+  editor ignores stale results, but the server still works through them. Nothing is cancelled; the timeout is 60 s
+  and then the worker is killed and restarted.
 - **Warnings and errors only.** Info-level pynestml messages are dropped on purpose. Findings have no
   `suggestion` yet (the field exists, nothing fills it).
 - **Duplicate messages are collapsed** by (severity, text, line, column); pynestml often reports the same

@@ -13,11 +13,16 @@ from nestml_codium.core.workspace import MAX_BYTES
 TIMEOUT_S = 60
 
 
-def check_code(code: str, python: str | None = None, timeout: float = TIMEOUT_S) -> list[Finding]:
+def ensure_checkable(code: str) -> None:
     if not isinstance(code, str):
         raise ValueError("code must be a string")
     if len(code.encode("utf-8")) > MAX_BYTES:
         raise ValueError(f"code exceeds {MAX_BYTES} bytes")
+
+
+def check_code(code: str, python: str | None = None, timeout: float = TIMEOUT_S) -> list[Finding]:
+    """One-shot check in a fresh process (~2 s). ``WarmValidator`` is the fast path; this is the reference."""
+    ensure_checkable(code)
     exe = python or os.environ.get("NESTML_PYTHON") or sys.executable
     try:
         proc = subprocess.run(

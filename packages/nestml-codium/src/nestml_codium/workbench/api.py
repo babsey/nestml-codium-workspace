@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Mount, Route
@@ -80,7 +81,9 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
 
     async def check(request: Request) -> Response:
         data = await body(request)
-        return _ok([f.to_dict() for f in core.check(data.get("code", ""))])
+        # a check takes ~0.5 s of blocking work: run it in a thread so the server keeps answering meanwhile
+        findings = await run_in_threadpool(core.check, data.get("code", ""))
+        return _ok([f.to_dict() for f in findings])
 
     async def save(request: Request) -> Response:
         data = await body(request)

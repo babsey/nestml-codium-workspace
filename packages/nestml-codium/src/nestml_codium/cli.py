@@ -23,6 +23,7 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--port must be between 1024 and 65535")
 
     parts = build_parts(args.workspace)
+    parts.core.warm_up()  # import pynestml in the background so the first check is not slow
     token = secrets.token_urlsafe(24)
     url = f"http://127.0.0.1:{args.port}/?t={token}"
     print(f"NESTML Codium: {url}")

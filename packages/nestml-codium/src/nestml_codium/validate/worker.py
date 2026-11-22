@@ -54,7 +54,33 @@ def run(code: str) -> list[dict]:
     return out
 
 
+WARM_UP_CODE = "model warm_up:\n    state:\n        x integer = 0\n"
+
+
+def serve() -> None:
+    """Long-lived mode: one JSON request per stdin line, one JSON reply per stdout line, until stdin closes.
+
+    Imports pynestml once (the expensive part), then every request re-initialises the global symbol tables
+    and the Logger in ``run``, so results do not depend on earlier requests.
+    """
+    protocol = sys.stdout
+    sys.stdout = sys.stderr  # pynestml prints its log to stdout; the protocol gets the real stdout only
+    run(WARM_UP_CODE)  # pays the import cost now, before the first real request
+    protocol.write(json.dumps({"ready": True}) + "\n")
+    protocol.flush()
+    for line in sys.stdin:
+        try:
+            reply = {"findings": run(json.loads(line)["code"])}
+        except Exception as exc:  # noqa: BLE001 (any pynestml failure becomes an error reply; caller restarts us)
+            reply = {"error": f"{type(exc).__name__}: {exc}"}
+        protocol.write(json.dumps(reply) + "\n")
+        protocol.flush()
+
+
 def main() -> None:
+    if "--serve" in sys.argv[1:]:
+        serve()
+        return
     payload = json.loads(sys.stdin.read())
     real_stdout = sys.stdout
     sys.stdout = sys.stderr  # pynestml prints its log to stdout; keep stdout for the JSON result only

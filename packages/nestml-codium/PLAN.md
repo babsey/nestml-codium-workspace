@@ -39,7 +39,10 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    button (grouped list, loads into the editor unsaved). Not done: a "Fetch from GitHub" button in the UI.
 6. NEXT: browser-level check of the UI, then `McpBackend` (MCP App delivery), then `generate/`.
 7. Concurrent-save `FileExistsError`: FIXED (atomic exclusive publish, retry on the next number, conflict when a
-   base version is given; 5 new tests). NEXT: check latency, then the other gaps in `LIMITATIONS.md`.
+   base version is given; 5 new tests). 8. Validation speed: DONE. `validate/warm.py` (`WarmValidator`: persistent pynestml worker, result cache, timeout,
+   crash recovery, recycling), `worker --serve`, `core.check/warm_up/close`, CLI pre-warm, HTTP check in a thread.
+   Measured: small model about 2.0 s to 0.4-0.6 s, 5.6 KB model about 2.7 s to 1.4 s, repeat 0.02 ms (12 new tests).
+   NEXT: browser check of the UI, then the other gaps in `LIMITATIONS.md`.
 
 Differences from the first plan: `knowledge/` is a static vocabulary only (no docs fetching), `generate/` is
 not built, the API has no `/api/history` diff view in the UI, and `Backend` has only the HTTP implementation.

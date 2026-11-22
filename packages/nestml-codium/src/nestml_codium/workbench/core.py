@@ -15,7 +15,7 @@ from nestml_codium.library.fetch import (
     list_library,
     read_library_model,
 )
-from nestml_codium.validate.checker import check_code
+from nestml_codium.validate.warm import WarmValidator
 
 UI_STATE_KEYS = ("model_id", "version", "cursor_line", "selection")
 
@@ -30,6 +30,7 @@ class WorkbenchCore:
     ) -> None:
         self.workspace = workspace
         self.python = python
+        self.validator = WarmValidator(python)  # one long-lived pynestml process, started on first use
         self.library_dir = Path(library_dir) if library_dir else default_library_dir()
         self._getter = getter  # injectable so tests never touch the network
         self.ui_state: dict = {}
@@ -55,7 +56,14 @@ class WorkbenchCore:
 
     # -- checks ----------------------------------------------------------
     def check(self, code: str) -> list[Finding]:
-        return check_code(code, self.python)
+        return self.validator.check(code)
+
+    def warm_up(self) -> None:
+        """Start the validator in the background (the editor does this at startup)."""
+        self.validator.warm_up()
+
+    def close(self) -> None:
+        self.validator.close()
 
     def validate(self, model_id: str, version: int | None = None) -> dict:
         n, code = self.workspace.read(model_id, version)

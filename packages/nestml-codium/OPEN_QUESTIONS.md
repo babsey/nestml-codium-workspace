@@ -17,8 +17,9 @@ Decisions that are not made yet. Each has a suggested default so work can contin
 6. **Should models be importable from, and exportable to, normal `.nestml` files on disk?** Default: yes,
    as a `--workspace` directory that already contains `<id>/<id>_vN.nestml` files; a plain "open file" is a
    separate feature.
-7. **How should validation get faster?** Options: a long-lived worker process that resets pynestml state per
-   request, or a cache keyed on the code hash. Default: cache first (simple, safe), worker later.
+7. **Validation speed: partly decided.** Done: a long-lived worker plus a result cache (see THINGS_TO_KNOW).
+   Still open: a pool of workers for parallel checks, an idle timeout to free the worker's memory, and a
+   cheaper syntax-only check for live feedback (not worth it so far: the lexer is about half the cost).
 8. **Should the vocabulary come from pynestml?** `predefined_units.py` and `predefined_functions.py` hold the
    real units and functions. Default: generate the Python and TypeScript tables from them at build time so
    they cannot drift.

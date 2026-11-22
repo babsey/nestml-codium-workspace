@@ -8,8 +8,24 @@ Facts that cost time to find out. Read before changing the validator, the API or
   "unknown type or unit" and parsing a valid model ends in `RecursionError`. See `validate/worker.py`.
 - **It prints its log to stdout.** That would corrupt the worker's JSON result, so the worker points
   `sys.stdout` at stderr while it runs and writes the result to the real stdout at the end.
-- **The Logger is global.** Messages accumulate across files in one process. This is why every check runs in
-  a fresh subprocess (`python -m nestml_codium.validate.worker`, JSON in on stdin, JSON out on stdout).
+- **The Logger and symbol tables are global.** Messages accumulate across files in one process, so every check
+  re-initialises them (`SymbolTable.initialize_symbol_table`, `init_predefined`, `Logger.init_logger`). That reset
+  is what makes a reused process safe: a test checks the warm worker gives exactly the findings of a fresh one,
+  in any order.
+- **Two ways to run the validator.** `validate/checker.py::check_code` starts a fresh process per check (about
+  2 s; the reference, used by `test_validate.py`). `validate/warm.py::WarmValidator` (used by `WorkbenchCore`)
+  keeps one `worker --serve` process: one JSON line in, one JSON line out, `{"ready": true}` first.
+- **What costs time** (small model, warm): about 0.5 s of pynestml work per check. Importing pynestml is another
+  1.1-1.3 s, which only the first check of a worker pays (the CLI pre-warms in the background at startup). Log
+  level (INFO vs WARNING) makes no difference.
+- **WarmValidator safety:** one request at a time (a lock); a 60 s hard timeout kills the worker; a crash, a
+  timeout or a pynestml exception discards the worker so the next check starts clean (a worker that died while
+  idle is replaced and the check retried once); the worker is recycled after 500 requests; failures are findings
+  (`NML_INTERNAL`, `NML_TIMEOUT`) and are never cached; the worker exits by itself when its parent ends (stdin
+  closes), and a `weakref.finalize` stops it when the validator is garbage collected.
+- **The HTTP check runs in a thread** (`run_in_threadpool`), so a 0.5-1.5 s check no longer stops the server from
+  answering other requests; the validator's lock keeps the worker single-file.
+- **Result cache:** keyed on the SHA-256 of the code, 128 entries, in memory, per `WorkbenchCore`.
 - **Message shape:** `Logger.get_messages()` yields `(artifact, node, level, code, location, text)`.
   Syntax errors have `code=None`, which we report as `NML_SYNTAX`; other codes use the enum name, for
   example `SYMBOL_NOT_RESOLVED`. `location` is an `ASTSourceLocation`; predefined or "added" positions have no
