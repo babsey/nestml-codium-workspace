@@ -64,6 +64,10 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    example; 7 fail on the old broken example). DECIDED: the supported floor is `NESTML>=9.0` (the example cannot be
    generated on NESTML 8); the wheel requires `nestml>=9.0`, the installer refuses 8.x, and 9.0.0 and 9.0.1 both pass
    all 101 tests.
+14. `supported` / `warning` in the environment report: DONE. `get_nestml_environment` now flags an interpreter whose
+   NESTML is older than 9.0 (`NESTML_PYTHON` can bypass the installer's floor) without claiming the validator cannot
+   run (`ready` is unchanged); unknown versions are `null`, not unsupported. A test keeps `MIN_NESTML` equal to the
+   requirement in `pyproject.toml`. Checked with a real interpreter that has NESTML 8.3.0.
    NEXT: the other gaps in `LIMITATIONS.md`.
 
 Differences from the first plan: `knowledge/` is a static vocabulary only (no docs fetching), `generate/` is

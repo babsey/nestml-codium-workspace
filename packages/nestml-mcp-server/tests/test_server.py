@@ -84,6 +84,7 @@ def test_the_environment_tool_describes_the_setup(tmp_path):
     server = create_server(tmp_path / "ws", tmp_path / "lib")  # explicit folders: never the user's real ones
     env = data(call(server, "get_nestml_environment"))
     assert env["nestml"]["ready"] is True and env["nestml"]["version"]
+    assert env["nestml"]["supported"] is True and env["nestml"]["warning"] is None
     assert env["workspace"] == {"dir": str(tmp_path / "ws"), "models": 0}
     assert env["library"]["total"] == 0 and env["editor"] == {"running": False}
     call(server, "save_model", model_id="iaf", code=GOOD)

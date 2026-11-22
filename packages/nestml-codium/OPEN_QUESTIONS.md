@@ -9,8 +9,8 @@ Decisions that are not made yet. Each has a suggested default so work can contin
    unit check wants `refr_t' = -1000 ms / s`, which in 9.x is a countdown 1000x too fast), and the validator reports
    such a model clean on both, because it does not run the ODE unit check that code generation does. Supporting 8.x
    would mean showing "valid" for models that cannot be generated. Still open: what to do when a newer major
-   version appears (nothing above 9.0.1 has been tested), and whether to warn when `NESTML_PYTHON` points at an
-   interpreter with NESTML older than 9.0 (the installer enforces the floor, an alternate interpreter bypasses it).
+   version appears (nothing above 9.0.1 has been tested), and whether the browser editor should show the
+   `supported` warning too (the MCP `get_nestml_environment` report already has it).
 3. **Should the app generate code?** A `generate_code` tool (NEST target) needs the NEST simulator and a
    build toolchain, and creates files on disk. Default: add it later as an opt-in tool with an approval step,
    like `run_simulation` in nest-mcp-server.

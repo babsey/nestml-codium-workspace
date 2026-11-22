@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.metadata
 import importlib.util
 import platform
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -16,6 +17,8 @@ from nestml_codium.library.fetch import list_library
 if TYPE_CHECKING:
     from nestml_codium.workbench.core import WorkbenchCore
 
+MIN_NESTML = (9, 0)  # the supported floor; a test keeps it equal to the NESTML requirement in pyproject.toml
+_VERSION_RE = re.compile(r"^(\d+)\.(\d+)")
 PROBE_TIMEOUT_S = 15
 _PROBE = (
     "import importlib.metadata as m, importlib.util as u\n"
@@ -26,28 +29,54 @@ _PROBE = (
 )
 
 
+def check_supported(found: str | None) -> tuple[bool | None, str | None]:
+    """Is this NESTML version at least ``MIN_NESTML``? Returns ``(supported, warning)``.
+
+    ``supported`` is ``None`` (unknown) when there is no version or it cannot be read: unknown is not unsupported.
+    Pre-releases such as ``9.1.0rc1`` count by their major and minor number.
+    """
+    if not found:
+        return None, None
+    match = _VERSION_RE.match(found)
+    if match is None:
+        return None, f"cannot read the NESTML version {found!r}"
+    if (int(match[1]), int(match[2])) >= MIN_NESTML:
+        return True, None
+    floor = ".".join(map(str, MIN_NESTML))
+    return False, (
+        f"NESTML {found} is older than the supported {floor}. The validator may still run, but models differ between "
+        f"NESTML 8 and 9, so a clean check does not mean NESTML can generate code for the model."
+    )
+
+
+def _result(found: str | None, ready: bool, problem: str | None) -> dict:
+    supported, warning = check_supported(found) if ready else (None, None)
+    return {"version": found, "ready": ready, "problem": problem, "supported": supported, "warning": warning}
+
+
 def probe_nestml(python: str) -> dict:
     """Can the validator run in ``python``, and which NESTML version does it have there?
 
-    ``ready`` means both ``pynestml`` and ``nestml_codium`` can be imported by that interpreter.
+    ``ready`` means both ``pynestml`` and ``nestml_codium`` can be imported by that interpreter. ``supported`` says
+    whether its NESTML is new enough (``warning`` explains if not); it does not affect ``ready``.
     """
     if python == sys.executable:  # the common case: no subprocess needed
         try:
             if importlib.util.find_spec("pynestml") is None:
-                return {"version": None, "ready": False, "problem": "pynestml cannot be imported"}
-            return {"version": importlib.metadata.version("NESTML"), "ready": True, "problem": None}
+                return _result(None, False, "pynestml cannot be imported")
+            return _result(importlib.metadata.version("NESTML"), True, None)
         except importlib.metadata.PackageNotFoundError:
-            return {"version": None, "ready": False, "problem": "NESTML is not installed in this interpreter"}
+            return _result(None, False, "NESTML is not installed in this interpreter")
     try:
         proc = subprocess.run(
             [python, "-c", _PROBE], capture_output=True, text=True, timeout=PROBE_TIMEOUT_S, check=False
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return {"version": None, "ready": False, "problem": f"cannot run {python}: {exc}"}
+        return _result(None, False, f"cannot run {python}: {exc}")
     if proc.returncode != 0:
         lines = [line for line in proc.stderr.strip().splitlines() if line]
-        return {"version": None, "ready": False, "problem": lines[-1] if lines else f"{python} exited with an error"}
-    return {"version": proc.stdout.strip() or None, "ready": True, "problem": None}
+        return _result(None, False, lines[-1] if lines else f"{python} exited with an error")
+    return _result(proc.stdout.strip() or None, True, None)
 
 
 def _own_version() -> str | None:

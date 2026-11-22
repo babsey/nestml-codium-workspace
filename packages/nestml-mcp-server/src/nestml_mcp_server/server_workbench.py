@@ -26,10 +26,14 @@ def register_workbench(mcp: MCPServer, core: WorkbenchCore, launcher: WorkbenchL
     def get_nestml_environment() -> dict:
         """Describe the setup. Call this first.
 
-        Returns: nestml (installed version, the Python it runs in, `ready`, and a `problem` text if it cannot be
-        used, in which case check_code will fail), workspace and library (folder and how many models each holds),
-        validator (whether its worker is running), limits (largest code accepted), and editor (whether the browser
-        editor is running). An empty library means fetch_model_library has not been run yet.
+        Returns:
+        - nestml: installed version, the Python it runs in, `ready`, and a `problem` text if it cannot be used (then
+          check_code will fail). `supported` is false, with a `warning`, when that NESTML is older than the supported
+          9.0: check_code may still work there, but models differ between NESTML 8 and 9.
+        - workspace and library: folder and how many models each holds. An empty library means
+          fetch_model_library has not been run yet.
+        - validator: whether its worker is running. limits: the largest code accepted.
+        - editor: whether the browser editor is running.
         """
         return {**core.environment(), "editor": {"running": launcher.running}}
 

@@ -111,8 +111,9 @@ Things that do not work, or work only partly, as of the first version. Each is v
   but **models are not portable between 8.x and 9.x**. The example's timer ODE must be written differently in each
   major version (the wrong form is rejected in one and silently runs 1000x too fast in the other), and the validator
   cannot tell, because it does not run the ODE unit check that code generation does. The installer enforces the floor,
-  but `NESTML_PYTHON` can point at another interpreter that has an older NESTML; the validator would run there
-  unchecked (`get_nestml_environment` reports its version). See OPEN_QUESTIONS.md, question 2.
+  but `NESTML_PYTHON` can point at another interpreter that has an older NESTML. The validator still runs there
+  (`ready: true`); `get_nestml_environment` reports `supported: false` with a `warning`, but nothing stops the
+  validator or tells users of the browser editor, which has no environment view. See OPEN_QUESTIONS.md, question 2.
 - **Python 3.15 is not supported.** The workspace pins 3.12 and requires `>=3.11`; NESTML packages for newer
   versions were not checked.
 - **The Chrome DevTools plugin cannot run here** (it looks for `/opt/google/chrome/chrome`, which is not
