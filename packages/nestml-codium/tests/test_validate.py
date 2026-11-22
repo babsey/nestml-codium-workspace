@@ -1,7 +1,7 @@
 import pytest
 from nestml_codium.core.findings import has_errors
 from nestml_codium.validate.checker import check_code
-from nestml_codium.validate.worker import unit_factor
+from nestml_codium.validate.worker import findings_from_log, unit_factor
 
 GOOD = "model m:\n    state:\n        V_m mV = -70 mV\n    update:\n        V_m += 1 mV\n"
 
@@ -55,3 +55,45 @@ def test_unit_factor_is_read_from_the_message_and_only_for_magnitude_conversions
     assert unit_factor('Implicit casting from (compatible) type "mV nS" to "pA".') is None
     assert unit_factor('Implicit casting from (compatible) type "integer" to "real".') is None
     assert unit_factor("") is None
+
+
+class _Named:  # stands in for pynestml's LoggingLevel / MessageCode enums, which only need a .name here
+    def __init__(self, name):
+        self.name = name
+
+
+class _Position:  # stands in for ASTSourceLocation
+    def __init__(self, line, column):
+        self.line, self.column = line, column
+
+    def is_predefined_source_position(self):
+        return False
+
+    def is_added_source_position(self):
+        return False
+
+    def get_start_line(self):
+        return self.line
+
+    def get_start_column(self):
+        return self.column
+
+
+def test_findings_are_read_from_the_log_mapping_that_every_nestml_version_provides():
+    # Logger.get_log() is a map id -> (artifact, node, level, code, position, message) in NESTML 8.2 through 9.x.
+    # (Logger.get_messages() with no arguments returned that same map in 8.2 but a list of tuples later.)
+    factor = "Implicit magnitude conversion from mV to mV ms / s with factor 0.001 "
+    log = {
+        0: ("a.nestml", None, _Named("ERROR"), None, _Position(3, 4), "boom"),
+        1: ("a.nestml", None, _Named("INFO"), None, None, "just information"),
+        2: ("a.nestml", None, _Named("INFO"), _Named("IMPLICIT_CAST"), _Position(5, 0), factor),
+        3: ("a.nestml", None, _Named("WARNING"), _Named("SOME_WARNING"), None, "careful"),
+        4: ("a.nestml", None, _Named("ERROR"), None, _Position(3, 4), "boom"),  # an exact duplicate
+    }
+    found = findings_from_log(log)
+    assert [(f["severity"], f["code"], f["line"], f["column"]) for f in found] == [
+        ("error", "NML_SYNTAX", 3, 4),
+        ("warning", "IMPLICIT_UNIT_FACTOR", 5, 0),
+        ("warning", "SOME_WARNING", None, None),
+    ]
+    assert "0.001" in found[1]["message"]

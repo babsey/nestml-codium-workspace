@@ -4,9 +4,14 @@ Decisions that are not made yet. Each has a suggested default so work can contin
 
 1. **Is the MCP App path needed?** nest-codium embeds the editor in Claude Desktop as an MCP App. Here the
    editor opens in the browser through a link. Default: skip until a client that needs it is in use.
-2. **Which NESTML versions must be supported?** The lock file resolved NESTML 9.0.1; the older conda
-   environment has 8.2.0 and the declared range is `NESTML>=8.2`. Default: test against 9.x only and raise
-   the lower bound if 8.x turns out not to work.
+2. **Which NESTML versions must be supported?** Measured with `scripts/test-nestml-versions.sh` (built wheels,
+   clean environments): the whole suite passes on 8.2.0, 8.3.0, 9.0.0 and 9.0.1, so the declared `NESTML>=8.2`
+   is true for the editor, the validator and the MCP server. BUT the shipped `iaf_psc_delta` example is for 9.x:
+   NESTML 8 generates no code for it (its ODE unit check wants `refr_t' = -1000 ms / s`, which in 9.x is a
+   countdown 1000x too fast), while our validator reports it clean on both. Decide: (a) keep `>=8.2` and accept
+   that examples and library models are 9.x-style, or (b) raise the floor to `>=9.0` (recommended if the
+   examples matter more than 8.x users; it removes a way to show "valid" for a model that cannot be generated).
+   Default until decided: keep `>=8.2`, mark the example as 9.x-only (done).
 3. **Should the app generate code?** A `generate_code` tool (NEST target) needs the NEST simulator and a
    build toolchain, and creates files on disk. Default: add it later as an opt-in tool with an approval step,
    like `run_simulation` in nest-mcp-server.

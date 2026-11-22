@@ -27,3 +27,7 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["packages/nestml-codium/tests", "packages/nestml-mcp-server/tests"]
+filterwarnings = [
+    # NESTML's own code generator calls datetime.utcnow(); not ours to fix, and it hides real warnings
+    "ignore:datetime.datetime.utcnow\\(\\) is deprecated:DeprecationWarning",
+]

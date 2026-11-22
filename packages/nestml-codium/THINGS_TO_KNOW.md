@@ -31,6 +31,19 @@ Facts that cost time to find out. Read before changing the validator, the API or
   example `SYMBOL_NOT_RESOLVED`. `location` is an `ASTSourceLocation`; predefined or "added" positions have no
   usable line and are reported without one.
 - **`parse_file` needs a file**, so the worker writes the code to a temp file and deletes it afterwards.
+- **Read `Logger.get_log()`, not `Logger.get_messages()`.** `get_log()` is the documented map id -> `(artifact,
+  node, level, code, position, message)` in every NESTML we tested (8.2 to 9.0.1). `get_messages()` with no
+  arguments returns that same map in 8.2 (unpacking its items raised "cannot unpack non-iterable int" and broke
+  the validator completely) but a list of tuples from 8.3 on. `findings_from_log` takes the map and is unit-tested
+  with fabricated entries, so this cannot regress unnoticed on the newest version only.
+- **Test against the package, across NESTML versions:** `scripts/test-nestml-versions.sh [VERSION ...]` builds both
+  wheels, makes a clean venv per NESTML version, installs the wheels (not the source tree) and runs the whole suite.
+  It found the 8.2.0 break above, which the repo's own 9.0.1 environment could never show. NESTML 8.x skips the
+  8 simulation tests on purpose (see below).
+- **Simulation tests** (`tests/test_example_simulation.py`) generate Python code from the example with NESTML's
+  `python_standalone` target and check the physics: a weight-1 spike adds exactly 1 mV, the membrane leaks with
+  tau_m, the threshold gives one spike and a reset, the refractory period lasts about refr_T and discards spikes.
+  Against the first, broken version of the example 7 of the 8 fail. They run in about 3 s and need no compiler.
 - **Hidden info messages matter.** The worker drops INFO messages, except `unit_factor()` promotes "Implicit
   magnitude conversion ... with factor F" (F != 1) to the warning `IMPLICIT_UNIT_FACTOR`. Why: the first
   `iaf_psc_delta` example had `V_m += spikes * 1 mV * ms`; a spike port carries the unit 1/s, so that is a jump of

@@ -7,6 +7,8 @@
 # iaf_psc_delta_neuron by simulating both with the Python standalone target: identical V_m trace and output
 # spike times over 60 ms of input. They differ only for spikes arriving while refractory, which NESTML's model
 # still adds to V_m and this one discards.
+# Written for NESTML 9.x. NESTML 8.x generates no code for it: there the timer rate must be `-1000 ms / s`, which in
+# 9.x would be a countdown 1000 times too fast.
 model iaf_psc_delta_example:
 
     state:

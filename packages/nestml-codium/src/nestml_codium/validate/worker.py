@@ -57,8 +57,18 @@ def run(code: str) -> list[dict]:
             return [{"severity": "error", "code": "NML_INTERNAL", "message": "validator recursion limit"}]
     finally:
         os.unlink(path)
+    return findings_from_log(Logger.get_log())
+
+
+def findings_from_log(log) -> list[dict]:
+    """Turn pynestml's log into findings.
+
+    ``log`` is ``Logger.get_log()``: a map id -> ``(artifact, node, level, code, position, message)``. That call
+    behaves the same in NESTML 8.2 through 9.x, unlike ``Logger.get_messages()``, which returns this same map in
+    8.2 (so unpacking its items failed there) but a list of tuples from 8.3 on.
+    """
     out, seen = [], set()
-    for _artifact, _node, level, msg_code, loc, text in Logger.get_messages():
+    for _artifact, _node, level, msg_code, loc, text in log.values():
         sev = LEVELS.get(level.name)
         name = getattr(msg_code, "name", None) or "NML_SYNTAX"
         if sev is None:
