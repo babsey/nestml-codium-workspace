@@ -60,6 +60,16 @@ Facts that cost time to find out. Read before changing the validator, the API or
   waits and is answered from the cache; only deterministic verdicts are cached. Tests use real NESTML for
   generated / unit error / unsupported expression / syntax error, and a fake shell-script "interpreter" for
   timeouts, crashes and garbled output, so those failure paths run without NESTML.
+- **The generation tests were mutation-checked** (18 deliberate breakages, each restored byte for byte, each run
+  against the relevant tests): a target crash called a model error, "generated" ignoring a raised exception, the model
+  name never matching, the timeout killing only the shell, failures being cached, the cache never answering, no lock,
+  a worker's exit status ignored, an unguarded HTTP route, the MCP either/or check removed, the environment section
+  dropped, errors sorted under warnings, the "No findings." placeholder while running, the inconclusive tone,
+  a late result not announced, messages rendered as HTML, the stale-text note dropped, and (in the browser) the
+  ordering and the late announcement. All were caught by the intended tests. Two lessons: without the process-group
+  kill the timeout handler itself hung for about a minute (it waited on the orphaned child's pipe), so that kill is
+  what makes the timeout real; and a browser wait that times out used to abort the whole run with an unreadable
+  exception, so the e2e waits now report a failed check instead.
 - The MCP SDK runs synchronous tools in a worker thread (`anyio.to_thread.run_sync`), so a long generation does not
   block the server. The HTTP route waits in `run_in_threadpool`.
 - **Editor UI** (`ui/src/generation.ts`, `dom.ts`): a "Check generation" header button opens a dialog. Errors are

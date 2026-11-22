@@ -23,12 +23,21 @@ export async function generation({ browser, server }) {
     await page.locator("#generation").click();
     await page.waitForSelector("#generation-dialog[open]");
   };
-  const waitDone = (expected) =>
-    page.waitForFunction(
-      (tones) => tones.includes(document.getElementById("generation-headline").dataset.tone),
-      expected,
-      { timeout: 90_000 },
-    );
+  // A wait that times out is reported as a failed check (not an exception that aborts the whole run).
+  const waitDone = async (expected) => {
+    const reached = await page
+      .waitForFunction(
+        (tones) => tones.includes(document.getElementById("generation-headline").dataset.tone),
+        expected,
+        { timeout: 60_000 },
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+    if (!reached) check(`the dialog reaches one of: ${expected.join(", ")}`, false, `still "${await headline()}"`);
+    return reached;
+  };
 
   await page.goto(pageUrl(server, "unit_error"));
   await page.waitForSelector("#findings-pill:has-text('No problems')", { timeout: 60_000 });
@@ -89,10 +98,19 @@ export async function generation({ browser, server }) {
   await run();
   await page.locator("#generation-close").click();
   check("closing while it runs leaves the editor usable", !(await dialogOpen()));
-  await page.waitForFunction(() => document.getElementById("status").textContent.startsWith("code generation:"), null, {
-    timeout: 90_000,
-  });
-  check("the result then appears in the status line", (await page.locator("#status").innerText()).includes("rejects"));
+  const announced = await page
+    .waitForFunction(() => document.getElementById("status").textContent.startsWith("code generation:"), null, {
+      timeout: 60_000,
+    })
+    .then(
+      () => true,
+      () => false,
+    );
+  check(
+    "the result then appears in the status line",
+    announced && (await page.locator("#status").innerText()).includes("rejects"),
+    await page.locator("#status").innerText(),
+  );
   check("without reopening the dialog", !(await dialogOpen()));
   await appendToDoc(page, "# still editing\n");
 
