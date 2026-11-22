@@ -67,7 +67,9 @@ header #status { margin-left: auto; }
 #editor .cm-gutters { background: var(--panel); color: var(--tok-comment); border-right: 1px solid var(--border); }
 #editor .cm-activeLine { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 #editor .cm-activeLineGutter { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-#editor .cm-cursor { border-left-color: var(--fg); }
+/* The editor uses the browser's own text caret (no drawSelection), which takes its colour from caret-color.
+   CodeMirror sets that to black, invisible on the dark theme. (.cm-cursor elements do not exist in this setup.) */
+#editor .cm-content { caret-color: var(--fg); }
 /* Tooltips (hover docs, lint messages, completion list): CodeMirror's own light grey would put the page's
    light dark-mode text on a light box. Colour them from the same variables as everything else. */
 #editor .cm-tooltip { background: var(--panel); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 14px rgb(0 0 0 / .3); }

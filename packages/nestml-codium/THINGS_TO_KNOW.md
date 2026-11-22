@@ -92,9 +92,16 @@ Facts that cost time to find out. Read before changing the validator, the API or
   --virtual-time-budget=15000 URL` is enough; `--force-dark-mode` shows the dark theme (the
   `preferredColorScheme` blink setting did nothing). CodeMirror's selection is readable from the DOM
   (`getSelection()`, `.cm-activeLine`); there is no `cmView.view` handle in this version.
-- Theme: the editor's gutter, active line and cursor are coloured from the same CSS variables as the rest of the
-  page (`#editor .cm-gutters` and friends in `app.css`); without that the gutter stayed light in dark mode and the
-  cursor was invisible.
+- Theme: the editor's gutter and active line are coloured from the same CSS variables as the rest of the page
+  (`#editor .cm-gutters` and friends in `app.css`); without that the gutter stayed light in dark mode.
+- **The caret is the browser's native one.** The editor does not use `drawSelection()`, so there are no
+  `.cm-cursor` elements; the caret's colour comes from the CSS property `caret-color`, which CodeMirror sets to black
+  on `.cm-content` because it does not know our theme is dark. That was a black caret on `#0d1117` (1.11:1, invisible).
+  `#editor .cm-content { caret-color: var(--fg); }` fixes it (16:1 dark, 15:1 light). An earlier `.cm-cursor` rule
+  did nothing for this reason. If `drawSelection()` is ever added, `.cm-cursor` styling is needed as well.
+- **Playwright hides the caret in screenshots by default**; pass `caret: "initial"`. The caret blinks, so to prove it
+  is visible take several frames a few hundred ms apart and check that some pixels change strongly between them
+  (old: peak change 28/255, new: 208/255).
 - Tooltips (hover docs, lint messages, the completion list) are `.cm-tooltip` elements. CodeMirror gives them a
   light grey background of its own, so with the page's light dark-mode text they measured 1.08:1 contrast
   (unreadable). `app.css` now colours them from `--panel`, `--fg` and `--border`; every probed pair is at least
