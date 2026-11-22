@@ -126,7 +126,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
 ## Environment
 - **pynestml is heavy** (pulls in scipy, sympy and others). First `uv sync` downloads a lot. It is a declared
   dependency of `nestml-codium` under its PyPI name `NESTML>=9.0` (the module is called `pynestml`).
-- **Supported NESTML: 9.0 and newer; tested: 9.0.0 and 9.0.1** (`scripts/test-nestml-versions.sh`, about 1.5
+- **Supported NESTML: 9.0 and newer; tested: 9.0.0 and 9.0.1** (`packages/nestml-codium/scripts/test-nestml-versions.sh`, about 1.5
   minutes, built wheels in clean environments). Nothing newer than 9.0.1 exists yet to test, and pre-releases were
   not tried. NESTML 8 is not supported: the editor and validator happened to pass there (8.2.0 and 8.3.0 were run),
   but **models are not portable between 8.x and 9.x**. The example's timer ODE must be written differently in each
@@ -139,6 +139,6 @@ Things that do not work, or work only partly, as of the first version. Each is v
   versions were not checked.
 - **The Chrome DevTools plugin cannot run here** (it looks for `/opt/google/chrome/chrome`, which is not
   installed). A Playwright Chromium exists in `~/.cache/ms-playwright` and works when started directly.
-- **No CI.** `scripts/check-all.sh` runs every check in one command and `scripts/test-nestml-versions.sh` checks
+- **No CI.** `packages/nestml-codium/scripts/check-all.sh` runs every check in one command and `packages/nestml-codium/scripts/test-nestml-versions.sh` checks
   the built wheels, but nothing runs either automatically: not on commit, not on push. It is up to whoever commits
-  to run `scripts/check-all.sh` first (there is no git hook).
+  to run `packages/nestml-codium/scripts/check-all.sh` first (there is no git hook).

@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # Run every check this repository has, print what passed and failed, and exit non-zero if anything failed.
 #
-# usage: scripts/check-all.sh [--e2e] [--matrix] [--all]
+# usage: packages/nestml-codium/scripts/check-all.sh [--e2e] [--matrix] [--all]
 #   (default)  quick, about a minute: ruff (lint and format), the Python tests, the UI checks (Prettier, types,
 #              unit tests) and that the committed editor bundle matches the UI source
 #   --e2e      also the browser tests (pnpm e2e; needs a Chromium, see README)
 #   --matrix   also the whole suite against the built wheels on each supported NESTML
-#              (scripts/test-nestml-versions.sh; about 2 minutes, needs network)
+#              (test-nestml-versions.sh next to this file; about 2 minutes, needs network)
 #   --all      --e2e and --matrix
 # Every step runs even if an earlier one failed, so one run shows everything that is wrong.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+here="$(cd "$(dirname "$0")" && pwd)" # the folder this script lives in
+cd "$here/../../.." # the repository root: every check runs from there
 UI=packages/nestml-codium/ui
 
 want_e2e=0
@@ -66,7 +67,7 @@ step "python tests" uv run pytest -q
 step "ui format, types, unit tests" ui pnpm check
 step "ui bundle matches the source" ui pnpm build:check
 [ "$want_e2e" -eq 1 ] && step "browser tests" ui pnpm e2e
-[ "$want_matrix" -eq 1 ] && step "NESTML versions (built wheels)" scripts/test-nestml-versions.sh
+[ "$want_matrix" -eq 1 ] && step "NESTML versions (built wheels)" "$here/test-nestml-versions.sh"
 
 echo
 echo "================ summary"

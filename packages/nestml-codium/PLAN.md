@@ -58,7 +58,7 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    `WorkbenchCore.environment()`, `WorkbenchLauncher.running`). It checks that the validator's interpreter can
    import both NESTML and this package.
 13. NESTML in the package and tests with NESTML: DONE. Built wheels checked (ship the editor assets and both entry
-   points). `scripts/test-nestml-versions.sh` runs the suite from the installed wheels in clean environments. It
+   points). `packages/nestml-codium/scripts/test-nestml-versions.sh` runs the suite from the installed wheels in clean environments. It
    found and fixed a real break on NESTML 8.2.0 (`Logger.get_messages()` returned a different shape; now
    `get_log()`). New `test_example_simulation.py` (8 tests that generate Python code with NESTML and simulate the
    example; 7 fail on the old broken example). DECIDED: the supported floor is `NESTML>=9.0` (the example cannot be
@@ -75,7 +75,7 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    cannot generate any official synapse and 5 neurons, so those are `inconclusive`, never errors. Also fixed along the
    way: secondary text contrast in the light theme (new `--muted`), the e2e harness racing the server's start.
    Tests: 22 Python, 12 UI unit, 12 browser checks for the dialog, 14 theme checks.
-16. One command for every check: DONE. `scripts/check-all.sh [--e2e] [--matrix] [--all]` (all steps run, summary,
+16. One command for every check: DONE. `packages/nestml-codium/scripts/check-all.sh [--e2e] [--matrix] [--all]` (all steps run, summary,
    exit code) and `pnpm build:check` (the committed editor bundle must match the UI source). Failure paths tested.
    NEXT: the other gaps in `LIMITATIONS.md`.
 

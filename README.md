@@ -31,8 +31,8 @@ Env: `NESTML_WORKSPACE_DIR` (model storage), `NESTML_LIBRARY_DIR` (fetched libra
 ## Develop
 
 ```bash
-scripts/check-all.sh          # everything quick, about a minute: ruff, Python tests, UI checks, bundle up to date
-scripts/check-all.sh --all    # plus the browser tests and the NESTML version matrix, 3 to 4 minutes
+packages/nestml-codium/scripts/check-all.sh          # everything quick, about a minute: ruff, Python tests, UI checks, bundle up to date
+packages/nestml-codium/scripts/check-all.sh --all    # plus the browser tests and the NESTML version matrix, 3 to 4 minutes
 ```
 
 `--e2e` and `--matrix` add one of the two. Every step runs even if an earlier one fails, and the summary names
@@ -43,7 +43,7 @@ uv run pytest -q && uv run ruff check . && uv run ruff format --check .
 cd packages/nestml-codium/ui && pnpm install && pnpm check    # Prettier, types, unit tests; `pnpm format` fixes style
 pnpm build                       # rebuilds the committed bundle in static/ (`pnpm build:check` verifies it is current)
 pnpm e2e                         # browser tests in headless Chromium (see THINGS_TO_KNOW.md)
-scripts/test-nestml-versions.sh  # ~2 min: the suite against the built wheels with NESTML 9.0.0 and 9.0.1
+packages/nestml-codium/scripts/test-nestml-versions.sh  # ~2 min: the suite against the built wheels with NESTML 9.0.0 and 9.0.1
 ```
 
 NESTML (module `pynestml`) is a declared dependency: `NESTML>=9.0`. Everything is tested on NESTML 9.0.0 and 9.0.1.

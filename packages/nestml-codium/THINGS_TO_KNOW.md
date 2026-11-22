@@ -37,7 +37,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   the validator completely) but a list of tuples from 8.3 on. The supported floor is now 9.0, but `get_log()` stays:
   it is the documented call, and `findings_from_log` is unit-tested with fabricated entries, so a change of shape
   cannot regress unnoticed on the newest version only.
-- **Test against the package, across NESTML versions:** `scripts/test-nestml-versions.sh [VERSION ...]` (default
+- **Test against the package, across NESTML versions:** `packages/nestml-codium/scripts/test-nestml-versions.sh [VERSION ...]` (default
   `9.0.0 9.0.1`) builds both wheels, makes a clean venv per NESTML version, installs the wheels (not the source tree)
   and runs the whole suite (135 tests, about 2 minutes for both). Pass other versions as arguments, for example a
   newly released one. That kind of run found the 8.2.0 break above, which the repo's own single environment could
@@ -159,7 +159,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   Handy facts: CodeMirror's selection is readable from the DOM (`getSelection()`, `.cm-activeLine`; there is no
   `cmView.view` handle in this version); type text with `keyboard.insertText` (typing newlines triggers
   auto-indent); the Chrome flag `--force-dark-mode` and Playwright's `colorScheme: "dark"` both show dark mode.
-- **`scripts/check-all.sh`** runs every check and prints a summary (quick: ruff lint and format, the Python tests,
+- **`packages/nestml-codium/scripts/check-all.sh`** runs every check and prints a summary (quick: ruff lint and format, the Python tests,
   `pnpm check`, and `pnpm build:check`; `--e2e` adds the browser tests, `--matrix` the NESTML version matrix, `--all`
   both). It does not stop at the first failure, so one run lists everything that is wrong, and it exits 1 if
   anything failed. Tested by breaking two things at once (an unused import and a UI change without a rebuild): both
