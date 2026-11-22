@@ -159,6 +159,15 @@ Facts that cost time to find out. Read before changing the validator, the API or
   Handy facts: CodeMirror's selection is readable from the DOM (`getSelection()`, `.cm-activeLine`; there is no
   `cmView.view` handle in this version); type text with `keyboard.insertText` (typing newlines triggers
   auto-indent); the Chrome flag `--force-dark-mode` and Playwright's `colorScheme: "dark"` both show dark mode.
+- **`scripts/check-all.sh`** runs every check and prints a summary (quick: ruff lint and format, the Python tests,
+  `pnpm check`, and `pnpm build:check`; `--e2e` adds the browser tests, `--matrix` the NESTML version matrix, `--all`
+  both). It does not stop at the first failure, so one run lists everything that is wrong, and it exits 1 if
+  anything failed. Tested by breaking two things at once (an unused import and a UI change without a rebuild): both
+  steps failed, named, and the unrelated steps still ran. A missing `pnpm` or `node_modules` is a failed step with a
+  message, not a silent skip.
+- **`pnpm build:check`** (`node build.mjs --check`) builds the UI into a temporary folder and compares it with the
+  committed bundle in `workbench/static/`; it fails if the UI source changed without a rebuild. esbuild's output is
+  deterministic, so any difference is real. Before this nothing noticed a forgotten `pnpm build`.
 - **Formatting:** the UI uses Prettier with `printWidth: 120` (`pnpm format`; `pnpm check` runs `format:check`), to
   keep the 120-character line limit without hand-wrapping. The favicon is `ui/favicon.svg` (an inline data URL
   could not be wrapped).

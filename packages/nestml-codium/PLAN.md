@@ -75,6 +75,8 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    cannot generate any official synapse and 5 neurons, so those are `inconclusive`, never errors. Also fixed along the
    way: secondary text contrast in the light theme (new `--muted`), the e2e harness racing the server's start.
    Tests: 22 Python, 12 UI unit, 12 browser checks for the dialog, 14 theme checks.
+16. One command for every check: DONE. `scripts/check-all.sh [--e2e] [--matrix] [--all]` (all steps run, summary,
+   exit code) and `pnpm build:check` (the committed editor bundle must match the UI source). Failure paths tested.
    NEXT: the other gaps in `LIMITATIONS.md`.
 
 Differences from the first plan: `knowledge/` is a static vocabulary only (no docs fetching), `generate/` is

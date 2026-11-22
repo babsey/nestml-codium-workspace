@@ -139,5 +139,6 @@ Things that do not work, or work only partly, as of the first version. Each is v
   versions were not checked.
 - **The Chrome DevTools plugin cannot run here** (it looks for `/opt/google/chrome/chrome`, which is not
   installed). A Playwright Chromium exists in `~/.cache/ms-playwright` and works when started directly.
-- **No CI.** The built wheels were checked once by hand and are now checked by `scripts/test-nestml-versions.sh`
-  (contents, requirements, the whole suite from the installed wheels); nothing runs it automatically.
+- **No CI.** `scripts/check-all.sh` runs every check in one command and `scripts/test-nestml-versions.sh` checks
+  the built wheels, but nothing runs either automatically: not on commit, not on push. It is up to whoever commits
+  to run `scripts/check-all.sh` first (there is no git hook).

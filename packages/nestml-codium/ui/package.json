@@ -10,7 +10,8 @@
     "check": "pnpm format:check && pnpm typecheck && pnpm test",
     "e2e": "node e2e/run.mjs",
     "format": "prettier --write src test e2e app.css index.html",
-    "format:check": "prettier --check src test e2e app.css index.html"
+    "format:check": "prettier --check src test e2e app.css index.html",
+    "build:check": "node build.mjs --check"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.0",
