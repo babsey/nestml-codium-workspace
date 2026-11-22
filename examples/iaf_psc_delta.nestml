@@ -1,0 +1,45 @@
+# iaf_psc_delta_example
+#
+# Leaky integrate-and-fire neuron with delta-shaped post-synaptic currents: the membrane potential jumps
+# on every incoming spike. After a threshold crossing the neuron is absolutely refractory for refr_T and
+# V_m is held at V_reset. Written for NESTML Codium from the iaf_psc_delta description.
+model iaf_psc_delta_example:
+
+    state:
+        V_m mV = E_L     # membrane potential
+        refr_t ms = 0 ms # time left in the refractory period
+
+    equations:
+        V_m' = -(V_m - E_L) / tau_m + (I_e + I_stim) / C_m
+        refr_t' = -1000 ms / s   # counts down in real time
+
+    parameters:
+        tau_m ms = 10 ms      # membrane time constant
+        C_m pF = 250 pF       # membrane capacitance
+        refr_T ms = 2 ms      # duration of the refractory period
+        E_L mV = -70 mV       # resting potential
+        V_reset mV = -70 mV   # potential after a spike
+        V_th mV = -55 mV      # spike threshold
+        I_e pA = 0 pA         # constant external current
+
+    input:
+        spikes <- spike
+        I_stim pA <- continuous
+
+    output:
+        spike
+
+    update:
+        if refr_t > 0 ms:
+            integrate_odes(refr_t)   # refractory: V_m stays clamped
+        else:
+            integrate_odes(V_m)
+
+    onReceive(spikes):
+        if refr_t <= 0 ms:
+            V_m += spikes * 1 mV * ms   # delta kernel: instantaneous jump in V_m
+
+    onCondition(V_m >= V_th and refr_t <= 0 ms):
+        refr_t = refr_T
+        V_m = V_reset
+        emit_spike()
