@@ -104,13 +104,15 @@ Things that do not work, or work only partly, as of the first version. Each is v
 
 ## Environment
 - **pynestml is heavy** (pulls in scipy, sympy and others). First `uv sync` downloads a lot. It is a declared
-  dependency of `nestml-codium` under its PyPI name `NESTML>=8.2` (the module is called `pynestml`).
-- **Tested NESTML versions: 8.2.0, 8.3.0, 9.0.0, 9.0.1** (`scripts/test-nestml-versions.sh`, about 2.5 minutes,
-  built wheels in clean environments). Not tested: 8.0.x and 8.1.0 (below the declared floor), pre-releases, and any
-  version released after 9.0.1. **Models are not portable between 8.x and 9.x**: the example needs 9.x (NESTML 8
-  generates no code for it; the same timer ODE is written differently in each major version, and the wrong form in
-  the wrong version silently runs 1000x too fast or is rejected). The validator cannot tell, because it does not
-  run the ODE unit check that code generation does. See OPEN_QUESTIONS.md, question 2.
+  dependency of `nestml-codium` under its PyPI name `NESTML>=9.0` (the module is called `pynestml`).
+- **Supported NESTML: 9.0 and newer; tested: 9.0.0 and 9.0.1** (`scripts/test-nestml-versions.sh`, about 1.5
+  minutes, built wheels in clean environments). Nothing newer than 9.0.1 exists yet to test, and pre-releases were
+  not tried. NESTML 8 is not supported: the editor and validator happened to pass there (8.2.0 and 8.3.0 were run),
+  but **models are not portable between 8.x and 9.x**. The example's timer ODE must be written differently in each
+  major version (the wrong form is rejected in one and silently runs 1000x too fast in the other), and the validator
+  cannot tell, because it does not run the ODE unit check that code generation does. The installer enforces the floor,
+  but `NESTML_PYTHON` can point at another interpreter that has an older NESTML; the validator would run there
+  unchecked (`get_nestml_environment` reports its version). See OPEN_QUESTIONS.md, question 2.
 - **Python 3.15 is not supported.** The workspace pins 3.12 and requires `>=3.11`; NESTML packages for newer
   versions were not checked.
 - **The Chrome DevTools plugin cannot run here** (it looks for `/opt/google/chrome/chrome`, which is not

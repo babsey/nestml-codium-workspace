@@ -623,7 +623,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "nestml", specifier = ">=8.2" },
+    { name = "nestml", specifier = ">=9.0" },
     { name = "starlette", specifier = ">=1,<2" },
     { name = "uvicorn", specifier = ">=0.30" },
 ]

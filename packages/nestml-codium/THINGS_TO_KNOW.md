@@ -32,14 +32,16 @@ Facts that cost time to find out. Read before changing the validator, the API or
   usable line and are reported without one.
 - **`parse_file` needs a file**, so the worker writes the code to a temp file and deletes it afterwards.
 - **Read `Logger.get_log()`, not `Logger.get_messages()`.** `get_log()` is the documented map id -> `(artifact,
-  node, level, code, position, message)` in every NESTML we tested (8.2 to 9.0.1). `get_messages()` with no
+  node, level, code, position, message)` in every NESTML we tried (8.2 to 9.0.1). `get_messages()` with no
   arguments returns that same map in 8.2 (unpacking its items raised "cannot unpack non-iterable int" and broke
-  the validator completely) but a list of tuples from 8.3 on. `findings_from_log` takes the map and is unit-tested
-  with fabricated entries, so this cannot regress unnoticed on the newest version only.
-- **Test against the package, across NESTML versions:** `scripts/test-nestml-versions.sh [VERSION ...]` builds both
-  wheels, makes a clean venv per NESTML version, installs the wheels (not the source tree) and runs the whole suite.
-  It found the 8.2.0 break above, which the repo's own 9.0.1 environment could never show. NESTML 8.x skips the
-  8 simulation tests on purpose (see below).
+  the validator completely) but a list of tuples from 8.3 on. The supported floor is now 9.0, but `get_log()` stays:
+  it is the documented call, and `findings_from_log` is unit-tested with fabricated entries, so a change of shape
+  cannot regress unnoticed on the newest version only.
+- **Test against the package, across NESTML versions:** `scripts/test-nestml-versions.sh [VERSION ...]` (default
+  `9.0.0 9.0.1`) builds both wheels, makes a clean venv per NESTML version, installs the wheels (not the source tree)
+  and runs the whole suite (101 tests, about 1.5 minutes for both). Pass other versions as arguments, for example a
+  newly released one. That kind of run found the 8.2.0 break above, which the repo's own single environment could
+  never show. The installer enforces the floor: `uv pip install <wheel> NESTML==8.3.0` fails to resolve.
 - **Simulation tests** (`tests/test_example_simulation.py`) generate Python code from the example with NESTML's
   `python_standalone` target and check the physics: a weight-1 spike adds exactly 1 mV, the membrane leaks with
   tau_m, the threshold gives one spike and a reset, the refractory period lasts about refr_T and discards spikes.

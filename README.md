@@ -34,11 +34,11 @@ Env: `NESTML_WORKSPACE_DIR` (model storage), `NESTML_LIBRARY_DIR` (fetched libra
 uv run pytest -q && uv run ruff check .
 cd packages/nestml-codium/ui && pnpm install && pnpm check && pnpm build   # rebuilds committed static/
 pnpm e2e   # optional: browser tests in headless Chromium (see THINGS_TO_KNOW.md); `pnpm format` fixes style
-scripts/test-nestml-versions.sh   # optional, ~2.5 min: the suite against the built wheels with NESTML 8.2.0 .. 9.0.1
+scripts/test-nestml-versions.sh   # optional, ~1.5 min: the suite against the built wheels with NESTML 9.0.0 and 9.0.1
 ```
 
-NESTML (module `pynestml`) is a declared dependency (`NESTML>=8.2`). The editor, validator and MCP server are tested on
-NESTML 8.2.0, 8.3.0, 9.0.0 and 9.0.1; the bundled `iaf_psc_delta` example is written for NESTML 9.x.
+NESTML (module `pynestml`) is a declared dependency: `NESTML>=9.0`. Everything is tested on NESTML 9.0.0 and 9.0.1.
+NESTML 8 is not supported (models differ between the major versions; the bundled `iaf_psc_delta` example is 9.x-only).
 
 ## Status
 

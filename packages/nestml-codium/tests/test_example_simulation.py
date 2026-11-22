@@ -9,7 +9,6 @@ import importlib
 import math
 import shutil
 import sys
-from importlib.metadata import version
 from pathlib import Path
 
 import pytest
@@ -22,11 +21,8 @@ E_L, V_TH, TAU_M, REFR_T = -70.0, -55.0, 10.0, 2.0
 @pytest.fixture(scope="module")
 def neuron_class(tmp_path_factory):
     """Generate the Python code for the example once and return the neuron class."""
-    generate = pytest.importorskip("pynestml.frontend.pynestml_frontend").generate_python_standalone_target
-    if int(version("NESTML").split(".")[0]) < 9:
-        # NESTML 8 wants `refr_t' = -1000 ms / s` and rejects the 9.x form `refr_t' = -1` that the example uses
-        # ("ODE definition ... has inconsistent units"), so it generates no code. In 9.x the 8.x form is 1000x too fast.
-        pytest.skip(f"the example is written for NESTML 9.x; NESTML {version('NESTML')} generates no code for it")
+    from pynestml.frontend.pynestml_frontend import generate_python_standalone_target as generate
+
     source = tmp_path_factory.mktemp("sim_in")
     shutil.copy(EXAMPLE, source / EXAMPLE.name)
     out = tmp_path_factory.mktemp("sim_out")  # its name becomes the package name: the generated code imports itself

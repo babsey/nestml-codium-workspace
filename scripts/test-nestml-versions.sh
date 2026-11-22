@@ -3,14 +3,14 @@
 # one per NESTML version. This checks the package as a user would install it, including its declared dependency
 # on NESTML (the PyPI name of pynestml) and the editor assets shipped inside the wheel.
 #
-# usage:  scripts/test-nestml-versions.sh [VERSION ...]      default: 8.2.0 8.3.0 9.0.0 9.0.1
+# usage:  scripts/test-nestml-versions.sh [VERSION ...]      default: 9.0.0 9.0.1
 # env:    PYTHON=3.12   the Python used for the temporary environments
 # Needs `uv` and network access (it installs NESTML and its dependencies from PyPI). Takes a few minutes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSIONS=("$@")
-[ "${#VERSIONS[@]}" -gt 0 ] || VERSIONS=(8.2.0 8.3.0 9.0.0 9.0.1)
+[ "${#VERSIONS[@]}" -gt 0 ] || VERSIONS=(9.0.0 9.0.1)
 PY="${PYTHON:-3.12}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

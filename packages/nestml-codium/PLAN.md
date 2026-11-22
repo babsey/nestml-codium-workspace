@@ -57,12 +57,13 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
 12. `get_nestml_environment` MCP tool: DONE (`workbench/environment.py`, `WarmValidator.status()`,
    `WorkbenchCore.environment()`, `WorkbenchLauncher.running`). It checks that the validator's interpreter can
    import both NESTML and this package.
-13. NESTML in the package and tests with NESTML: DONE. Built wheels checked (require `nestml>=8.2`, ship the editor
-   assets, both entry points). `scripts/test-nestml-versions.sh` runs the suite from the installed wheels in clean
-   environments for NESTML 8.2.0, 8.3.0, 9.0.0, 9.0.1: all pass. This found and fixed a real break on 8.2.0
-   (`Logger.get_messages()` returned a different shape; now `get_log()`). New `test_example_simulation.py` (8 tests
-   that generate Python code with NESTML and simulate the example; 7 fail on the old broken example).
-   OPEN: whether to raise the floor to `>=9.0` (OPEN_QUESTIONS 2).
+13. NESTML in the package and tests with NESTML: DONE. Built wheels checked (ship the editor assets and both entry
+   points). `scripts/test-nestml-versions.sh` runs the suite from the installed wheels in clean environments. It
+   found and fixed a real break on NESTML 8.2.0 (`Logger.get_messages()` returned a different shape; now
+   `get_log()`). New `test_example_simulation.py` (8 tests that generate Python code with NESTML and simulate the
+   example; 7 fail on the old broken example). DECIDED: the supported floor is `NESTML>=9.0` (the example cannot be
+   generated on NESTML 8); the wheel requires `nestml>=9.0`, the installer refuses 8.x, and 9.0.0 and 9.0.1 both pass
+   all 101 tests.
    NEXT: the other gaps in `LIMITATIONS.md`.
 
 Differences from the first plan: `knowledge/` is a static vocabulary only (no docs fetching), `generate/` is

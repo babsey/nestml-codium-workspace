@@ -3,7 +3,7 @@ name = "nestml-codium"
 version = "0.1.0"
 description = "NESTML editor engine and web workbench"
 requires-python = ">=3.11"
-dependencies = ["starlette>=1,<2", "uvicorn>=0.30", "NESTML>=8.2"]
+dependencies = ["starlette>=1,<2", "uvicorn>=0.30", "NESTML>=9.0"]
 
 [project.scripts]
 nestml-codium = "nestml_codium.cli:main"
