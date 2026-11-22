@@ -75,6 +75,28 @@ Facts that cost time to find out. Read before changing the validator, the API or
 - Source in `packages/nestml-codium/ui/`; `pnpm build` writes the bundle to
   `src/nestml_codium/workbench/static/`, which is committed so Python users need no Node.
 - pnpm reports "Ignored build scripts: esbuild"; the build still works, so ignore it.
+- **Findings UI** is split so most of it is testable without a browser: `ui/src/findings-model.ts` (pure: sort,
+  counts, wording, filter, `wordRange`) and `ui/src/findings-panel.ts` (DOM only; `main.ts` just feeds it
+  `setChecking` / `setFindings` / `setFailed`). The panel keeps the previous list while a new check runs, shows
+  dashes instead of counts whenever there is no valid result (before the first check and after a failure, so it
+  never claims "0 problems" for unchecked code), and ignores a result if the text changed meanwhile (another
+  check is already due). The server's column is 0-based; the panel shows column + 1, the editor marks the whole
+  identifier at that column (`wordRange`).
+- **Testing the UI.** `pnpm test` runs vitest; `findings-panel.test.ts` runs in jsdom (`// @vitest-environment
+  jsdom` at the top of the file) and checks real DOM behaviour, including that messages are rendered as text and
+  never as HTML. I also mutation-checked the tests (rendering messages as HTML and showing a 0-based column each
+  made tests fail). jsdom cannot show layout or colours.
+- **Real-browser check (manual, not in the repo).** Run `nestml-codium`, then drive Playwright's own Chromium
+  (`~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome`, started with `--no-sandbox` in headless mode) with
+  `playwright-core` installed in a scratch folder. For screenshots only, `chrome --headless=new --screenshot=...
+  --virtual-time-budget=15000 URL` is enough; `--force-dark-mode` shows the dark theme (the
+  `preferredColorScheme` blink setting did nothing). CodeMirror's selection is readable from the DOM
+  (`getSelection()`, `.cm-activeLine`); there is no `cmView.view` handle in this version.
+- Theme: the editor's gutter, active line and cursor are coloured from the same CSS variables as the rest of the
+  page (`#editor .cm-gutters` and friends in `app.css`); without that the gutter stayed light in dark mode and the
+  cursor was invisible.
+- The page has an inline SVG favicon so the browser does not request `/favicon.ico` (the server would answer 404,
+  which shows up as a console error).
 - Findings are rendered with `textContent`, never as HTML, so model text and messages cannot inject markup.
 - The CodeMirror `tokenTable` maps our `unit` and `derivative` token names to highlight tags; renaming a
   token in `nestml-language.ts` also means updating the table and the highlight style in `main.ts`.

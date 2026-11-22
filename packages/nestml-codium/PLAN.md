@@ -42,7 +42,12 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    base version is given; 5 new tests). 8. Validation speed: DONE. `validate/warm.py` (`WarmValidator`: persistent pynestml worker, result cache, timeout,
    crash recovery, recycling), `worker --serve`, `core.check/warm_up/close`, CLI pre-warm, HTTP check in a thread.
    Measured: small model about 2.0 s to 0.4-0.6 s, 5.6 KB model about 2.7 s to 1.4 s, repeat 0.02 ms (12 new tests).
-   NEXT: browser check of the UI, then the other gaps in `LIMITATIONS.md`.
+9. Findings UI: DONE. A panel with count badges, All/Errors/Warnings filter, checking / up-to-date / failed state,
+   clickable rows (select the whole word), a header pill, whole-word underlines, F8 / Shift+F8, `findings-model.ts`
+   + `findings-panel.ts`, 25 new vitest tests (jsdom). Checked in headless Chromium: light, dark, phone width and a
+   scripted run (17 checks: click, filters, F8, live re-check, failure and recovery). Also fixed: header overflow
+   on narrow screens, light gutter and invisible cursor in dark mode, the favicon 404.
+   NEXT: drive the other dialogs (Open, Library, Save) in a browser, then the other gaps in `LIMITATIONS.md`.
 
 Differences from the first plan: `knowledge/` is a static vocabulary only (no docs fetching), `generate/` is
 not built, the API has no `/api/history` diff view in the UI, and `Backend` has only the HTTP implementation.

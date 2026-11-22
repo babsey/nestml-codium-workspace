@@ -1,11 +1,13 @@
 import { autocompletion, CompletionContext } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { HighlightStyle, syntaxHighlighting, indentUnit } from "@codemirror/language";
-import { Diagnostic, linter, lintGutter, forceLinting } from "@codemirror/lint";
+import { Diagnostic, linter, lintGutter, forceLinting, nextDiagnostic, previousDiagnostic } from "@codemirror/lint";
 import { EditorState } from "@codemirror/state";
 import { EditorView, hoverTooltip, keymap, lineNumbers, highlightActiveLine } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { ApiError, Backend, Finding, HttpBackend } from "./api";
+import { wordRange } from "./findings-model";
+import { FindingsPanel } from "./findings-panel";
 import { nestml } from "./nestml-language";
 
 const highlight = HighlightStyle.define([
@@ -30,26 +32,45 @@ function sessionStorageGet(k: string): string | null { try { return sessionStora
 function sessionStoragePut(k: string, v: string) { try { sessionStorage.setItem(k, v); } catch { /* private mode */ } }
 
 let current: { id: string; version: number } | null = null;
-let findings: Finding[] = [];
 
-function toDiagnostics(view: EditorView, items: Finding[]): Diagnostic[] {
-  const doc = view.state.doc;
-  return items.map((f) => {
-    const line = doc.line(Math.min(Math.max(f.line ?? 1, 1), doc.lines));
-    const from = Math.min(line.from + (f.column ?? 0), line.to);
-    return { from, to: Math.max(from + 1, Math.min(line.to, from + 1)), severity: f.severity, message: f.message };
-  });
+/** The span of a finding in the document: the whole identifier at its column (at least one character). */
+function findingSpan(doc: EditorState["doc"], f: Finding): { from: number; to: number } {
+  const line = doc.line(Math.min(Math.max(f.line ?? 1, 1), doc.lines));
+  const [a, b] = wordRange(line.text, f.column ?? 0);
+  const from = line.from + a;
+  return { from, to: Math.min(Math.max(line.from + b, from + 1), doc.length) };
 }
 
+function toDiagnostics(view: EditorView, items: Finding[]): Diagnostic[] {
+  return items.map((f) => ({ ...findingSpan(view.state.doc, f), severity: f.severity, message: f.message }));
+}
+
+function jumpTo(f: Finding) {
+  const { from, to } = findingSpan(view.state.doc, f);
+  view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true });
+  view.focus();
+}
+
+const panel = new FindingsPanel(
+  {
+    state: $("findings-state"), summary: $("findings-summary"), filters: $("findings-filters"),
+    list: $("findings"), pill: $<HTMLButtonElement>("findings-pill"),
+  },
+  jumpTo,
+);
+
 const checker = linter(async (view) => {
+  const code = view.state.doc.toString();
+  panel.setChecking();
+  let items: Finding[];
   try {
-    findings = await backend.check(view.state.doc.toString());
+    items = await backend.check(code);
   } catch (e) {
-    status(`check failed: ${(e as Error).message}`);
+    panel.setFailed((e as Error).message);
     return [];
   }
-  renderFindings(view);
-  return toDiagnostics(view, findings);
+  if (view.state.doc.toString() === code) panel.setFindings(items); // otherwise a newer check is already due
+  return toDiagnostics(view, items);
 }, { delay: 600 });
 
 async function complete(ctx: CompletionContext) {
@@ -73,7 +94,11 @@ const view = new EditorView({
     doc: "model my_neuron:\n    state:\n        V_m mV = -70 mV\n\n    update:\n        V_m += 1 mV\n",
     extensions: [
       lineNumbers(), highlightActiveLine(), history(), nestml, syntaxHighlighting(highlight), indentUnit.of("    "),
-      keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab, { key: "Mod-s", run: () => { void save(); return true; } }]),
+      keymap.of([
+        ...defaultKeymap, ...historyKeymap, indentWithTab,
+        { key: "Mod-s", run: () => { void save(); return true; } },
+        { key: "F8", run: nextDiagnostic }, { key: "Shift-F8", run: previousDiagnostic },
+      ]),
       autocompletion({ override: [complete] }), hover, checker, lintGutter(),
       EditorView.updateListener.of((u) => {
         if (u.selectionSet || u.docChanged) {
@@ -89,20 +114,6 @@ let baseline = view.state.doc.toString(); // text as last loaded or saved; diffe
 const isDirty = () => view.state.doc.toString() !== baseline;
 
 function status(msg: string) { $("status").textContent = msg; }
-
-function renderFindings(v: EditorView) {
-  const ul = $("findings");
-  ul.replaceChildren();
-  if (!findings.length) { const li = document.createElement("li"); li.className = "ok"; li.textContent = "No findings"; ul.append(li); return; }
-  for (const f of findings) {
-    const li = document.createElement("li");
-    li.className = f.severity;
-    li.textContent = `${f.line ?? "?"}:${f.column ?? "?"}  ${f.message}`;  // textContent: never HTML
-    li.title = f.code;
-    li.onclick = () => { if (f.line) { const l = v.state.doc.line(Math.min(f.line, v.state.doc.lines)); v.dispatch({ selection: { anchor: l.from }, scrollIntoView: true }); v.focus(); } };
-    ul.append(li);
-  }
-}
 
 async function refreshModels() {
   const ul = $("models");

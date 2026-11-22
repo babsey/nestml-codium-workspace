@@ -68,8 +68,16 @@ Things that do not work, or work only partly, as of the first version. Each is v
   (`~/.local/share/nestml-codium/models` by default). There is no "open a `.nestml` from disk".
 - **The editor starts with a sample neuron** until a model is opened, and the model-id box defaults to
   `my_neuron`; saving without changing it creates or versions that id.
-- **Not exercised in a real browser.** The UI is typechecked, unit-tested (tokenizer only) and served, but
-  nobody has looked at it rendered.
+- **Only partly checked in a real browser.** The page was rendered in headless Chromium (light, dark, phone
+  width) and the findings interactions were driven there by a throw-away script that is not in the repo (see
+  THINGS_TO_KNOW). The Open…, Library… and Save dialogs, completion and hover were not driven in a browser.
+  Firefox, Safari, touch input and screen readers were not tried (the markup has ARIA labels, untested with a
+  real screen reader).
+- **Findings panel details.** It lists findings in document order; two findings at the same spot are both shown
+  (pynestml often reports one problem twice). A finding without a line jumps to line 1. F8 / Shift+F8 use
+  CodeMirror's own "next diagnostic" from the cursor, so their order is not tied to the panel's selection. There
+  is no copy/export, no grouping by code, and no arrow-key navigation inside the list (Tab moves between rows).
+  Info-level findings never appear because the server drops them (see Validation).
 
 ## MCP server
 - **No MCP App.** `edit_model` returns a loopback link only. Clients that cannot reach the user's browser on
@@ -84,5 +92,6 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **pynestml is heavy** (pulls in scipy, sympy and others). First `uv sync` downloads a lot.
 - **Python 3.15 is not supported.** The workspace pins 3.12 and requires `>=3.11`; NESTML packages for newer
   versions were not checked.
-- **No Chrome on the dev machine**, so browser automation could not run here.
+- **The Chrome DevTools plugin cannot run here** (it looks for `/opt/google/chrome/chrome`, which is not
+  installed). A Playwright Chromium exists in `~/.cache/ms-playwright` and works when started directly.
 - **No CI** and no packaging check (wheel contents, that `static/` is included) has been done.

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NESTML Codium</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b6bcb'/%3E%3Ctext x='8' y='12' font-size='11' font-family='sans-serif' text-anchor='middle' fill='white'%3EN%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -14,11 +15,24 @@
     <input id="model-id" value="my_neuron" aria-label="Model id" spellcheck="false">
     <button id="save" type="button">Save (Ctrl+S)</button>
     <span id="status" role="status"></span>
+    <button id="findings-pill" type="button" class="pill idle" aria-label="Findings summary">Not checked</button>
   </header>
   <main>
     <aside><h2>Models</h2><ul id="models"></ul></aside>
     <section id="editor" aria-label="Editor"></section>
-    <aside><h2>Findings</h2><ul id="findings"></ul></aside>
+    <aside id="findings-panel" aria-labelledby="findings-title">
+      <div class="panel-head">
+        <h2 id="findings-title">Findings</h2>
+        <span id="findings-state" class="state" role="status"></span>
+      </div>
+      <div id="findings-summary" class="summary" role="img"></div>
+      <div id="findings-filters" class="filters" role="group" aria-label="Filter findings">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-filter="error" aria-pressed="false">Errors</button>
+        <button type="button" data-filter="warning" aria-pressed="false">Warnings</button>
+      </div>
+      <ul id="findings" aria-label="Findings"></ul>
+    </aside>
   </main>
   <dialog id="open-dialog" aria-labelledby="open-title">
     <h2 id="open-title">Open model</h2>
