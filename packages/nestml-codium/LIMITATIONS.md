@@ -3,11 +3,11 @@
 Things that do not work, or work only partly, as of the first version. Each is verified against the code.
 
 ## Correctness gaps
-- **Concurrent saves can crash.** `Workspace.save` picks the next version number, then opens the file with
-  mode `"x"`. If the CLI editor and the MCP server (two processes, same workspace directory) save the same
-  model at the same moment, the loser raises `FileExistsError`. That is not a `ValueError`, so the HTTP API
-  answers 500 and the MCP guard does not translate it. The file is never overwritten, but the error is
-  unfriendly. Fix: retry with the next number or map it to a conflict.
+- **Concurrent saves rely on hard links.** Saving is safe across processes (the editor and the MCP server on the
+  same workspace): each version is written to a temporary file and published with `os.link`, which is atomic and
+  fails if the name exists. This needs a filesystem with hard links (fine on Linux and macOS; some network and
+  FAT-style filesystems lack them, and then saves fail with an error). Without a base version, a lost race just
+  takes the next free number; with one, it becomes a conflict.
 - **`validated` is in memory only.** `WorkbenchCore._validated` is lost when the process restarts, and the
   CLI and the MCP server each keep their own copy.
 - **Saving does not validate.** `save_model` and `/api/save` store any text up to 1,000,000 bytes, including

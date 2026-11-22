@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import difflib
+import os
 import re
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
 ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 MAX_BYTES = 1_000_000
+MAX_SAVE_ATTEMPTS = 1000  # a failed attempt means another writer got there first; this only stops runaways
 _VERSION_RE = re.compile(r"_v(\d+)\.nestml$")
 
 
@@ -38,6 +41,21 @@ def _check_code(code: str) -> None:
         raise ValueError("code must be a string")
     if len(code.encode("utf-8")) > MAX_BYTES:
         raise ValueError(f"code exceeds {MAX_BYTES} bytes")
+
+
+def _publish_exclusive(path: Path, code: str) -> None:
+    """Create ``path`` with its complete content, or raise ``FileExistsError`` and change nothing.
+
+    The text is written to a temporary file first and then hard-linked to the final name. A link is atomic and
+    fails if the name exists, so readers never see an empty or partial version and nothing is overwritten.
+    """
+    tmp = path.parent / f".part-{uuid.uuid4().hex}"
+    try:
+        with tmp.open("x", encoding="utf-8") as fh:
+            fh.write(code)
+        os.link(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 class Workspace:
@@ -77,20 +95,32 @@ class Workspace:
         return n, (self._dir(model_id) / f"{model_id}_v{n}.nestml").read_text(encoding="utf-8")
 
     def save(self, model_id: str, code: str, base_version: int | None = None) -> SavedVersion:
+        """Store ``code`` as the next version. Safe against other processes saving the same model.
+
+        With ``base_version`` (the version the caller edited from), a newer version is a ``ConflictError``.
+        Without it, the code simply becomes the next free version.
+        """
         _check_code(code)
-        versions = self.versions(model_id)
-        latest = versions[-1] if versions else 0
-        if base_version is not None and base_version != latest:
-            _, current = self.read(model_id)
-            diff = "".join(difflib.unified_diff(current.splitlines(True), code.splitlines(True), f"v{latest}", "yours"))
-            raise ConflictError(f"base v{base_version} is stale; latest is v{latest}", diff)
         d = self._dir(model_id)
         d.mkdir(parents=True, exist_ok=True)
-        n = latest + 1
-        path = d / f"{model_id}_v{n}.nestml"
-        with path.open("x", encoding="utf-8") as fh:  # "x": never overwrite
-            fh.write(code)
-        return SavedVersion(model_id, n, path)
+        versions = self.versions(model_id)
+        n = (versions[-1] if versions else 0) + 1  # candidate version number
+        for _ in range(MAX_SAVE_ATTEMPTS):
+            if base_version is not None and base_version != n - 1:
+                self._raise_conflict(model_id, base_version, code)
+            path = d / f"{model_id}_v{n}.nestml"
+            try:
+                _publish_exclusive(path, code)
+            except FileExistsError:
+                n += 1  # another process took n after we looked, so n is proof the next one is the candidate
+                continue
+            return SavedVersion(model_id, n, path)
+        raise ValueError(f"could not save {model_id}: too many concurrent saves, please try again")
+
+    def _raise_conflict(self, model_id: str, base_version: int, code: str) -> None:
+        latest, current = self.read(model_id)
+        diff = "".join(difflib.unified_diff(current.splitlines(True), code.splitlines(True), f"v{latest}", "yours"))
+        raise ConflictError(f"base v{base_version} is stale; latest is v{latest}", diff)
 
     def diff(self, model_id: str, a: int, b: int) -> str:
         _, ca = self.read(model_id, a)

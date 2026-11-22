@@ -38,7 +38,8 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    Also done: read-only HTTP routes `/api/library` and `/api/library/{kind}/{name}` and the header "Library…"
    button (grouped list, loads into the editor unsaved). Not done: a "Fetch from GitHub" button in the UI.
 6. NEXT: browser-level check of the UI, then `McpBackend` (MCP App delivery), then `generate/`.
-7. NEXT: fix the known gaps in `LIMITATIONS.md` (concurrent-save `FileExistsError`, check latency).
+7. Concurrent-save `FileExistsError`: FIXED (atomic exclusive publish, retry on the next number, conflict when a
+   base version is given; 5 new tests). NEXT: check latency, then the other gaps in `LIMITATIONS.md`.
 
 Differences from the first plan: `knowledge/` is a static vocabulary only (no docs fetching), `generate/` is
 not built, the API has no `/api/history` diff view in the UI, and `Backend` has only the HTTP implementation.

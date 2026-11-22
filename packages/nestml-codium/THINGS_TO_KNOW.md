@@ -17,7 +17,14 @@ Facts that cost time to find out. Read before changing the validator, the API or
 - **`parse_file` needs a file**, so the worker writes the code to a temp file and deletes it afterwards.
 
 ## Workspace
-- Layout: `<root>/<id>/<id>_v<N>.nestml`. Versions are never overwritten (`open(..., "x")`).
+- Layout: `<root>/<id>/<id>_v<N>.nestml`. Versions are never overwritten.
+- Saving is crash-safe and race-safe: `_publish_exclusive` writes `.part-<uuid>` and hard-links it to the final name
+  (atomic, fails with `FileExistsError` if taken). On `FileExistsError` the save moves on to the next number
+  without re-scanning the directory, so concurrent writers always make progress (a first version that
+  re-scanned each time gave up under 8 processes writing back to back). With `base_version` the same race ends
+  in a `ConflictError` instead. Stray `.part-*` files are never matched by `versions()`.
+- The race tests simulate a stale directory read and run threads; `race.py`-style multi-process stress was run
+  by hand (8 processes x 10 saves: no errors, all 80 versions distinct and complete).
 - Default root: `$NESTML_WORKSPACE_DIR`, else `$XDG_DATA_HOME` or `~/.local/share`, plus
   `nestml-codium/models`. The CLI and the MCP server share it, which is how an MCP-saved model shows up in
   the editor.
