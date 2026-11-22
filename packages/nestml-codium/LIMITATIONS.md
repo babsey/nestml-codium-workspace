@@ -1,0 +1,63 @@
+# Limitations
+
+Things that do not work, or work only partly, as of the first version. Each is verified against the code.
+
+## Correctness gaps
+- **Concurrent saves can crash.** `Workspace.save` picks the next version number, then opens the file with
+  mode `"x"`. If the CLI editor and the MCP server (two processes, same workspace directory) save the same
+  model at the same moment, the loser raises `FileExistsError`. That is not a `ValueError`, so the HTTP API
+  answers 500 and the MCP guard does not translate it. The file is never overwritten, but the error is
+  unfriendly. Fix: retry with the next number or map it to a conflict.
+- **`validated` is in memory only.** `WorkbenchCore._validated` is lost when the process restarts, and the
+  CLI and the MCP server each keep their own copy.
+- **Saving does not validate.** `save_model` and `/api/save` store any text up to 1,000,000 bytes, including
+  code with errors. Validation is a separate call.
+- **Model id and the model's name are unrelated.** The id (`[A-Za-z][A-Za-z0-9_]{0,63}`) names the storage
+  directory; the `model <name>:` line inside the code can differ. A file with several models is stored as one.
+
+## Validation
+- **Only parsing and semantic checks.** Findings come from pynestml's parser and symbol checks. There is no
+  code generation, no target-specific check (for example NEST), and no model-level lint rules of our own.
+- **Slow per check.** Each check starts a fresh Python process and imports pynestml. The test suite spends
+  about 11 s on 33 tests, mostly on this. The editor re-checks 600 ms after you stop typing, so every pause
+  spawns a process. There is no caching or worker pool.
+- **Nothing is cancelled.** A new check does not stop an older one still running; the timeout is 60 s.
+- **Warnings and errors only.** Info-level pynestml messages are dropped on purpose. Findings have no
+  `suggestion` yet (the field exists, nothing fills it).
+- **Duplicate messages are collapsed** by (severity, text, line, column); pynestml often reports the same
+  problem twice.
+- **Columns are 0-based, lines are 1-based**, as pynestml reports them. The editor underlines one character
+  from the reported column, not the whole token.
+
+## Editor
+- **Highlighting is a hand-written tokenizer**, not the NESTML grammar. It does not understand structure, so
+  for example a variable named like a unit (`m`, `s`, `V`) is coloured as a unit.
+- **Vocabulary is copied in two places.** Keywords, types and units live in `ui/src/nestml-language.ts` and
+  in `knowledge/completions.py`; nothing keeps them in sync. The unit list is a short sample; pynestml
+  accepts many more (SI prefixes such as `uV`, compound units).
+- **Completion is prefix matching on a fixed list.** It does not know the variables, ports or functions
+  defined in the model being edited.
+- **No version history in the UI.** The API has `/api/history/{id}` with diffs; the page does not use it.
+  You can open the latest version or one named in the URL (`&version=`), and nothing else.
+- **No file import or export.** Models live only inside the workspace directory
+  (`~/.local/share/nestml-codium/models` by default). There is no "open a `.nestml` from disk".
+- **The editor starts with a sample neuron** until a model is opened, and the model-id box defaults to
+  `my_neuron`; saving without changing it creates or versions that id.
+- **Not exercised in a real browser.** The UI is typechecked, unit-tested (tokenizer only) and served, but
+  nobody has looked at it rendered.
+
+## MCP server
+- **No MCP App.** `edit_model` returns a loopback link only. Clients that cannot reach the user's browser on
+  the same machine (remote or sandboxed hosts) cannot use the editor.
+- **`get_ui_state` is only as fresh as the last interaction.** The page posts state on cursor or text
+  changes; before that, it returns `{}`.
+- **The editor server never shuts down** while the MCP process lives (daemon thread, no idle timeout).
+- **Missing tools:** `get_nestml_environment`, `explain_error`, `generate_code`, `search_docs`.
+- **Stdio only.** No HTTP transport for MCP.
+
+## Environment
+- **pynestml is heavy** (pulls in scipy, sympy and others). First `uv sync` downloads a lot.
+- **Python 3.15 is not supported.** The workspace pins 3.12 and requires `>=3.11`; NESTML packages for newer
+  versions were not checked.
+- **No Chrome on the dev machine**, so browser automation could not run here.
+- **No CI** and no packaging check (wheel contents, that `static/` is included) has been done.

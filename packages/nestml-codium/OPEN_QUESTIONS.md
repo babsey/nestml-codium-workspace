@@ -1,0 +1,33 @@
+# Open questions
+
+Decisions that are not made yet. Each has a suggested default so work can continue.
+
+1. **Is the MCP App path needed?** nest-codium embeds the editor in Claude Desktop as an MCP App. Here the
+   editor opens in the browser through a link. Default: skip until a client that needs it is in use.
+2. **Which NESTML versions must be supported?** The lock file resolved NESTML 9.0.1; the older conda
+   environment has 8.2.0 and the declared range is `NESTML>=8.2`. Default: test against 9.x only and raise
+   the lower bound if 8.x turns out not to work.
+3. **Should the app generate code?** A `generate_code` tool (NEST target) needs the NEST simulator and a
+   build toolchain, and creates files on disk. Default: add it later as an opt-in tool with an approval step,
+   like `run_simulation` in nest-mcp-server.
+4. **Should saving require a clean validation?** Today any text is saved. Default: keep, because drafts with
+   errors are useful, and let `validated` carry the signal.
+5. **One model per file, or several?** NESTML allows several models in a compilation unit; the workspace
+   stores one text per id. Default: keep one text per id and document it.
+6. **Should models be importable from, and exportable to, normal `.nestml` files on disk?** Default: yes,
+   as a `--workspace` directory that already contains `<id>/<id>_vN.nestml` files; a plain "open file" is a
+   separate feature.
+7. **How should validation get faster?** Options: a long-lived worker process that resets pynestml state per
+   request, or a cache keyed on the code hash. Default: cache first (simple, safe), worker later.
+8. **Should the vocabulary come from pynestml?** `predefined_units.py` and `predefined_functions.py` hold the
+   real units and functions. Default: generate the Python and TypeScript tables from them at build time so
+   they cannot drift.
+9. **A real grammar for highlighting?** A Lezer grammar would give structure-aware highlighting and folding.
+   Default: not worth it until the tokenizer's mistakes become a real problem.
+10. **Default port and token handling.** The CLI uses 8766 (nest-codium uses 8765). The token is in the URL
+    and kept in `sessionStorage`. Default: keep; revisit if the link is ever shared outside the machine.
+11. **Where should these documents live?** They are in `packages/nestml-codium/` and describe both
+    packages. Default: leave there; move the MCP-specific points to `packages/nestml-mcp-server/` if that
+    package grows its own docs.
+12. **Hook friction.** A project hook blocks first-time file writes until facts are stated. Default: ask the
+    owner to add this project to `GATEGUARD_EXEMPT_GLOBS`.

@@ -1,0 +1,112 @@
+"""Starlette HTTP API for the browser workbench. Loopback only; every request is guarded."""
+
+from __future__ import annotations
+
+import hmac
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
+
+from nestml_codium.core.workspace import ConflictError
+from nestml_codium.workbench.core import WorkbenchCore
+
+STATIC_DIR = Path(__file__).parent / "static"
+Handler = Callable[[Request], Awaitable[Response]]
+
+
+def _error(status: int, kind: str, message: str, **extra) -> JSONResponse:
+    return JSONResponse({"ok": False, "kind": kind, "message": message, **extra}, status_code=status)
+
+
+def _ok(data) -> JSONResponse:
+    return JSONResponse({"ok": True, "data": data})
+
+
+def _opt_int(value) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("version must be an integer")
+    return value
+
+
+def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
+    allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    allowed_origins = {f"http://{h}" for h in allowed_hosts}
+
+    def guarded(fn: Handler) -> Handler:
+        async def wrapper(request: Request) -> Response:
+            if request.headers.get("host") not in allowed_hosts:
+                return _error(403, "forbidden", "bad host")
+            origin = request.headers.get("origin")
+            if origin is not None and origin not in allowed_origins:
+                return _error(403, "forbidden", "bad origin")
+            supplied = request.headers.get("authorization", "").removeprefix("Bearer ")
+            supplied = supplied or request.query_params.get("t", "")
+            if not hmac.compare_digest(supplied, token):
+                return _error(401, "unauthorized", "missing or wrong token")
+            try:
+                return await fn(request)
+            except ConflictError as exc:
+                return _error(409, "conflict", str(exc), diff=exc.diff)
+            except ValueError as exc:
+                return _error(400, "invalid", str(exc))
+
+        return wrapper
+
+    async def body(request: Request) -> dict:
+        try:
+            data = await request.json()
+        except ValueError as exc:
+            raise ValueError("body must be JSON") from exc
+        if not isinstance(data, dict):
+            raise ValueError("body must be a JSON object")
+        return data
+
+    async def models(request: Request) -> Response:
+        return _ok(core.models())
+
+    async def model(request: Request) -> Response:
+        version = request.query_params.get("version")
+        return _ok(core.model(request.path_params["id"], int(version) if version else None))
+
+    async def history(request: Request) -> Response:
+        return _ok(core.versions(request.path_params["id"], diff=request.query_params.get("diff") == "1"))
+
+    async def check(request: Request) -> Response:
+        data = await body(request)
+        return _ok([f.to_dict() for f in core.check(data.get("code", ""))])
+
+    async def save(request: Request) -> Response:
+        data = await body(request)
+        return _ok(core.save(data.get("id", ""), data.get("code", ""), _opt_int(data.get("base_version"))))
+
+    async def completions(request: Request) -> Response:
+        return _ok(core.completions(request.query_params.get("prefix", "")))
+
+    async def hover(request: Request) -> Response:
+        return _ok(core.hover(request.query_params.get("word", "")))
+
+    async def state(request: Request) -> Response:
+        if request.method == "POST":
+            core.set_ui_state(await body(request))
+        return _ok(core.ui_state)
+
+    routes = [
+        Route("/api/models", guarded(models)),
+        Route("/api/models/{id}", guarded(model)),
+        Route("/api/history/{id}", guarded(history)),
+        Route("/api/check", guarded(check), methods=["POST"]),
+        Route("/api/save", guarded(save), methods=["POST"]),
+        Route("/api/completions", guarded(completions)),
+        Route("/api/hover", guarded(hover)),
+        Route("/api/state", guarded(state), methods=["GET", "POST"]),
+    ]
+    if STATIC_DIR.is_dir():
+        routes.append(Mount("/", StaticFiles(directory=STATIC_DIR, html=True)))
+    return Starlette(routes=routes)

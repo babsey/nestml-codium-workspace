@@ -1,0 +1,40 @@
+"""Run the pynestml worker in a subprocess and return typed findings."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+
+from nestml_codium.core.findings import Finding
+from nestml_codium.core.workspace import MAX_BYTES
+
+TIMEOUT_S = 60
+
+
+def check_code(code: str, python: str | None = None, timeout: float = TIMEOUT_S) -> list[Finding]:
+    if not isinstance(code, str):
+        raise ValueError("code must be a string")
+    if len(code.encode("utf-8")) > MAX_BYTES:
+        raise ValueError(f"code exceeds {MAX_BYTES} bytes")
+    exe = python or os.environ.get("NESTML_PYTHON") or sys.executable
+    try:
+        proc = subprocess.run(
+            [exe, "-m", "nestml_codium.validate.worker"],
+            input=json.dumps({"code": code}),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return [Finding("error", "NML_TIMEOUT", f"validation timed out after {timeout:.0f}s")]
+    if proc.returncode != 0:
+        tail = (proc.stderr or "").strip().splitlines()[-1:] or ["worker failed"]
+        return [Finding("error", "NML_INTERNAL", tail[0])]
+    try:
+        items = json.loads(proc.stdout)["findings"]
+    except (ValueError, KeyError):
+        return [Finding("error", "NML_INTERNAL", "worker returned invalid output")]
+    return [Finding(**i) for i in items]

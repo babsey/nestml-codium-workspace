@@ -1,0 +1,51 @@
+# nestml-codium: plan
+
+Engine and web editor for NESTML (`.nestml`). Mirrors `nest-codium` in `../nest-mcp-server_v2`.
+Never imports `mcp` (enforced by a boundary test). Source files stay under 400 lines, lines under 120 chars.
+
+## Decisions
+- Standalone: no dependency on nest-codium.
+- Python 3.12 (`requires-python >=3.11`), `pynestml` (NESTML 9.x) in-process for validation.
+- UI: CodeMirror 6 web app (TypeScript, esbuild, pnpm). Built output is committed.
+
+## Layout
+- `core/`: `workspace.py` (versioned `models/<id>/<id>_v<N>.nestml`, never overwrites, stale base is
+  refused with a diff), `findings.py` (`{severity, code, message, line, column, suggestion}`).
+- `validate/`: parse and semantic check with pynestml. Call `init_predefined()` (units, types,
+  functions, variables) first. Map `Logger` messages `(artifact, node, level, code, location, text)`
+  to findings using `location.get_start_line()` / `get_start_column()`. Run in a worker subprocess
+  because the pynestml `Logger` is global state and parsing can raise `RecursionError`.
+- `knowledge/`: keywords, builtins, units, completions, hover docs.
+- `generate/`: optional NEST code generation wrapper (output dir and log).
+- `workbench/`: Starlette API on 127.0.0.1 with Host/Origin checks and a bearer token. Routes:
+  `/api/{models, check, save, completions, history, state, generate}`. `WorkbenchCore` is shared with
+  the MCP server. `wiring.py` is the composition root.
+- `cli.py`: `nestml-codium [--port --workspace --no-open]`.
+- `ui/`: NESTML `StreamLanguage` (keywords, `#` and `"""` comments, `V_m'` derivatives, units,
+  `@decorators`, `<-`), lint diagnostics, completions, model explorer, findings panel, versions and diff.
+  `Backend` interface with `Api` (HTTP) and `McpBackend` (MCP App).
+
+## Build order and status
+1. Scaffold, tooling, boundary test: DONE.
+2. Findings and versioned workspace: DONE (`core/`, 6 tests).
+3. pynestml validator and worker: DONE (`validate/`; valid, syntax and unresolved-symbol cases tested).
+4. Workbench core, Starlette API, launcher, CLI: DONE (`workbench/`, `wiring.py`, `cli.py`; 7 API tests).
+5. UI: language, editor, findings and model panels, tokenizer tests: DONE and built; NOT yet exercised in a
+   real browser (no Chrome on the dev machine).
+6. NEXT: browser-level check of the UI, then `McpBackend` (MCP App delivery), then `generate/`.
+7. NEXT: fix the known gaps in `LIMITATIONS.md` (concurrent-save `FileExistsError`, check latency).
+
+Differences from the first plan: `knowledge/` is a static vocabulary only (no docs fetching), `generate/` is
+not built, the API has no `/api/history` diff view in the UI, and `Backend` has only the HTTP implementation.
+
+See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this folder.
+
+## Verification
+- `uv run pytest -q` and `uv run ruff check .` (tests must pass before any commit).
+- `cd ui && pnpm install && pnpm check && pnpm build`.
+- Manual: `uv run nestml-codium`, open a `.nestml`, check highlighting, introduce an error and see a
+  line/column diagnostic, save and see a new version.
+
+## Findings so far
+- Syntax errors come back with line and column from `Logger`.
+- Without `init_predefined()`, units like `mV` are reported unknown and parsing recurses; always init first.

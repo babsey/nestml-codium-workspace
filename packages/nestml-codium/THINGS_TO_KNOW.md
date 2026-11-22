@@ -1,0 +1,59 @@
+# Things to know
+
+Facts that cost time to find out. Read before changing the validator, the API or the MCP server.
+
+## pynestml
+- **Initialise predefined symbols first.** Call `init_predefined()` (units, types, functions, variables) and
+  `SymbolTable.initialize_symbol_table(ASTSourceLocation(0, 0, 0, 0))` before parsing. Without it, `mV` is an
+  "unknown type or unit" and parsing a valid model ends in `RecursionError`. See `validate/worker.py`.
+- **It prints its log to stdout.** That would corrupt the worker's JSON result, so the worker points
+  `sys.stdout` at stderr while it runs and writes the result to the real stdout at the end.
+- **The Logger is global.** Messages accumulate across files in one process. This is why every check runs in
+  a fresh subprocess (`python -m nestml_codium.validate.worker`, JSON in on stdin, JSON out on stdout).
+- **Message shape:** `Logger.get_messages()` yields `(artifact, node, level, code, location, text)`.
+  Syntax errors have `code=None`, which we report as `NML_SYNTAX`; other codes use the enum name, for
+  example `SYMBOL_NOT_RESOLVED`. `location` is an `ASTSourceLocation`; predefined or "added" positions have no
+  usable line and are reported without one.
+- **`parse_file` needs a file**, so the worker writes the code to a temp file and deletes it afterwards.
+
+## Workspace
+- Layout: `<root>/<id>/<id>_v<N>.nestml`. Versions are never overwritten (`open(..., "x")`).
+- Default root: `$NESTML_WORKSPACE_DIR`, else `$XDG_DATA_HOME` or `~/.local/share`, plus
+  `nestml-codium/models`. The CLI and the MCP server share it, which is how an MCP-saved model shows up in
+  the editor.
+- Ids are validated against `^[A-Za-z][A-Za-z0-9_]{0,63}$`, which also blocks path traversal.
+- `base_version` is the version you edited from; if it is not the latest, the save is refused with a unified
+  diff (HTTP 409 / MCP tool error that includes the diff).
+
+## HTTP API
+- Every route goes through `guarded()`: Host must be `127.0.0.1:<port>` or `localhost:<port>`, Origin (if
+  sent) must match, and the token must arrive as `Authorization: Bearer ...` or `?t=`.
+- Responses use one envelope: `{ok: true, data}` or `{ok: false, kind, message}` where kind is
+  `conflict` (409), `invalid` (400), `unauthorized` (401) or `forbidden` (403).
+- Static files are served from `workbench/static/` and are not behind the token; only `/api/*` is.
+- The CLI prints the full link on start. When running it detached, set `PYTHONUNBUFFERED=1` or the link
+  stays in the buffer.
+
+## MCP server
+- SDK v2 hides exceptions from clients (a bare "Error executing tool X"). `guards.py` converts
+  `ValueError` and `ConflictError` into `ToolError` so the model sees the real message. Any new tool must use
+  `@tool_guard`, and any new resource `@resource_guard`.
+- Tools that return a list come back as one content block per item, not one JSON array. Tests parse each
+  block.
+- `edit_model` starts the editor in a background thread on a random free port with its own token, the first
+  time it is called.
+- Tests drive the server through `mcp.Client(server)` in memory; there is no process or network involved.
+
+## UI
+- Source in `packages/nestml-codium/ui/`; `pnpm build` writes the bundle to
+  `src/nestml_codium/workbench/static/`, which is committed so Python users need no Node.
+- pnpm reports "Ignored build scripts: esbuild"; the build still works, so ignore it.
+- Findings are rendered with `textContent`, never as HTML, so model text and messages cannot inject markup.
+- The CodeMirror `tokenTable` maps our `unit` and `derivative` token names to highlight tags; renaming a
+  token in `nestml-language.ts` also means updating the table and the highlight style in `main.ts`.
+
+## Conventions in this repo
+- Lines at most 120 characters, source files under 400 lines (a test enforces the file size).
+- The engine package must never import `mcp` or `nestml_mcp_server` (a test enforces it).
+- Run tests before committing: `uv run pytest -q && uv run ruff check .`, and for the UI `pnpm check`.
+- Nothing is committed yet; all files are untracked.

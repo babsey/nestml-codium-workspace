@@ -1,0 +1,31 @@
+:root {
+  --bg: #fafafa; --fg: #1f2328; --panel: #f0f1f3; --border: #d0d7de; --accent: #0b6bcb;
+  --tok-keyword: #8250df; --tok-type: #0550ae; --tok-unit: #116329; --tok-number: #0a7a8f;
+  --tok-string: #0a3069; --tok-comment: #6e7781; --tok-meta: #953800; --tok-derivative: #cf222e;
+  --tok-operator: #57606a; --err: #cf222e; --warn: #9a6700;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --fg: #e6edf3; --panel: #161b22; --border: #30363d; --accent: #58a6ff;
+    --tok-keyword: #d2a8ff; --tok-type: #79c0ff; --tok-unit: #7ee787; --tok-number: #56d4dd;
+    --tok-string: #a5d6ff; --tok-comment: #8b949e; --tok-meta: #ffa657; --tok-derivative: #ff7b72;
+    --tok-operator: #9ba5b0; --err: #ff7b72; --warn: #e3b341;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); font: 14px system-ui, sans-serif; }
+header { display: flex; gap: 12px; align-items: center; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
+header input { font: inherit; padding: 4px 8px; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; }
+button { font: inherit; padding: 4px 12px; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 4px; cursor: pointer; }
+main { flex: 1; display: grid; grid-template-columns: 200px 1fr 320px; min-height: 0; }
+aside { background: var(--panel); padding: 8px 12px; overflow: auto; border-inline: 1px solid var(--border); }
+aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; margin: 4px 0 8px; }
+aside ul { list-style: none; padding: 0; margin: 0; }
+aside li { padding: 4px 6px; border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; }
+aside li:hover { background: var(--border); }
+li.error { color: var(--err); } li.warning { color: var(--warn); }
+#editor { min-width: 0; overflow: hidden; }
+#editor .cm-editor { height: 100%; background: var(--bg); color: var(--fg); }
+#editor .cm-scroller { font: 14px ui-monospace, Menlo, Consolas, monospace; }
+.tip { padding: 4px 8px; max-width: 360px; }
+@media (max-width: 800px) { main { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; } }

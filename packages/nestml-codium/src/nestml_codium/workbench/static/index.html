@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NESTML Codium</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header>
+    <strong>NESTML Codium</strong>
+    <input id="model-id" value="my_neuron" aria-label="Model id" spellcheck="false">
+    <button id="save" type="button">Save (Ctrl+S)</button>
+    <span id="status" role="status"></span>
+  </header>
+  <main>
+    <aside><h2>Models</h2><ul id="models"></ul></aside>
+    <section id="editor" aria-label="Editor"></section>
+    <aside><h2>Findings</h2><ul id="findings"></ul></aside>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

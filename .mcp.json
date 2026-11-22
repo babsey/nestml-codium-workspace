@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "nestml": {
+      "command": "uv",
+      "args": ["run", "nestml-mcp-server"]
+    }
+  }
+}
