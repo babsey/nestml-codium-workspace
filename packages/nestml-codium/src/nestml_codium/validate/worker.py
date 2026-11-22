@@ -7,10 +7,28 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import tempfile
 
 LEVELS = {"WARNING": "warning", "ERROR": "error"}
+FACTOR_RE = re.compile(r"magnitude conversion from .+ to .+ with factor\s+([-+0-9.eE]+)")
+UNIT_FACTOR_CODE = "IMPLICIT_UNIT_FACTOR"
+
+
+def unit_factor(text: str) -> float | None:
+    """The scale factor of an "Implicit magnitude conversion ... with factor F" message, else ``None``.
+
+    NESTML only logs these at info level, yet the factor silently changes numbers (a spike weight multiplied by
+    0.001, a time constant by 1000). Plain "Implicit casting from compatible type" messages are common and harmless.
+    """
+    match = FACTOR_RE.search(text)
+    if match is None:
+        return None
+    try:
+        return float(match.group(1))
+    except ValueError:
+        return None
 
 
 def _location(loc) -> tuple[int | None, int | None]:
@@ -42,14 +60,18 @@ def run(code: str) -> list[dict]:
     out, seen = [], set()
     for _artifact, _node, level, msg_code, loc, text in Logger.get_messages():
         sev = LEVELS.get(level.name)
+        name = getattr(msg_code, "name", None) or "NML_SYNTAX"
         if sev is None:
-            continue
+            factor = unit_factor(text)  # an info message, but one that changes numbers: promote it
+            if factor is None or abs(factor - 1.0) < 1e-9:
+                continue
+            sev, name = "warning", UNIT_FACTOR_CODE
+            text = f"{text.strip()}. A silent scale factor: check the units of this expression."
         line, col = _location(loc)
         key = (sev, text, line, col)
         if key in seen:
             continue
         seen.add(key)
-        name = getattr(msg_code, "name", None) or "NML_SYNTAX"
         out.append({"severity": sev, "code": name, "message": text, "line": line, "column": col})
     return out
 

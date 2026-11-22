@@ -31,6 +31,21 @@ Facts that cost time to find out. Read before changing the validator, the API or
   example `SYMBOL_NOT_RESOLVED`. `location` is an `ASTSourceLocation`; predefined or "added" positions have no
   usable line and are reported without one.
 - **`parse_file` needs a file**, so the worker writes the code to a temp file and deletes it afterwards.
+- **Hidden info messages matter.** The worker drops INFO messages, except `unit_factor()` promotes "Implicit
+  magnitude conversion ... with factor F" (F != 1) to the warning `IMPLICIT_UNIT_FACTOR`. Why: the first
+  `iaf_psc_delta` example had `V_m += spikes * 1 mV * ms`; a spike port carries the unit 1/s, so that is a jump of
+  `1e-6` mV, and the only hint was that info message. Plain "Implicit casting from compatible type" messages are
+  everywhere in the official models (dozens in `hill_tononi`, `hh_moto_5ht`) and stay hidden.
+- **Check a model's behaviour without compiling NEST.** NESTML's pure-Python target runs anywhere:
+  `from pynestml.frontend.pynestml_frontend import generate_python_standalone_target`, then
+  `generate_python_standalone_target(input_path=dir_with_one_nestml_file, target_path=out_dir)`. The output is a
+  package (import it as one: it uses relative imports) with a class `Neuron_<model>`; drive it with
+  `neuron.handle(t, weight, "<port>")` and `neuron.step(t, dt)`, set `neuron.emit_spike = lambda origin: ...` to
+  collect output spikes, read `get_V_m()`. This is how the example was compared against NESTML's own
+  `iaf_psc_delta_neuron` (same V_m trace and spike times) and how two real bugs in it were found: the spike jump
+  was `1e-6` mV instead of 1 mV and the refractory countdown ran 1000x too fast. A spike port is in 1/s, so write
+  the jump as `spikes * 1 mV * s`; write a timer ODE as `refr_t' = -1`, not `-1000 ms / s` (the docs page prints that
+  form, the real source does not).
 
 ## Workspace
 - Layout: `<root>/<id>/<id>_v<N>.nestml`. Versions are never overwritten.

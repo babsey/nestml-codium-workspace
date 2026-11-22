@@ -2,7 +2,11 @@
 #
 # Leaky integrate-and-fire neuron with delta-shaped post-synaptic currents: the membrane potential jumps
 # on every incoming spike. After a threshold crossing the neuron is absolutely refractory for refr_T and
-# V_m is held at V_reset. Written for NESTML Codium from the iaf_psc_delta description.
+# V_m is held at V_reset. Spikes that arrive while the neuron is refractory are discarded.
+# Written for NESTML Codium from the iaf_psc_delta description. Checked against NESTML's own
+# iaf_psc_delta_neuron by simulating both with the Python standalone target: identical V_m trace and output
+# spike times over 60 ms of input. They differ only for spikes arriving while refractory, which NESTML's model
+# still adds to V_m and this one discards.
 model iaf_psc_delta_example:
 
     state:
@@ -11,7 +15,7 @@ model iaf_psc_delta_example:
 
     equations:
         V_m' = -(V_m - E_L) / tau_m + (I_e + I_stim) / C_m
-        refr_t' = -1000 ms / s   # counts down in real time
+        refr_t' = -1             # counts down by 1 ms per ms (a unit-less rate). Not "-1000 ms / s": that is 1000x too fast
 
     parameters:
         tau_m ms = 10 ms      # membrane time constant
@@ -37,7 +41,10 @@ model iaf_psc_delta_example:
 
     onReceive(spikes):
         if refr_t <= 0 ms:
-            V_m += spikes * 1 mV * ms   # delta kernel: instantaneous jump in V_m
+            # A spike port carries the unit 1/s, so "* s" makes it dimensionless: each unit of synaptic weight
+            # adds exactly 1 mV. With "* ms" instead the jump would silently be 1e-6 mV, and the checker would not
+            # complain, because NESTML only reports the implicit unit conversion as an info message.
+            V_m += spikes * 1 mV * s
 
     onCondition(V_m >= V_th and refr_t <= 0 ms):
         refr_t = refr_T

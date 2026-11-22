@@ -47,6 +47,10 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    + `findings-panel.ts`, 25 new vitest tests (jsdom). Checked in headless Chromium: light, dark, phone width and a
    scripted run (17 checks: click, filters, F8, live re-check, failure and recovery). Also fixed: header overflow
    on narrow screens, light gutter and invisible cursor in dark mode, the favicon 404.
+10. `examples/iaf_psc_delta.nestml` checked against NESTML's own model by simulation (Python standalone target) and
+   FIXED: the spike jump was 1e-6 mV instead of 1 mV and the refractory countdown ran 1000x too fast; it now matches
+   the official model exactly. The validator now reports silent unit scale factors as `IMPLICIT_UNIT_FACTOR`
+   warnings, and `test_examples` requires examples to be free of warnings (3 new tests).
    NEXT: drive the other dialogs (Open, Library, Save) in a browser, then the other gaps in `LIMITATIONS.md`.
 
 Differences from the first plan: `knowledge/` is a static vocabulary only (no docs fetching), `generate/` is

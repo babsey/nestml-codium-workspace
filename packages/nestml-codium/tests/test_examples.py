@@ -15,3 +15,4 @@ def test_examples_exist():
 def test_example_validates_cleanly(path):
     findings = check_code(path.read_text(encoding="utf-8"))
     assert not has_errors(findings), [f.to_dict() for f in findings]
+    assert findings == [], "examples must also be free of warnings (e.g. silent unit factors)"

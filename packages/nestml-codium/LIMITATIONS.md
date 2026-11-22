@@ -27,8 +27,15 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **One check at a time.** Requests queue behind a single worker; a slow check delays the ones after it. The
   editor ignores stale results, but the server still works through them. Nothing is cancelled; the timeout is 60 s
   and then the worker is killed and restarted.
-- **Warnings and errors only.** Info-level pynestml messages are dropped on purpose. Findings have no
-  `suggestion` yet (the field exists, nothing fills it).
+- **Warnings and errors, plus silent unit factors.** Info-level pynestml messages are dropped, with one exception:
+  an "Implicit magnitude conversion ... with factor F" where F is not 1 becomes a warning
+  (`IMPLICIT_UNIT_FACTOR`), because it silently rescales numbers. In the 40 official NESTML models it fires for 2
+  (factor 1000), so some library models show a warning. Other unit mistakes are **not** caught: for example
+  `refr_t' = -1000 ms / s` (a countdown 1000x too fast) produces no message at all, and only simulating the model
+  reveals it. "Validates cleanly" therefore does not mean "behaves correctly" (see THINGS_TO_KNOW for how to
+  simulate a model without compiling NEST). Findings have no `suggestion` yet.
+- **Valid is not the same as generatable.** pynestml accepted `V_m += spikes * 1 mV / (1 / s)` without any message,
+  yet the Python target produced no code for it. The editor only checks parsing and semantics, not code generation.
 - **Duplicate messages are collapsed** by (severity, text, line, column); pynestml often reports the same
   problem twice.
 - **Columns are 0-based, lines are 1-based**, as pynestml reports them. The editor underlines one character
