@@ -1,0 +1,22 @@
+# NESTML Codium
+
+uv workspace: `packages/nestml-codium` (engine, HTTP API, CodeMirror UI) and `packages/nestml-mcp-server` (stdio MCP).
+
+## Commands (run from anywhere)
+- `packages/nestml-codium/scripts/check-all.sh` - lint, format, pytest, UI checks, bundle freshness (~55 s). Run before every commit.
+- `check-all.sh --e2e` - adds the real-browser tests (~25 s); `--matrix` tests NESTML 9.0.0 and 9.0.1 from built wheels; `--all` does everything (~3.3 min).
+- UI work in `packages/nestml-codium/ui`: `pnpm check` (types and unit tests), `pnpm build`, `pnpm e2e [dialogs|findings|generation|theme]`.
+
+## Gotchas
+- `workbench/static/` is committed build output. After any UI change run `pnpm build`, or `build:check` fails.
+- NESTML must be >=9.0. Models are not portable between 8.x and 9.x. Use `Logger.get_log()`, not `get_messages()`.
+- pynestml prints to stdout, which corrupts the worker's JSON-lines protocol. The worker redirects stdout to stderr.
+- Findings columns are 0-based and the UI shows column+1. Render server and model text with `textContent` only.
+- The e2e tests need a Chromium in `~/.cache/ms-playwright`. The Chrome DevTools plugin can't run here.
+- After changing API routes, restart the server. A stale one gives a "Not Found is not valid JSON" error in the UI.
+- The GateGuard hook blocks file creation, `rm -rf` and `git checkout --` until you state facts. Prefer `cp` backups and single-file `rm`.
+
+## Conventions
+- Max 120 chars per line (ruff, Prettier). Split any source file over 400 lines before adding code.
+- Never commit without running `check-all.sh`. Do not push.
+- Docs to update with behaviour changes: `LIMITATIONS.md`, `PLAN.md`, `THINGS_TO_KNOW.md`, `OPEN_QUESTIONS.md` (in `packages/nestml-codium/`).
