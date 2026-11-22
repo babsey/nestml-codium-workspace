@@ -17,11 +17,16 @@ Also in `packages/nestml-codium/`: [LIMITATIONS](packages/nestml-codium/LIMITATI
 uv sync
 uv run nestml-codium            # editor at http://127.0.0.1:8766/?t=<token> (printed)
 uv run nestml-mcp-server        # MCP server on stdio
+uv run nestml-fetch-models      # download the official NESTML models from GitHub (nest/nestml)
 ```
+
+The fetched models go to the shared folder `~/.local/share/nestml-codium/library/<neurons|synapses>/`.
+In the editor, **Library…** loads one of them (unsaved until you press Save).
+Over MCP: `fetch_model_library`, `list_library_models`, `get_library_model`, `import_library_model`.
 
 MCP client config: see `.mcp.json`.
 
-Env: `NESTML_WORKSPACE_DIR` (model storage), `NESTML_PYTHON` (interpreter with NESTML installed).
+Env: `NESTML_WORKSPACE_DIR` (model storage), `NESTML_LIBRARY_DIR` (fetched library), `NESTML_PYTHON` (interpreter with NESTML installed).
 
 ## Develop
 

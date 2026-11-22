@@ -29,6 +29,24 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **Columns are 0-based, lines are 1-based**, as pynestml reports them. The editor underlines one character
   from the reported column, not the whole token.
 
+## Model library
+- **The editor can load library models but not fetch them.** The header's "Library…" button lists downloaded
+  models and loads one into the editor (unsaved until you press Save). Downloading is only possible from the
+  CLI (`nestml-fetch-models`) or the MCP tool; with an empty library the button just says so in the status line.
+- **Loading a library model does not check your workspace.** Saving it under an id that already exists adds a
+  new version of that model (no base version, so no conflict check). Change the id box first if that is not wanted.
+- **One folder holds one ref.** Fetching another ref overwrites same-named files; files that exist only in an
+  older ref are not removed, and nothing records which ref a file came from (the folder holds only `.nestml`
+  files, so the ref is visible only in the fetch report).
+- **Slow and sequential.** About 15 s for 40 models, one request at a time, no resume and no "only changed files"
+  check.
+- **GitHub only, `nest/nestml` only.** The repository is a constant. Models outside `models/<kind>/` (for
+  example under `tests/`) are skipped. Refs containing `/` (some branch names) are rejected.
+- **Network is required to fetch** and is not available offline; listing and reading what is already
+  downloaded works offline.
+- **Library models are not checked on fetch.** They are stored as downloaded. Two were validated by hand; the
+  rest were not.
+
 ## Editor
 - **Highlighting is a hand-written tokenizer**, not the NESTML grammar. It does not understand structure, so
   for example a variable named like a unit (`m`, `s`, `V`) is coloured as a unit.
@@ -37,8 +55,10 @@ Things that do not work, or work only partly, as of the first version. Each is v
   accepts many more (SI prefixes such as `uV`, compound units).
 - **Completion is prefix matching on a fixed list.** It does not know the variables, ports or functions
   defined in the model being edited.
-- **No version history in the UI.** The API has `/api/history/{id}` with diffs; the page does not use it.
-  You can open the latest version or one named in the URL (`&version=`), and nothing else.
+- **Version history is only a picker.** The header's "Open…" dialog lists saved models and their versions
+  (from `/api/history/{id}`). The page does not show diffs between versions, although the API can return them.
+- **"Open…" is for saved models only.** It does not load a `.nestml` file from disk. The unsaved-changes check
+  compares the text with what was last loaded or saved in this page; it does not notice edits made elsewhere.
 - **No file import or export.** Models live only inside the workspace directory
   (`~/.local/share/nestml-codium/models` by default). There is no "open a `.nestml` from disk".
 - **The editor starts with a sample neuron** until a model is opened, and the model-id box defaults to

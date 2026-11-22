@@ -17,6 +17,14 @@ body { margin: 0; height: 100vh; display: flex; flex-direction: column; backgrou
 header { display: flex; gap: 12px; align-items: center; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
 header input { font: inherit; padding: 4px 8px; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; }
 button { font: inherit; padding: 4px 12px; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 4px; cursor: pointer; }
+button.secondary { background: transparent; color: var(--fg); border-color: var(--border); }
+dialog { background: var(--panel); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; min-width: 280px; }
+dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+dialog h2 { margin: 0 0 12px; font-size: 16px; }
+dialog label { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 10px; }
+dialog select { font: inherit; min-width: 160px; padding: 4px; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; }
+dialog .hint { margin: 0 0 4px; max-width: 300px; font-size: 12px; color: var(--tok-comment); }
+dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 main { flex: 1; display: grid; grid-template-columns: 200px 1fr 320px; min-height: 0; }
 aside { background: var(--panel); padding: 8px 12px; overflow: auto; border-inline: 1px solid var(--border); }
 aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; margin: 4px 0 8px; }

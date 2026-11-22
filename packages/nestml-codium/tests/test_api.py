@@ -59,3 +59,41 @@ def test_check_and_completions(client):
     assert client.post("/api/check", headers=H, json={"code": "bad"}).json()["data"][0]["line"] == 1
     labels = [i["label"] for i in client.get("/api/completions?prefix=sta", headers=H).json()["data"]]
     assert "state" in labels
+
+
+@pytest.fixture
+def library_client(tmp_path):
+    """Library in a temp folder: the default folder is the user's real one and must never be touched."""
+    lib = tmp_path / "lib"
+    (lib / "neurons").mkdir(parents=True)
+    (lib / "synapses").mkdir()
+    (lib / "neurons" / "iaf_psc_delta_neuron.nestml").write_text("model a:\n")
+    (lib / "synapses" / "stdp_synapse.nestml").write_text("model b:\n")
+    parts = build_parts(tmp_path / "ws", library_dir=lib)
+    return TestClient(create_app(parts.core, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}")
+
+
+def test_library_list_and_read(library_client):
+    everything = library_client.get("/api/library", headers=H).json()["data"]
+    assert [(i["kind"], i["name"]) for i in everything] == [
+        ("neurons", "iaf_psc_delta_neuron"),
+        ("synapses", "stdp_synapse"),
+    ]
+    only = library_client.get("/api/library?kind=synapses", headers=H).json()["data"]
+    assert [i["name"] for i in only] == ["stdp_synapse"]
+    model = library_client.get("/api/library/neurons/iaf_psc_delta_neuron", headers=H).json()["data"]
+    assert model == {"kind": "neurons", "name": "iaf_psc_delta_neuron", "code": "model a:\n"}
+
+
+def test_library_errors_and_guards(library_client):
+    assert library_client.get("/api/library/neurons/missing", headers=H).status_code == 400
+    assert library_client.get("/api/library/neurons/..%2F..%2Fx", headers=H).status_code in (400, 404)
+    assert library_client.get("/api/library?kind=../x", headers=H).status_code == 400
+    assert library_client.get("/api/library", headers={"Host": H["Host"]}).status_code == 401
+
+
+def test_unknown_api_path_is_a_json_404_not_plain_text(client):
+    r = client.get("/api/does-not-exist", headers=H)
+    assert r.status_code == 404 and r.json()["kind"] == "not_found" and "restart" in r.json()["message"]
+    assert client.post("/api/does-not-exist", headers=H, json={}).json()["kind"] == "not_found"
+    assert client.get("/api/does-not-exist", headers={"Host": H["Host"]}).status_code == 401  # still guarded

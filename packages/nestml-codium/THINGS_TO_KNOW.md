@@ -31,6 +31,10 @@ Facts that cost time to find out. Read before changing the validator, the API or
 - Responses use one envelope: `{ok: true, data}` or `{ok: false, kind, message}` where kind is
   `conflict` (409), `invalid` (400), `unauthorized` (401) or `forbidden` (403).
 - Static files are served from `workbench/static/` and are not behind the token; only `/api/*` is.
+- **Restart the server after updating the code.** The page (`static/`) is read from disk on every request, but the
+  API routes live in the running Python process. A page newer than its server gets "Not Found" for routes the
+  server does not know yet. Restart `nestml-codium`, and for the link from `edit_model` restart the MCP server
+  (reconnect it in the client). Unknown `/api/...` paths now answer a JSON 404 that says this.
 - The CLI prints the full link on start. When running it detached, set `PYTHONUNBUFFERED=1` or the link
   stays in the buffer.
 
@@ -51,6 +55,27 @@ Facts that cost time to find out. Read before changing the validator, the API or
 - Findings are rendered with `textContent`, never as HTML, so model text and messages cannot inject markup.
 - The CodeMirror `tokenTable` maps our `unit` and `derivative` token names to highlight tags; renaming a
   token in `nestml-language.ts` also means updating the table and the highlight style in `main.ts`.
+
+## Model library (fetch from GitHub)
+- `library/fetch.py` reads the file list of `nest/nestml` with one call to the GitHub trees API
+  (`/git/trees/<ref>?recursive=1`), then downloads each `models/<kind>/<name>.nestml` from
+  `raw.githubusercontent.com`. Only `https` and only those two hosts are allowed (`http_get`); the user agent is
+  the generic `nestml-codium`. No token is used, so GitHub's unauthenticated rate limit applies to the one API call.
+- Default ref is `v<installed NESTML version>` (today `v9.0.1`), so fetched models match the parser used to
+  validate. `ref=None` means default; an empty string is an error. Refs with `/` are not supported.
+- Shared folder: `$NESTML_LIBRARY_DIR`, else `~/.local/share/nestml-codium/library`. Layout
+  `<kind>/<name>.nestml` and nothing else (no manifest; a test checks the folder holds only `.nestml` files, and
+  the ref and counts are in the fetch report and CLI output instead). It is separate from
+  the workspace, which holds your versioned edits; `import_library_model` copies one into the workspace.
+- Only paths of the form `models/<kind>/<name>.nestml` with plain identifier names are taken; anything else is
+  listed as `skipped`. One failing file is reported in `failed` and does not stop the rest.
+- Writes are atomic (temp file, then rename). A re-fetch replaces earlier copies of the same models.
+- At v9.0.1 that is 40 models (30 neurons, 10 synapses), all under 12 KB; a real fetch took about 15 s because
+  files are downloaded one at a time.
+- Tests inject a fake downloader (`getter=`), so the suite never touches the network. A real fetch was run once
+  by hand, and `iaf_psc_delta_neuron` and `iaf_psc_exp_neuron` validated cleanly with our checker.
+- CLI: `nestml-fetch-models [--ref REF] [--kind neurons|synapses]... [--dest DIR]`; exit code 1 if nothing was
+  saved or any file failed.
 
 ## Conventions in this repo
 - Lines at most 120 characters, source files under 400 lines (a test enforces the file size).

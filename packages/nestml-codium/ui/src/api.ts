@@ -7,6 +7,9 @@ export interface Finding {
 }
 export interface ModelInfo { id: string; latest: number }
 export interface ModelDoc { id: string; version: number; code: string; validated: boolean }
+export interface LibraryItem { kind: string; name: string; size: number }
+export interface LibraryDoc { kind: string; name: string; code: string }
+export interface VersionInfo { version: number; validated: boolean }
 export interface Completion { label: string; type: string; detail: string }
 
 export class ApiError extends Error {
@@ -19,6 +22,9 @@ export class ApiError extends Error {
 export interface Backend {
   models(): Promise<ModelInfo[]>;
   model(id: string, version?: number): Promise<ModelDoc>;
+  history(id: string): Promise<VersionInfo[]>;
+  library(): Promise<LibraryItem[]>;
+  libraryModel(kind: string, name: string): Promise<LibraryDoc>;
   check(code: string): Promise<Finding[]>;
   save(id: string, code: string, baseVersion?: number): Promise<{ id: string; version: number }>;
   completions(prefix: string): Promise<Completion[]>;
@@ -35,7 +41,14 @@ export class HttpBackend implements Backend {
       headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const env = await res.json();
+    let env;
+    try {
+      env = await res.json();
+    } catch {
+      // Not our JSON envelope: typically an outdated server that does not know this route yet.
+      const hint = res.status === 404 ? " (the server may be outdated: restart nestml-codium)" : "";
+      throw new ApiError(res.status, "http", `${path} answered HTTP ${res.status} without JSON${hint}`);
+    }
     if (!env.ok) throw new ApiError(res.status, env.kind, env.message, env.diff);
     return env.data as T;
   }
@@ -44,6 +57,11 @@ export class HttpBackend implements Backend {
   model(id: string, version?: number) {
     const q = version === undefined ? "" : `?version=${version}`;
     return this.call<ModelDoc>(`/api/models/${encodeURIComponent(id)}${q}`);
+  }
+  history(id: string) { return this.call<VersionInfo[]>(`/api/history/${encodeURIComponent(id)}`); }
+  library() { return this.call<LibraryItem[]>("/api/library"); }
+  libraryModel(kind: string, name: string) {
+    return this.call<LibraryDoc>(`/api/library/${encodeURIComponent(kind)}/${encodeURIComponent(name)}`);
   }
   check(code: string) { return this.call<Finding[]>("/api/check", { code }); }
   save(id: string, code: string, baseVersion?: number) {

@@ -7,6 +7,7 @@ dependencies = ["starlette>=1,<2", "uvicorn>=0.30", "NESTML>=8.2"]
 
 [project.scripts]
 nestml-codium = "nestml_codium.cli:main"
+nestml-fetch-models = "nestml_codium.library.cli:main"
 
 [build-system]
 requires = ["hatchling"]

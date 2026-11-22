@@ -9,6 +9,8 @@
 <body>
   <header>
     <strong>NESTML Codium</strong>
+    <button id="open" type="button" class="secondary">Open…</button>
+    <button id="library" type="button" class="secondary">Library…</button>
     <input id="model-id" value="my_neuron" aria-label="Model id" spellcheck="false">
     <button id="save" type="button">Save (Ctrl+S)</button>
     <span id="status" role="status"></span>
@@ -18,6 +20,24 @@
     <section id="editor" aria-label="Editor"></section>
     <aside><h2>Findings</h2><ul id="findings"></ul></aside>
   </main>
+  <dialog id="open-dialog" aria-labelledby="open-title">
+    <h2 id="open-title">Open model</h2>
+    <label>Model <select id="open-model"></select></label>
+    <label>Version <select id="open-version"></select></label>
+    <div class="actions">
+      <button id="open-cancel" type="button" class="secondary">Cancel</button>
+      <button id="open-confirm" type="button">Open</button>
+    </div>
+  </dialog>
+  <dialog id="library-dialog" aria-labelledby="library-title">
+    <h2 id="library-title">Load from library</h2>
+    <label>Model <select id="library-model"></select></label>
+    <p class="hint">Loaded into the editor only. It reaches your workspace when you press Save.</p>
+    <div class="actions">
+      <button id="library-cancel" type="button" class="secondary">Cancel</button>
+      <button id="library-confirm" type="button">Load</button>
+    </div>
+  </dialog>
   <script type="module" src="app.js"></script>
 </body>
 </html>

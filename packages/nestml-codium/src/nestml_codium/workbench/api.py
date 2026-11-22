@@ -86,6 +86,19 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         data = await body(request)
         return _ok(core.save(data.get("id", ""), data.get("code", ""), _opt_int(data.get("base_version"))))
 
+    async def library(request: Request) -> Response:
+        return _ok(core.library(request.query_params.get("kind")))
+
+    async def library_model(request: Request) -> Response:
+        return _ok(core.library_model(request.path_params["kind"], request.path_params["name"]))
+
+    async def unknown_route(request: Request) -> Response:
+        return _error(
+            404,
+            "not_found",
+            f"no such API route: {request.url.path}. If NESTML Codium was just updated, restart the server.",
+        )
+
     async def completions(request: Request) -> Response:
         return _ok(core.completions(request.query_params.get("prefix", "")))
 
@@ -101,11 +114,14 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         Route("/api/models", guarded(models)),
         Route("/api/models/{id}", guarded(model)),
         Route("/api/history/{id}", guarded(history)),
+        Route("/api/library", guarded(library)),
+        Route("/api/library/{kind}/{name}", guarded(library_model)),
         Route("/api/check", guarded(check), methods=["POST"]),
         Route("/api/save", guarded(save), methods=["POST"]),
         Route("/api/completions", guarded(completions)),
         Route("/api/hover", guarded(hover)),
         Route("/api/state", guarded(state), methods=["GET", "POST"]),
+        Route("/api/{rest:path}", guarded(unknown_route), methods=["GET", "POST"]),  # JSON 404, not the static one
     ]
     if STATIC_DIR.is_dir():
         routes.append(Mount("/", StaticFiles(directory=STATIC_DIR, html=True)))

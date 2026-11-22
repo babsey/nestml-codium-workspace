@@ -2,18 +2,36 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from nestml_codium.core.findings import Finding, has_errors
 from nestml_codium.core.workspace import Workspace
 from nestml_codium.knowledge.completions import complete, hover
+from nestml_codium.library.fetch import (
+    Getter,
+    default_library_dir,
+    fetch_models,
+    http_get,
+    list_library,
+    read_library_model,
+)
 from nestml_codium.validate.checker import check_code
 
 UI_STATE_KEYS = ("model_id", "version", "cursor_line", "selection")
 
 
 class WorkbenchCore:
-    def __init__(self, workspace: Workspace, python: str | None = None) -> None:
+    def __init__(
+        self,
+        workspace: Workspace,
+        python: str | None = None,
+        library_dir: Path | None = None,
+        getter: Getter = http_get,
+    ) -> None:
         self.workspace = workspace
         self.python = python
+        self.library_dir = Path(library_dir) if library_dir else default_library_dir()
+        self._getter = getter  # injectable so tests never touch the network
         self.ui_state: dict = {}
         self._validated: dict[tuple[str, int], bool] = {}
 
@@ -50,6 +68,21 @@ class WorkbenchCore:
     def save(self, model_id: str, code: str, base_version: int | None = None) -> dict:
         saved = self.workspace.save(model_id, code, base_version)
         return {"id": saved.model_id, "version": saved.version}
+
+    # -- model library (nest/nestml on GitHub, cached in the shared folder) ------
+    def fetch_library(self, ref: str | None = None, kinds: list[str] | None = None) -> dict:
+        return fetch_models(self.library_dir, ref, kinds, self._getter).to_dict()
+
+    def library(self, kind: str | None = None) -> list[dict]:
+        return list_library(self.library_dir, kind)
+
+    def library_model(self, kind: str, name: str) -> dict:
+        return {"kind": kind, "name": name, "code": read_library_model(kind, name, self.library_dir)}
+
+    def import_library_model(self, kind: str, name: str, model_id: str | None = None) -> dict:
+        """Copy a library model into the workspace as a new version (the library copy is untouched)."""
+        code = read_library_model(kind, name, self.library_dir)
+        return self.save(model_id or name, code)
 
     # -- editor helpers --------------------------------------------------
     def completions(self, prefix: str) -> list[dict]:

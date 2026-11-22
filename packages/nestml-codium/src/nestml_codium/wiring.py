@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from nestml_codium.core.workspace import Workspace
+from nestml_codium.library.fetch import Getter, http_get
 from nestml_codium.workbench.core import WorkbenchCore
 
 DEFAULT_PORT = 8766
@@ -25,6 +26,12 @@ class Parts:
     workspace: Workspace
 
 
-def build_parts(workspace_dir: Path | None = None, python: str | None = None) -> Parts:
+def build_parts(
+    workspace_dir: Path | None = None,
+    python: str | None = None,
+    library_dir: Path | None = None,
+    getter: Getter = http_get,
+) -> Parts:
     workspace = Workspace(workspace_dir or default_workspace_dir())
-    return Parts(core=WorkbenchCore(workspace, python or os.environ.get("NESTML_PYTHON")), workspace=workspace)
+    core = WorkbenchCore(workspace, python or os.environ.get("NESTML_PYTHON"), library_dir, getter)
+    return Parts(core=core, workspace=workspace)

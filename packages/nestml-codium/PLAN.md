@@ -32,6 +32,11 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
 4. Workbench core, Starlette API, launcher, CLI: DONE (`workbench/`, `wiring.py`, `cli.py`; 7 API tests).
 5. UI: language, editor, findings and model panels, tokenizer tests: DONE and built; NOT yet exercised in a
    real browser (no Chrome on the dev machine).
+5b. Model library: DONE. `library/fetch.py` downloads `nest/nestml` `models/` from GitHub into the shared folder
+   (`~/.local/share/nestml-codium/library`), `library/cli.py` is `nestml-fetch-models`, and `WorkbenchCore`
+   has `fetch_library`, `library`, `library_model`, `import_library_model` (20 offline tests).
+   Also done: read-only HTTP routes `/api/library` and `/api/library/{kind}/{name}` and the header "Library…"
+   button (grouped list, loads into the editor unsaved). Not done: a "Fetch from GitHub" button in the UI.
 6. NEXT: browser-level check of the UI, then `McpBackend` (MCP App delivery), then `generate/`.
 7. NEXT: fix the known gaps in `LIMITATIONS.md` (concurrent-save `FileExistsError`, check latency).
 

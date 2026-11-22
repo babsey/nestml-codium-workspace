@@ -7,20 +7,25 @@ from nestml_codium.wiring import build_parts
 from nestml_codium.workbench.launcher import WorkbenchLauncher
 
 from nestml_mcp_server import prompt_texts
+from nestml_mcp_server.server_library import register_library
 from nestml_mcp_server.server_models import register_models
 from nestml_mcp_server.server_workbench import register_workbench
 
 INSTRUCTIONS = """NESTML Codium: write, check and edit NESTML (.nestml) neuron and synapse models.
 Workflow: draft code, run check_code until `ok` is true, then save_model (a new version each time; pass
 base_version to avoid overwriting concurrent edits). Use search_syntax for keywords, blocks, units and
-built-ins. edit_model opens the browser editor for the user; get_ui_state shows what they are looking at."""
+built-ins. fetch_model_library downloads the official NESTML models from GitHub once; then browse them with
+list_library_models / get_library_model and copy one into the workspace with import_library_model.
+edit_model opens the browser editor for the user; get_ui_state shows what they are looking at."""
 
 
-def create_server(workspace_dir=None) -> MCPServer:
-    parts = build_parts(workspace_dir)
+def create_server(workspace_dir=None, library_dir=None, getter=None) -> MCPServer:
+    extra = {"getter": getter} if getter is not None else {}  # tests inject a fake downloader
+    parts = build_parts(workspace_dir, library_dir=library_dir, **extra)
     launcher = WorkbenchLauncher(parts.core)
     mcp = MCPServer("nestml", instructions=INSTRUCTIONS)
     register_models(mcp, parts.core)
+    register_library(mcp, parts.core)
     register_workbench(mcp, parts.core, launcher)
 
     @mcp.prompt()

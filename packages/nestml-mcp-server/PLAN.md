@@ -28,6 +28,8 @@ Thin MCP glue over `nestml-codium`, mirroring `nest-mcp-server` in `../nest-mcp-
   `validate_model`, `list_model_versions`, `search_syntax`; resources `nestml://models[...]`),
   `server_workbench.py` (`edit_model` returns a loopback link, `get_ui_state`), `prompt_texts.py`,
   `server.py`, `.mcp.json`. 7 in-memory-client tests.
+- DONE: `server_library.py` with `fetch_model_library` (network, GitHub), `list_library_models`,
+  `get_library_model`, `import_library_model`; 4 tests with an injected fake downloader.
 - NOT built: `get_nestml_environment`, `explain_error`, `generate_code`, `search_docs`, docs resources,
   `server_app.py` (MCP App page and `workbench_*` app-only tools), `server_generate.py`.
 - NEXT: `get_nestml_environment` (NESTML version, interpreter), then the MCP App path once the UI is

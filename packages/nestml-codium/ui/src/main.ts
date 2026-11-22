@@ -84,6 +84,10 @@ const view = new EditorView({
   }),
 });
 
+let baseline = view.state.doc.toString(); // text as last loaded or saved; differs => unsaved changes
+
+const isDirty = () => view.state.doc.toString() !== baseline;
+
 function status(msg: string) { $("status").textContent = msg; }
 
 function renderFindings(v: EditorView) {
@@ -114,6 +118,7 @@ async function refreshModels() {
 async function open(id: string, version?: number) {
   const doc = await backend.model(id, version);
   current = { id: doc.id, version: doc.version };
+  baseline = doc.code;
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc.code } });
   $<HTMLInputElement>("model-id").value = doc.id;
   status(`${doc.id} v${doc.version}`);
@@ -126,6 +131,7 @@ async function save() {
     const base = current && current.id === id ? current.version : undefined;
     const saved = await backend.save(id, view.state.doc.toString(), base);
     current = saved;
+    baseline = view.state.doc.toString();
     status(`saved ${saved.id} v${saved.version}`);
     await refreshModels();
   } catch (e) {
@@ -133,5 +139,78 @@ async function save() {
   }
 }
 
+const dialog = $<HTMLDialogElement>("open-dialog");
+const modelSelect = $<HTMLSelectElement>("open-model");
+const versionSelect = $<HTMLSelectElement>("open-version");
+
+function option(value: string, text: string): HTMLOptionElement {
+  const o = document.createElement("option");
+  o.value = value;
+  o.textContent = text; // textContent: model ids are user data
+  return o;
+}
+
+async function fillVersions() {
+  versionSelect.replaceChildren();
+  if (!modelSelect.value) return;
+  const versions = await backend.history(modelSelect.value);
+  for (const v of [...versions].reverse()) versionSelect.append(option(String(v.version), `v${v.version}${v.validated ? " ✓" : ""}`));
+}
+
+async function showOpenDialog() {
+  const models = await backend.models();
+  if (!models.length) { status("no saved models yet"); return; }
+  modelSelect.replaceChildren(...models.map((m) => option(m.id, m.id)));
+  if (current && models.some((m) => m.id === current!.id)) modelSelect.value = current.id;
+  await fillVersions();
+  dialog.showModal();
+}
+
+function openSelected() {
+  const id = modelSelect.value, version = Number(versionSelect.value);
+  dialog.close();
+  if (isDirty() && !confirm("Discard unsaved changes?")) return;
+  open(id, version).catch((e: Error) => status(`open failed: ${e.message}`));
+}
+
+modelSelect.onchange = () => void fillVersions().catch((e: Error) => status(`open failed: ${e.message}`));
+$("open").onclick = () => void showOpenDialog().catch((e: Error) => status(`open failed: ${e.message}`));
+$("open-confirm").onclick = openSelected;
+$("open-cancel").onclick = () => dialog.close();
+const libraryDialog = $<HTMLDialogElement>("library-dialog");
+const librarySelect = $<HTMLSelectElement>("library-model");
+
+async function showLibraryDialog() {
+  const items = await backend.library();
+  if (!items.length) {
+    status("library is empty: run `nestml-fetch-models` to download the NESTML models");
+    return;
+  }
+  librarySelect.replaceChildren();
+  for (const kind of [...new Set(items.map((i) => i.kind))]) {
+    const group = document.createElement("optgroup");
+    group.label = kind;
+    for (const i of items.filter((x) => x.kind === kind)) group.append(option(`${kind}/${i.name}`, i.name));
+    librarySelect.append(group);
+  }
+  libraryDialog.showModal();
+}
+
+async function loadFromLibrary() {
+  const [kind, name] = librarySelect.value.split("/");
+  libraryDialog.close();
+  if (isDirty() && !confirm("Discard unsaved changes?")) return;
+  const model = await backend.libraryModel(kind, name);
+  current = null; // not a workspace model yet: Save creates a version without a base to conflict with
+  baseline = ""; // never saved, so leaving it later asks before discarding
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: model.code } });
+  $<HTMLInputElement>("model-id").value = model.name;
+  status(`loaded ${kind}/${name} from the library (not saved yet)`);
+  forceLinting(view);
+}
+
+$("library").onclick = () => void showLibraryDialog().catch((e: Error) => status(`library failed: ${e.message}`));
+$("library-confirm").onclick = () => void loadFromLibrary().catch((e: Error) => status(`library failed: ${e.message}`));
+$("library-cancel").onclick = () => libraryDialog.close();
 $("save").onclick = () => void save();
 void refreshModels().then(() => { const id = params.get("model"); if (id) { const v = params.get("version"); return open(id, v ? Number(v) : undefined); } });
