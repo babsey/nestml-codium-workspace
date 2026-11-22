@@ -33,6 +33,7 @@ Env: `NESTML_WORKSPACE_DIR` (model storage), `NESTML_LIBRARY_DIR` (fetched libra
 ```bash
 uv run pytest -q && uv run ruff check .
 cd packages/nestml-codium/ui && pnpm install && pnpm check && pnpm build   # rebuilds committed static/
+pnpm e2e   # optional: browser tests in headless Chromium (see THINGS_TO_KNOW.md); `pnpm format` fixes style
 ```
 
 ## Status

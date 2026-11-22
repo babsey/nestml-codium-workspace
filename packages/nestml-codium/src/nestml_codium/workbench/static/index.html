@@ -1,57 +1,69 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NESTML Codium</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b6bcb'/%3E%3Ctext x='8' y='12' font-size='11' font-family='sans-serif' text-anchor='middle' fill='white'%3EN%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="app.css">
-</head>
-<body>
-  <header>
-    <strong>NESTML Codium</strong>
-    <button id="open" type="button" class="secondary">Open…</button>
-    <button id="library" type="button" class="secondary">Library…</button>
-    <input id="model-id" value="my_neuron" aria-label="Model id" spellcheck="false">
-    <button id="save" type="button">Save (Ctrl+S)</button>
-    <span id="status" role="status"></span>
-    <button id="findings-pill" type="button" class="pill idle" aria-label="Findings summary">Not checked</button>
-  </header>
-  <main>
-    <aside><h2>Models</h2><ul id="models"></ul></aside>
-    <section id="editor" aria-label="Editor"></section>
-    <aside id="findings-panel" aria-labelledby="findings-title">
-      <div class="panel-head">
-        <h2 id="findings-title">Findings</h2>
-        <span id="findings-state" class="state" role="status"></span>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NESTML Codium</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <header>
+      <strong>NESTML Codium</strong>
+      <button id="open" type="button" class="secondary">Open…</button>
+      <button id="library" type="button" class="secondary">Library…</button>
+      <input id="model-id" value="my_neuron" aria-label="Model id" spellcheck="false" />
+      <button id="save" type="button">Save (Ctrl+S)</button>
+      <span id="status" role="status"></span>
+      <button id="findings-pill" type="button" class="pill idle" aria-label="Findings summary">Not checked</button>
+    </header>
+    <main>
+      <aside>
+        <h2>Models</h2>
+        <ul id="models"></ul>
+      </aside>
+      <section id="editor" aria-label="Editor"></section>
+      <aside id="findings-panel" aria-labelledby="findings-title">
+        <div class="panel-head">
+          <h2 id="findings-title">Findings</h2>
+          <span id="findings-state" class="state" role="status"></span>
+        </div>
+        <div id="findings-summary" class="summary" role="img"></div>
+        <div id="findings-filters" class="filters" role="group" aria-label="Filter findings">
+          <button type="button" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-filter="error" aria-pressed="false">Errors</button>
+          <button type="button" data-filter="warning" aria-pressed="false">Warnings</button>
+        </div>
+        <ul id="findings" aria-label="Findings"></ul>
+      </aside>
+    </main>
+    <dialog id="open-dialog" aria-labelledby="open-title">
+      <h2 id="open-title">Open model</h2>
+      <label
+        >Model
+        <select id="open-model"></select
+      ></label>
+      <label
+        >Version
+        <select id="open-version"></select
+      ></label>
+      <div class="actions">
+        <button id="open-cancel" type="button" class="secondary">Cancel</button>
+        <button id="open-confirm" type="button">Open</button>
       </div>
-      <div id="findings-summary" class="summary" role="img"></div>
-      <div id="findings-filters" class="filters" role="group" aria-label="Filter findings">
-        <button type="button" data-filter="all" aria-pressed="true">All</button>
-        <button type="button" data-filter="error" aria-pressed="false">Errors</button>
-        <button type="button" data-filter="warning" aria-pressed="false">Warnings</button>
+    </dialog>
+    <dialog id="library-dialog" aria-labelledby="library-title">
+      <h2 id="library-title">Load from library</h2>
+      <label
+        >Model
+        <select id="library-model"></select
+      ></label>
+      <p class="hint">Loaded into the editor only. It reaches your workspace when you press Save.</p>
+      <div class="actions">
+        <button id="library-cancel" type="button" class="secondary">Cancel</button>
+        <button id="library-confirm" type="button">Load</button>
       </div>
-      <ul id="findings" aria-label="Findings"></ul>
-    </aside>
-  </main>
-  <dialog id="open-dialog" aria-labelledby="open-title">
-    <h2 id="open-title">Open model</h2>
-    <label>Model <select id="open-model"></select></label>
-    <label>Version <select id="open-version"></select></label>
-    <div class="actions">
-      <button id="open-cancel" type="button" class="secondary">Cancel</button>
-      <button id="open-confirm" type="button">Open</button>
-    </div>
-  </dialog>
-  <dialog id="library-dialog" aria-labelledby="library-title">
-    <h2 id="library-title">Load from library</h2>
-    <label>Model <select id="library-model"></select></label>
-    <p class="hint">Loaded into the editor only. It reaches your workspace when you press Save.</p>
-    <div class="actions">
-      <button id="library-cancel" type="button" class="secondary">Cancel</button>
-      <button id="library-confirm" type="button">Load</button>
-    </div>
-  </dialog>
-  <script type="module" src="app.js"></script>
-</body>
+    </dialog>
+    <script type="module" src="app.js"></script>
+  </body>
 </html>

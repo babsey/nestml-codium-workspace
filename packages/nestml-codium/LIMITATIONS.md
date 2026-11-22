@@ -75,11 +75,12 @@ Things that do not work, or work only partly, as of the first version. Each is v
   (`~/.local/share/nestml-codium/models` by default). There is no "open a `.nestml` from disk".
 - **The editor starts with a sample neuron** until a model is opened, and the model-id box defaults to
   `my_neuron`; saving without changing it creates or versions that id.
-- **Only partly checked in a real browser.** The page was rendered in headless Chromium (light, dark, phone
-  width) and the findings interactions were driven there by a throw-away script that is not in the repo (see
-  THINGS_TO_KNOW). The Open…, Library… and Save dialogs, completion and hover were not driven in a browser.
-  Firefox, Safari, touch input and screen readers were not tried (the markup has ARIA labels, untested with a
-  real screen reader).
+- **Browser coverage is headless Chromium only, and opt-in.** `pnpm e2e` (60 checks) drives the Save, Open… and
+  Library… dialogs, the findings panel and the dark/light contrast of the caret, tooltips and buttons. It is not
+  run automatically (there is no CI) and needs a Chromium on the machine. Firefox, Safari, touch input and screen
+  readers were not tried (the markup has ARIA labels, untested with a real screen reader). Not covered by it:
+  the phone-width layout (only screenshots were looked at), completion/hover content beyond readability, the
+  Library button with a very long list, and the MCP-launched editor link.
 - **Colour contrast was only audited for tooltips and accent-coloured buttons.** Those now meet 4.5:1 in both
   themes. The syntax token colours, the count badges, the grey secondary text and the pills were looked at in
   screenshots but not measured.

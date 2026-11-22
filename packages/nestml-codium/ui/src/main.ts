@@ -28,8 +28,20 @@ const token = params.get("t") ?? sessionStorageGet("nestml-token") ?? "";
 sessionStoragePut("nestml-token", token);
 const backend: Backend = new HttpBackend(token);
 
-function sessionStorageGet(k: string): string | null { try { return sessionStorage.getItem(k); } catch { return null; } }
-function sessionStoragePut(k: string, v: string) { try { sessionStorage.setItem(k, v); } catch { /* private mode */ } }
+function sessionStorageGet(k: string): string | null {
+  try {
+    return sessionStorage.getItem(k);
+  } catch {
+    return null;
+  }
+}
+function sessionStoragePut(k: string, v: string) {
+  try {
+    sessionStorage.setItem(k, v);
+  } catch {
+    /* private mode */
+  }
+}
 
 let current: { id: string; version: number } | null = null;
 
@@ -53,25 +65,31 @@ function jumpTo(f: Finding) {
 
 const panel = new FindingsPanel(
   {
-    state: $("findings-state"), summary: $("findings-summary"), filters: $("findings-filters"),
-    list: $("findings"), pill: $<HTMLButtonElement>("findings-pill"),
+    state: $("findings-state"),
+    summary: $("findings-summary"),
+    filters: $("findings-filters"),
+    list: $("findings"),
+    pill: $<HTMLButtonElement>("findings-pill"),
   },
   jumpTo,
 );
 
-const checker = linter(async (view) => {
-  const code = view.state.doc.toString();
-  panel.setChecking();
-  let items: Finding[];
-  try {
-    items = await backend.check(code);
-  } catch (e) {
-    panel.setFailed((e as Error).message);
-    return [];
-  }
-  if (view.state.doc.toString() === code) panel.setFindings(items); // otherwise a newer check is already due
-  return toDiagnostics(view, items);
-}, { delay: 600 });
+const checker = linter(
+  async (view) => {
+    const code = view.state.doc.toString();
+    panel.setChecking();
+    let items: Finding[];
+    try {
+      items = await backend.check(code);
+    } catch (e) {
+      panel.setFailed((e as Error).message);
+      return [];
+    }
+    if (view.state.doc.toString() === code) panel.setFindings(items); // otherwise a newer check is already due
+    return toDiagnostics(view, items);
+  },
+  { delay: 600 },
+);
 
 async function complete(ctx: CompletionContext) {
   const word = ctx.matchBefore(/[A-Za-z_$][\w$]*/);
@@ -85,7 +103,16 @@ const hover = hoverTooltip(async (view, pos) => {
   if (!w) return null;
   const doc = await backend.hover(view.state.sliceDoc(w.from, w.to));
   if (!doc) return null;
-  return { pos: w.from, end: w.to, create: () => { const dom = document.createElement("div"); dom.className = "tip"; dom.textContent = doc; return { dom }; } };
+  return {
+    pos: w.from,
+    end: w.to,
+    create: () => {
+      const dom = document.createElement("div");
+      dom.className = "tip";
+      dom.textContent = doc;
+      return { dom };
+    },
+  };
 });
 
 const view = new EditorView({
@@ -93,16 +120,35 @@ const view = new EditorView({
   state: EditorState.create({
     doc: "model my_neuron:\n    state:\n        V_m mV = -70 mV\n\n    update:\n        V_m += 1 mV\n",
     extensions: [
-      lineNumbers(), highlightActiveLine(), history(), nestml, syntaxHighlighting(highlight), indentUnit.of("    "),
+      lineNumbers(),
+      highlightActiveLine(),
+      history(),
+      nestml,
+      syntaxHighlighting(highlight),
+      indentUnit.of("    "),
       keymap.of([
-        ...defaultKeymap, ...historyKeymap, indentWithTab,
-        { key: "Mod-s", run: () => { void save(); return true; } },
-        { key: "F8", run: nextDiagnostic }, { key: "Shift-F8", run: previousDiagnostic },
+        ...defaultKeymap,
+        ...historyKeymap,
+        indentWithTab,
+        {
+          key: "Mod-s",
+          run: () => {
+            void save();
+            return true;
+          },
+        },
+        { key: "F8", run: nextDiagnostic },
+        { key: "Shift-F8", run: previousDiagnostic },
       ]),
-      autocompletion({ override: [complete] }), hover, checker, lintGutter(),
+      autocompletion({ override: [complete] }),
+      hover,
+      checker,
+      lintGutter(),
       EditorView.updateListener.of((u) => {
         if (u.selectionSet || u.docChanged) {
-          void backend.reportState({ ...current, cursor_line: u.state.doc.lineAt(u.state.selection.main.head).number }).catch(() => {});
+          void backend
+            .reportState({ ...current, cursor_line: u.state.doc.lineAt(u.state.selection.main.head).number })
+            .catch(() => {});
         }
       }),
     ],
@@ -113,7 +159,9 @@ let baseline = view.state.doc.toString(); // text as last loaded or saved; diffe
 
 const isDirty = () => view.state.doc.toString() !== baseline;
 
-function status(msg: string) { $("status").textContent = msg; }
+function status(msg: string) {
+  $("status").textContent = msg;
+}
 
 async function refreshModels() {
   const ul = $("models");
@@ -146,7 +194,11 @@ async function save() {
     status(`saved ${saved.id} v${saved.version}`);
     await refreshModels();
   } catch (e) {
-    status(e instanceof ApiError && e.kind === "conflict" ? `conflict: ${e.message}` : `save failed: ${(e as Error).message}`);
+    status(
+      e instanceof ApiError && e.kind === "conflict"
+        ? `conflict: ${e.message}`
+        : `save failed: ${(e as Error).message}`,
+    );
   }
 }
 
@@ -165,12 +217,16 @@ async function fillVersions() {
   versionSelect.replaceChildren();
   if (!modelSelect.value) return;
   const versions = await backend.history(modelSelect.value);
-  for (const v of [...versions].reverse()) versionSelect.append(option(String(v.version), `v${v.version}${v.validated ? " ✓" : ""}`));
+  for (const v of [...versions].reverse())
+    versionSelect.append(option(String(v.version), `v${v.version}${v.validated ? " ✓" : ""}`));
 }
 
 async function showOpenDialog() {
   const models = await backend.models();
-  if (!models.length) { status("no saved models yet"); return; }
+  if (!models.length) {
+    status("no saved models yet");
+    return;
+  }
   modelSelect.replaceChildren(...models.map((m) => option(m.id, m.id)));
   if (current && models.some((m) => m.id === current!.id)) modelSelect.value = current.id;
   await fillVersions();
@@ -178,7 +234,8 @@ async function showOpenDialog() {
 }
 
 function openSelected() {
-  const id = modelSelect.value, version = Number(versionSelect.value);
+  const id = modelSelect.value,
+    version = Number(versionSelect.value);
   dialog.close();
   if (isDirty() && !confirm("Discard unsaved changes?")) return;
   open(id, version).catch((e: Error) => status(`open failed: ${e.message}`));
@@ -224,4 +281,10 @@ $("library").onclick = () => void showLibraryDialog().catch((e: Error) => status
 $("library-confirm").onclick = () => void loadFromLibrary().catch((e: Error) => status(`library failed: ${e.message}`));
 $("library-cancel").onclick = () => libraryDialog.close();
 $("save").onclick = () => void save();
-void refreshModels().then(() => { const id = params.get("model"); if (id) { const v = params.get("version"); return open(id, v ? Number(v) : undefined); } });
+void refreshModels().then(() => {
+  const id = params.get("model");
+  if (id) {
+    const v = params.get("version");
+    return open(id, v ? Number(v) : undefined);
+  }
+});

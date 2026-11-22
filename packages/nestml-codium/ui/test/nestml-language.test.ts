@@ -17,7 +17,12 @@ describe("nestml tokenizer", () => {
   it("classifies blocks, types, units and numbers", () => {
     expect(tokens("state:")[0]).toEqual(["state", "keyword"]);
     expect(tokens("V_m mV = -70 mV")).toEqual([
-      ["V_m", "variableName"], ["mV", "unit"], ["=", "operator"], ["-", "operator"], ["70", "number"], ["mV", "unit"],
+      ["V_m", "variableName"],
+      ["mV", "unit"],
+      ["=", "operator"],
+      ["-", "operator"],
+      ["70", "number"],
+      ["mV", "unit"],
     ]);
     expect(tokens("x real = 1.5e-3")).toContainEqual(["real", "typeName"]);
     expect(tokens("x real = 1.5e-3")).toContainEqual(["1.5e-3", "number"]);

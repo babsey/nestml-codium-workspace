@@ -3,7 +3,11 @@ import type { Finding } from "../src/api";
 import { displayPosition, matchesFilter, sortFindings, summarize, summaryText, wordRange } from "../src/findings-model";
 
 const f = (severity: Finding["severity"], line?: number, column?: number, message = "m"): Finding => ({
-  severity, code: "C", message, line, column,
+  severity,
+  code: "C",
+  message,
+  line,
+  column,
 });
 
 describe("sortFindings", () => {
@@ -11,7 +15,11 @@ describe("sortFindings", () => {
     const input = [f("warning", 5, 1), f("error", undefined), f("warning", 2, 8), f("error", 2, 8), f("error", 2, 3)];
     const out = sortFindings(input);
     expect(out.map((x) => [x.line, x.column, x.severity])).toEqual([
-      [2, 3, "error"], [2, 8, "error"], [2, 8, "warning"], [5, 1, "warning"], [undefined, undefined, "error"],
+      [2, 3, "error"],
+      [2, 8, "error"],
+      [2, 8, "warning"],
+      [5, 1, "warning"],
+      [undefined, undefined, "error"],
     ]);
   });
 

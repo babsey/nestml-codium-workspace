@@ -1,7 +1,12 @@
 import type { Finding } from "./api";
 
 export type Filter = "all" | "error" | "warning";
-export interface Counts { error: number; warning: number; info: number; total: number }
+export interface Counts {
+  error: number;
+  warning: number;
+  info: number;
+  total: number;
+}
 
 const RANK: Record<Finding["severity"], number> = { error: 0, warning: 1, info: 2 };
 

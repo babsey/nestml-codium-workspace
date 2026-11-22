@@ -17,7 +17,11 @@ const FILTER_EMPTY: Record<Filter, string> = {
   warning: "No warnings",
 };
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text; // textContent only: messages come from the server and model code
@@ -32,7 +36,10 @@ export class FindingsPanel {
   private failure = "";
   private fresh = false; // do the counts describe a real check? (false before the first one and after a failure)
 
-  constructor(private readonly els: PanelElements, private readonly onSelect: (f: Finding) => void) {
+  constructor(
+    private readonly els: PanelElements,
+    private readonly onSelect: (f: Finding) => void,
+  ) {
     els.filters.addEventListener("click", (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-filter]");
       if (button) this.setFilter(button.dataset.filter as Filter);
@@ -83,7 +90,9 @@ export class FindingsPanel {
   }
 
   private renderState(): void {
-    const text = { idle: "Not checked yet", checking: "Checking…", done: "Up to date", failed: "Check failed" }[this.phase];
+    const text = { idle: "Not checked yet", checking: "Checking…", done: "Up to date", failed: "Check failed" }[
+      this.phase
+    ];
     this.els.state.textContent = text;
     this.els.state.dataset.phase = this.phase;
   }

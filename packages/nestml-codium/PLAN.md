@@ -51,7 +51,10 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    FIXED: the spike jump was 1e-6 mV instead of 1 mV and the refractory countdown ran 1000x too fast; it now matches
    the official model exactly. The validator now reports silent unit scale factors as `IMPLICIT_UNIT_FACTOR`
    warnings, and `test_examples` requires examples to be free of warnings (3 new tests).
-   NEXT: drive the other dialogs (Open, Library, Save) in a browser, then the other gaps in `LIMITATIONS.md`.
+11. Browser tests: DONE. `pnpm e2e` (`ui/e2e/`, `playwright-core`) drives Save, Open…, Library…, the findings panel and
+   dark/light contrast (caret, tooltips, buttons) in headless Chromium: 60 checks, about 15 s, mutation-checked.
+   Also: Prettier (120 columns) for the UI, `favicon.svg`.
+   NEXT: `get_nestml_environment` for the MCP server, then the other gaps in `LIMITATIONS.md`.
 
 Differences from the first plan: `knowledge/` is a static vocabulary only (no docs fetching), `generate/` is
 not built, the API has no `/api/history` diff view in the UI, and `Backend` has only the HTTP implementation.

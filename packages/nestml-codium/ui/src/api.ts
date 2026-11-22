@@ -5,15 +5,43 @@ export interface Finding {
   line?: number;
   column?: number;
 }
-export interface ModelInfo { id: string; latest: number }
-export interface ModelDoc { id: string; version: number; code: string; validated: boolean }
-export interface LibraryItem { kind: string; name: string; size: number }
-export interface LibraryDoc { kind: string; name: string; code: string }
-export interface VersionInfo { version: number; validated: boolean }
-export interface Completion { label: string; type: string; detail: string }
+export interface ModelInfo {
+  id: string;
+  latest: number;
+}
+export interface ModelDoc {
+  id: string;
+  version: number;
+  code: string;
+  validated: boolean;
+}
+export interface LibraryItem {
+  kind: string;
+  name: string;
+  size: number;
+}
+export interface LibraryDoc {
+  kind: string;
+  name: string;
+  code: string;
+}
+export interface VersionInfo {
+  version: number;
+  validated: boolean;
+}
+export interface Completion {
+  label: string;
+  type: string;
+  detail: string;
+}
 
 export class ApiError extends Error {
-  constructor(public status: number, public kind: string, message: string, public diff?: string) {
+  constructor(
+    public status: number,
+    public kind: string,
+    message: string,
+    public diff?: string,
+  ) {
     super(message);
   }
 }
@@ -53,23 +81,35 @@ export class HttpBackend implements Backend {
     return env.data as T;
   }
 
-  models() { return this.call<ModelInfo[]>("/api/models"); }
+  models() {
+    return this.call<ModelInfo[]>("/api/models");
+  }
   model(id: string, version?: number) {
     const q = version === undefined ? "" : `?version=${version}`;
     return this.call<ModelDoc>(`/api/models/${encodeURIComponent(id)}${q}`);
   }
-  history(id: string) { return this.call<VersionInfo[]>(`/api/history/${encodeURIComponent(id)}`); }
-  library() { return this.call<LibraryItem[]>("/api/library"); }
+  history(id: string) {
+    return this.call<VersionInfo[]>(`/api/history/${encodeURIComponent(id)}`);
+  }
+  library() {
+    return this.call<LibraryItem[]>("/api/library");
+  }
   libraryModel(kind: string, name: string) {
     return this.call<LibraryDoc>(`/api/library/${encodeURIComponent(kind)}/${encodeURIComponent(name)}`);
   }
-  check(code: string) { return this.call<Finding[]>("/api/check", { code }); }
+  check(code: string) {
+    return this.call<Finding[]>("/api/check", { code });
+  }
   save(id: string, code: string, baseVersion?: number) {
     return this.call<{ id: string; version: number }>("/api/save", { id, code, base_version: baseVersion });
   }
   completions(prefix: string) {
     return this.call<Completion[]>(`/api/completions?prefix=${encodeURIComponent(prefix)}`);
   }
-  hover(word: string) { return this.call<string | null>(`/api/hover?word=${encodeURIComponent(word)}`); }
-  async reportState(state: Record<string, unknown>) { await this.call("/api/state", state); }
+  hover(word: string) {
+    return this.call<string | null>(`/api/hover?word=${encodeURIComponent(word)}`);
+  }
+  async reportState(state: Record<string, unknown>) {
+    await this.call("/api/state", state);
+  }
 }

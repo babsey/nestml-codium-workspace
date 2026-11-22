@@ -101,12 +101,22 @@ Facts that cost time to find out. Read before changing the validator, the API or
   jsdom` at the top of the file) and checks real DOM behaviour, including that messages are rendered as text and
   never as HTML. I also mutation-checked the tests (rendering messages as HTML and showing a 0-based column each
   made tests fail). jsdom cannot show layout or colours.
-- **Real-browser check (manual, not in the repo).** Run `nestml-codium`, then drive Playwright's own Chromium
-  (`~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome`, started with `--no-sandbox` in headless mode) with
-  `playwright-core` installed in a scratch folder. For screenshots only, `chrome --headless=new --screenshot=...
-  --virtual-time-budget=15000 URL` is enough; `--force-dark-mode` shows the dark theme (the
-  `preferredColorScheme` blink setting did nothing). CodeMirror's selection is readable from the DOM
-  (`getSelection()`, `.cm-activeLine`); there is no `cmView.view` handle in this version.
+- **Browser tests: `pnpm e2e`** (in `packages/nestml-codium/ui`; `pnpm e2e dialogs|findings|theme` runs one part).
+  It starts its own `uv run nestml-codium` on a free port with temporary workspace and library folders (removed
+  afterwards), opens the real page in headless Chromium through `playwright-core`, and takes about 15 s for 60
+  checks. `e2e/lib.mjs` has the helpers, `dialogs.mjs` / `findings.mjs` / `theme.mjs` the scenarios. Order matters:
+  `dialogs` runs first because it expects an empty workspace and library. Chromium: `$NESTML_E2E_CHROMIUM`, else the
+  newest one in `~/.cache/ms-playwright` (get one with `npx playwright-core install chromium`). Exit code 0 all
+  passed, 1 a check failed, 2 it could not run (no browser, server did not start). The browser logs the
+  deliberate 409 (stale save) and aborted request as console errors; those are ignored by name in the scenarios.
+  The tests were mutation-checked: removing the unsaved-changes confirmation, un-reversing the version list and
+  removing the caret rule each made the matching checks fail (the first one visibly lost the user's edits).
+  Handy facts: CodeMirror's selection is readable from the DOM (`getSelection()`, `.cm-activeLine`; there is no
+  `cmView.view` handle in this version); type text with `keyboard.insertText` (typing newlines triggers
+  auto-indent); the Chrome flag `--force-dark-mode` and Playwright's `colorScheme: "dark"` both show dark mode.
+- **Formatting:** the UI uses Prettier with `printWidth: 120` (`pnpm format`; `pnpm check` runs `format:check`), to
+  keep the 120-character line limit without hand-wrapping. The favicon is `ui/favicon.svg` (an inline data URL
+  could not be wrapped).
 - Theme: the editor's gutter and active line are coloured from the same CSS variables as the rest of the page
   (`#editor .cm-gutters` and friends in `app.css`); without that the gutter stayed light in dark mode.
 - **The caret is the browser's native one.** The editor does not use `drawSelection()`, so there are no

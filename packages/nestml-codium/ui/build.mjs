@@ -20,3 +20,4 @@ await build({
 });
 copyFileSync(join(here, "index.html"), join(out, "index.html"));
 copyFileSync(join(here, "app.css"), join(out, "app.css"));
+copyFileSync(join(here, "favicon.svg"), join(out, "favicon.svg"));

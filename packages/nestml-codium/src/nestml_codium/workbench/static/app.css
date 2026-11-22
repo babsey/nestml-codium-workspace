@@ -1,83 +1,388 @@
 :root {
-  --bg: #fafafa; --fg: #1f2328; --panel: #f0f1f3; --border: #d0d7de; --accent: #0b6bcb;
-  --tok-keyword: #8250df; --tok-type: #0550ae; --tok-unit: #116329; --tok-number: #0a7a8f;
-  --tok-string: #0a3069; --tok-comment: #6e7781; --tok-meta: #953800; --tok-derivative: #cf222e;
-  --tok-operator: #57606a; --err: #cf222e; --warn: #9a6700;
+  --bg: #fafafa;
+  --fg: #1f2328;
+  --panel: #f0f1f3;
+  --border: #d0d7de;
+  --accent: #0b6bcb;
+  --tok-keyword: #8250df;
+  --tok-type: #0550ae;
+  --tok-unit: #116329;
+  --tok-number: #0a7a8f;
+  --tok-string: #0a3069;
+  --tok-comment: #6e7781;
+  --tok-meta: #953800;
+  --tok-derivative: #cf222e;
+  --tok-operator: #57606a;
+  --err: #cf222e;
+  --warn: #9a6700;
   --accent-fg: #fff; /* text on an --accent background */
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0d1117; --fg: #e6edf3; --panel: #161b22; --border: #30363d; --accent: #58a6ff;
-    --tok-keyword: #d2a8ff; --tok-type: #79c0ff; --tok-unit: #7ee787; --tok-number: #56d4dd;
-    --tok-string: #a5d6ff; --tok-comment: #8b949e; --tok-meta: #ffa657; --tok-derivative: #ff7b72;
-    --tok-operator: #9ba5b0; --err: #ff7b72; --warn: #e3b341;
+    --bg: #0d1117;
+    --fg: #e6edf3;
+    --panel: #161b22;
+    --border: #30363d;
+    --accent: #58a6ff;
+    --tok-keyword: #d2a8ff;
+    --tok-type: #79c0ff;
+    --tok-unit: #7ee787;
+    --tok-number: #56d4dd;
+    --tok-string: #a5d6ff;
+    --tok-comment: #8b949e;
+    --tok-meta: #ffa657;
+    --tok-derivative: #ff7b72;
+    --tok-operator: #9ba5b0;
+    --err: #ff7b72;
+    --warn: #e3b341;
     --accent-fg: #0d1117; /* the dark-mode accent is light, so white text on it is hard to read */
   }
 }
-* { box-sizing: border-box; }
-body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); font: 14px system-ui, sans-serif; }
-header { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
-header input { font: inherit; padding: 4px 8px; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; }
-button { font: inherit; padding: 4px 12px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-fg); border-radius: 4px; cursor: pointer; }
-button.secondary { background: transparent; color: var(--fg); border-color: var(--border); }
-dialog { background: var(--panel); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; min-width: 280px; }
-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
-dialog h2 { margin: 0 0 12px; font-size: 16px; }
-dialog label { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 10px; }
-dialog select { font: inherit; min-width: 160px; padding: 4px; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; }
-dialog .hint { margin: 0 0 4px; max-width: 300px; font-size: 12px; color: var(--tok-comment); }
-dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-main { flex: 1; display: grid; grid-template-columns: 200px 1fr 320px; min-height: 0; }
-aside { background: var(--panel); padding: 8px 12px; overflow: auto; border-inline: 1px solid var(--border); }
-aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; margin: 4px 0 8px; }
-aside ul { list-style: none; padding: 0; margin: 0; }
-aside li { padding: 4px 6px; border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; }
-aside li:hover { background: var(--border); }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.panel-head h2 { margin-bottom: 8px; }
-.state { font-size: 12px; color: var(--tok-comment); }
-.state[data-phase="checking"] { color: var(--accent); }
-.state[data-phase="failed"] { color: var(--err); }
-.summary { display: flex; gap: 8px; margin-bottom: 8px; }
-.badge { padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
-.badge.error { color: var(--err); } .badge.warning { color: var(--warn); }
-.badge.zero { opacity: .45; }
-.filters { display: flex; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
-.filters button { flex: 1; padding: 3px 4px; font-size: 12px; background: transparent; color: var(--fg); border: 0; border-radius: 0; }
-.filters button + button { border-left: 1px solid var(--border); }
-.filters button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
-aside li:has(> .finding) { padding: 0; }
-.finding { display: grid; grid-template-columns: auto auto 1fr; gap: 2px 8px; width: 100%; text-align: left; padding: 6px; background: transparent; color: var(--fg); border: 0; border-radius: 4px; font: inherit; }
-.finding:hover, .finding:focus-visible { background: var(--border); }
-.finding .sev { grid-row: 1; }
-.finding.error .sev { color: var(--err); } .finding.warning .sev { color: var(--warn); }
-.finding .where { font: 12px ui-monospace, Menlo, Consolas, monospace; color: var(--tok-comment); }
-.finding .msg { grid-column: 1 / -1; overflow-wrap: anywhere; }
-.finding .code { grid-column: 1 / -1; font: 11px ui-monospace, Menlo, Consolas, monospace; color: var(--tok-comment); }
-.notice { cursor: default; color: var(--tok-comment); }
-.notice.ok { color: var(--tok-unit); } .notice.failed { color: var(--err); }
-.notice:hover { background: transparent; }
-.pill { padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; background: transparent; border: 1px solid currentColor; }
-.pill.ok { color: var(--tok-unit); } .pill.error, .pill.failed { color: var(--err); } .pill.warning { color: var(--warn); }
-.pill.idle { color: var(--tok-comment); } .pill.busy { opacity: .6; }
-header #status { margin-left: auto; }
-#editor { min-width: 0; overflow: hidden; }
-#editor .cm-editor { height: 100%; background: var(--bg); color: var(--fg); }
-#editor .cm-gutters { background: var(--panel); color: var(--tok-comment); border-right: 1px solid var(--border); }
-#editor .cm-activeLine { background: color-mix(in srgb, var(--accent) 9%, transparent); }
-#editor .cm-activeLineGutter { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    14px system-ui,
+    sans-serif;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 8px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+header input {
+  font: inherit;
+  padding: 4px 8px;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+button {
+  font: inherit;
+  padding: 4px 12px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-radius: 4px;
+  cursor: pointer;
+}
+button.secondary {
+  background: transparent;
+  color: var(--fg);
+  border-color: var(--border);
+}
+dialog {
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 20px;
+  min-width: 280px;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+dialog h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+dialog label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+dialog select {
+  font: inherit;
+  min-width: 160px;
+  padding: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+dialog .hint {
+  margin: 0 0 4px;
+  max-width: 300px;
+  font-size: 12px;
+  color: var(--tok-comment);
+}
+dialog .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 200px 1fr 320px;
+  min-height: 0;
+}
+aside {
+  background: var(--panel);
+  padding: 8px 12px;
+  overflow: auto;
+  border-inline: 1px solid var(--border);
+}
+aside h2 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 4px 0 8px;
+}
+aside ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+aside li {
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+aside li:hover {
+  background: var(--border);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.panel-head h2 {
+  margin-bottom: 8px;
+}
+.state {
+  font-size: 12px;
+  color: var(--tok-comment);
+}
+.state[data-phase="checking"] {
+  color: var(--accent);
+}
+.state[data-phase="failed"] {
+  color: var(--err);
+}
+.summary {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.badge {
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid currentColor;
+}
+.badge.error {
+  color: var(--err);
+}
+.badge.warning {
+  color: var(--warn);
+}
+.badge.zero {
+  opacity: 0.45;
+}
+.filters {
+  display: flex;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.filters button {
+  flex: 1;
+  padding: 3px 4px;
+  font-size: 12px;
+  background: transparent;
+  color: var(--fg);
+  border: 0;
+  border-radius: 0;
+}
+.filters button + button {
+  border-left: 1px solid var(--border);
+}
+.filters button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+aside li:has(> .finding) {
+  padding: 0;
+}
+.finding {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 2px 8px;
+  width: 100%;
+  text-align: left;
+  padding: 6px;
+  background: transparent;
+  color: var(--fg);
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+}
+.finding:hover,
+.finding:focus-visible {
+  background: var(--border);
+}
+.finding .sev {
+  grid-row: 1;
+}
+.finding.error .sev {
+  color: var(--err);
+}
+.finding.warning .sev {
+  color: var(--warn);
+}
+.finding .where {
+  font:
+    12px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  color: var(--tok-comment);
+}
+.finding .msg {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.finding .code {
+  grid-column: 1 / -1;
+  font:
+    11px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  color: var(--tok-comment);
+}
+.notice {
+  cursor: default;
+  color: var(--tok-comment);
+}
+.notice.ok {
+  color: var(--tok-unit);
+}
+.notice.failed {
+  color: var(--err);
+}
+.notice:hover {
+  background: transparent;
+}
+.pill {
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  background: transparent;
+  border: 1px solid currentColor;
+}
+.pill.ok {
+  color: var(--tok-unit);
+}
+.pill.error,
+.pill.failed {
+  color: var(--err);
+}
+.pill.warning {
+  color: var(--warn);
+}
+.pill.idle {
+  color: var(--tok-comment);
+}
+.pill.busy {
+  opacity: 0.6;
+}
+header #status {
+  margin-left: auto;
+}
+#editor {
+  min-width: 0;
+  overflow: hidden;
+}
+#editor .cm-editor {
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+}
+#editor .cm-gutters {
+  background: var(--panel);
+  color: var(--tok-comment);
+  border-right: 1px solid var(--border);
+}
+#editor .cm-activeLine {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+#editor .cm-activeLineGutter {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
 /* The editor uses the browser's own text caret (no drawSelection), which takes its colour from caret-color.
    CodeMirror sets that to black, invisible on the dark theme. (.cm-cursor elements do not exist in this setup.) */
-#editor .cm-content { caret-color: var(--fg); }
+#editor .cm-content {
+  caret-color: var(--fg);
+}
 /* Tooltips (hover docs, lint messages, completion list): CodeMirror's own light grey would put the page's
    light dark-mode text on a light box. Colour them from the same variables as everything else. */
-#editor .cm-tooltip { background: var(--panel); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 14px rgb(0 0 0 / .3); }
-#editor .cm-tooltip-autocomplete > ul > li { color: var(--fg); }
-#editor .cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--accent); color: var(--accent-fg); }
-#editor .cm-tooltip .cm-completionDetail { opacity: .8; }
-#editor .cm-diagnostic-error { border-left-color: var(--err); }
-#editor .cm-diagnostic-warning { border-left-color: var(--warn); }
-#editor .cm-scroller { font: 14px ui-monospace, Menlo, Consolas, monospace; }
-.tip { padding: 4px 8px; max-width: 360px; }
-@media (max-width: 800px) { main { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; } }
+#editor .cm-tooltip {
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+}
+#editor .cm-tooltip-autocomplete > ul > li {
+  color: var(--fg);
+}
+#editor .cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+#editor .cm-tooltip .cm-completionDetail {
+  opacity: 0.8;
+}
+#editor .cm-diagnostic-error {
+  border-left-color: var(--err);
+}
+#editor .cm-diagnostic-warning {
+  border-left-color: var(--warn);
+}
+#editor .cm-scroller {
+  font:
+    14px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+.tip {
+  padding: 4px 8px;
+  max-width: 360px;
+}
+@media (max-width: 800px) {
+  main {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+  }
+}

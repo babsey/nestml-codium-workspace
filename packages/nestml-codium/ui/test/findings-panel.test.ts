@@ -15,7 +15,11 @@ const PAGE = `
   <ul id="list"></ul>`;
 
 const f = (severity: Finding["severity"], line: number, column: number, message: string, code = "CODE"): Finding => ({
-  severity, code, message, line, column,
+  severity,
+  code,
+  message,
+  line,
+  column,
 });
 
 let onSelect: ReturnType<typeof vi.fn>;
@@ -28,7 +32,13 @@ beforeEach(() => {
   document.body.innerHTML = PAGE;
   onSelect = vi.fn();
   panel = new FindingsPanel(
-    { state: q("state"), summary: q("summary"), filters: q("filters"), list: q("list"), pill: q("pill") as HTMLButtonElement },
+    {
+      state: q("state"),
+      summary: q("summary"),
+      filters: q("filters"),
+      list: q("list"),
+      pill: q("pill") as HTMLButtonElement,
+    },
     onSelect,
   );
 });
@@ -44,7 +54,11 @@ describe("before any check", () => {
 });
 
 describe("with findings", () => {
-  const items = [f("warning", 5, 1, "later warning"), f("error", 3, 9, "second error"), f("error", 1, 0, "first error")];
+  const items = [
+    f("warning", 5, 1, "later warning"),
+    f("error", 3, 9, "second error"),
+    f("error", 1, 0, "first error"),
+  ];
   beforeEach(() => panel.setFindings(items));
 
   it("lists them in document order with position, message and code", () => {
@@ -61,7 +75,9 @@ describe("with findings", () => {
     expect(q("summary").textContent).toContain("▲ 1");
     expect(q("summary").getAttribute("aria-label")).toBe("2 errors, 1 warning");
     expect([...q("filters").querySelectorAll("button")].map((b) => b.textContent)).toEqual([
-      "All (3)", "Errors (2)", "Warnings (1)",
+      "All (3)",
+      "Errors (2)",
+      "Warnings (1)",
     ]);
     expect(q("state").textContent).toBe("Up to date");
     expect(q("pill").textContent).toBe("✖ 2 errors, 1 warning");
@@ -141,7 +157,11 @@ describe("while checking and when the check fails", () => {
     expect(q("summary").textContent).toContain("✖ –");
     expect(q("summary").textContent).toContain("▲ –");
     expect(q("summary").getAttribute("aria-label")).toBe("Not checked");
-    expect([...q("filters").querySelectorAll("button")].map((b) => b.textContent)).toEqual(["All", "Errors", "Warnings"]);
+    expect([...q("filters").querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "All",
+      "Errors",
+      "Warnings",
+    ]);
     expect(q("list").querySelector("button.finding")).toBeNull(); // the old finding is gone, not shown as current
     panel.setFindings([]); // the next good check brings the numbers back
     expect(q("summary").textContent).toContain("✖ 0");
