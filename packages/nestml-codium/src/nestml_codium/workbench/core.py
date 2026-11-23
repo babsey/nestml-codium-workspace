@@ -16,6 +16,7 @@ from nestml_codium.library.fetch import (
     read_library_model,
 )
 from nestml_codium.library.fetch_docs import default_docs_dir, fetch_docs, list_docs, read_doc, read_reference
+from nestml_codium.spec.load import SECTIONS, load_best_spec
 from nestml_codium.validate.generation import GenerationChecker
 from nestml_codium.validate.warm import WarmValidator
 from nestml_codium.workbench.environment import describe
@@ -133,6 +134,15 @@ class WorkbenchCore:
     # -- editor helpers --------------------------------------------------
     def completions(self, prefix: str) -> list[dict]:
         return complete(prefix)
+
+    def spec(self, section: str | None = None) -> dict:
+        """The language spec of the installed NESTML (see ``spec/``), whole or one section of it."""
+        spec = load_best_spec()
+        if section is None:
+            return spec
+        if section not in SECTIONS:
+            raise ValueError(f"section must be one of: {', '.join(SECTIONS)}")
+        return {"nestml_version": spec["nestml_version"], section: spec[section]}
 
     def vocabulary(self) -> dict:
         """What the editor's highlighter colours: blocks, keywords, types, boolean literals and common units."""

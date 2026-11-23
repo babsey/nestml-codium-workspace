@@ -30,8 +30,8 @@ server all read, instead of the hand-written tables in `knowledge/completions.py
    `spec/descriptions.py`; units: 200 common SI names, case-sensitive; `pow` offered). `search_syntax` and the
    `/api/completions` route use them, so they follow. DONE: `nestml-language.ts` takes its blocks, keywords, types,
    boolean literals and units from `GET /api/vocabulary` (not the whole spec: the highlighter needs five word lists;
-   the unit list is the completion's, and a one-letter unit is coloured only where a unit can stand). TODO: MCP
-   resource `nestml://spec`.
+   the unit list is the completion's, and a one-letter unit is coloured only where a unit can stand). DONE: MCP
+   resources `nestml://spec` and `nestml://spec/{section}` (`WorkbenchCore.spec`).
 5. TODO: drift checks in `check-all.sh` (snapshot current for the installed version; a stale one fails).
 6. DONE for completion and hover: `THINGS_TO_KNOW.md`, `LIMITATIONS.md`; `FUNCTIONS`/`VARIABLES` are gone.
 

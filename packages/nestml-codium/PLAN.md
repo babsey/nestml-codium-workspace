@@ -37,7 +37,7 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    has `fetch_library`, `library`, `library_model`, `import_library_model` (20 offline tests).
 5c. Model docs: DONE. `library/fetch_docs.py` + `nestml-fetch-docs` store `doc/models_library/*.rst` as
    Markdown. `WorkbenchCore.fetch_docs/docs/doc`; MCP tool `fetch_model_docs` and resources `nestml://docs/models[/{name}]`, `nestml://docs/functions`, `nestml://docs/language`,
-   `nestml://library[/{kind}/{name}]` (`server_resources.py`).
+   `nestml://library[/{kind}/{name}]` (`server_docs.py`, `server_library.py`).
    Also done: read-only HTTP routes `/api/library` and `/api/library/{kind}/{name}` and the header "Library…"
    button (grouped list, loads into the editor unsaved). Not done: a "Fetch from GitHub" button in the UI.
 6. NEXT: browser-level check of the UI, then `McpBackend` (MCP App delivery), then `generate/`.
@@ -83,7 +83,7 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    NEXT: the other gaps in `LIMITATIONS.md`.
 17. Language spec: STARTED. Steps 1, 2 and part of 4 of `plans/language-spec.md` are done: `spec/` (generator, builder,
    loader), `nestml-gen-spec [--check]` and the 9.0.1 snapshot. Completion, hover and the highlighter read the spec
-   (`GET /api/vocabulary`); an MCP resource does not yet.
+   (`GET /api/vocabulary`); the MCP server serves it as `nestml://spec[/{section}]`.
 
 Differences from the first plan: `knowledge/` is a static vocabulary only (no docs fetching), `generate/` is
 not built, the API has no `/api/history` diff view in the UI, and `Backend` has only the HTTP implementation.

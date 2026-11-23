@@ -22,7 +22,9 @@ Use search_syntax for keywords, blocks, units and built-ins. fetch_model_library
 models from GitHub once; then browse them with list_library_models / get_library_model and copy one into the
 workspace with import_library_model. fetch_model_docs downloads the model docs and the language reference as
 Markdown; read them as resources: nestml://docs/models, nestml://docs/models/{name}, nestml://docs/functions (the
-predefined functions), nestml://docs/language, nestml://library and nestml://library/{kind}/{name}.
+predefined functions), nestml://docs/language, nestml://spec (the machine-readable language spec: keywords, functions
+with parameter and return types, variables, units; nestml://spec/{section} for one part), nestml://library and
+nestml://library/{kind}/{name}.
 edit_model opens the browser editor for the user; get_ui_state shows what they are looking at."""
 
 

@@ -111,3 +111,24 @@ def test_functions_and_language_resources(server):
     assert "exp(x)" in functions and "Loops are here." not in functions
     language = read(server, "nestml://docs/language")
     assert "exp(x)" in language and "Loops are here." in language
+
+
+def test_the_language_spec_is_a_resource_whole_and_by_section(server):
+    async def action(client):
+        fixed = {str(r.uri) for r in (await client.list_resources()).resources}
+        templates = {t.uri_template for t in (await client.list_resource_templates()).resource_templates}
+        return fixed, templates
+
+    fixed, templates = run(server, action)
+    assert "nestml://spec" in fixed and "nestml://spec/{section}" in templates
+    whole = json.loads(read(server, "nestml://spec"))
+    assert whole["nestml_version"] and whole["functions"]["min"]["params"] == ["T0", "T0"]
+    assert whole["lexicon"]["types"] == ["integer", "real", "string", "boolean", "void"]
+    part = json.loads(read(server, "nestml://spec/functions"))
+    assert set(part) == {"nestml_version", "functions"} and "pow" in part["functions"]
+    assert set(json.loads(read(server, "nestml://spec/discrepancies"))["discrepancies"]) >= {"functions_not_in_docs"}
+
+
+def test_an_unknown_spec_section_is_an_error_that_names_the_sections(server):
+    message = read_error(server, "nestml://spec/nope")
+    assert message and "section must be one of: lexicon, descriptions, functions" in message

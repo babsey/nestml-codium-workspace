@@ -8,6 +8,7 @@ from pathlib import Path
 
 DATA_DIR = Path(__file__).parent / "data"
 REQUIRED = ("spec_version", "nestml_version", "lexicon", "descriptions", "functions", "variables", "units")
+SECTIONS = ("lexicon", "descriptions", "functions", "variables", "units", "discrepancies")  # what a client may ask for
 LEXICON = ("types", "blocks", "handlers", "keywords", "decorators", "operators", "literals")
 
 

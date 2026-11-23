@@ -6,8 +6,8 @@ The root `CLAUDE.md` has the commands and workspace-wide gotchas.
 ## Layout (`src/nestml_mcp_server/`)
 - `server.py` - `INSTRUCTIONS` text and `create_server(workspace_dir, library_dir, getter)` (MCP SDK v2 `MCPServer`, `mcp>=2,<3`).
 - `server_models.py` - model tools (`check_code`, `check_generation`, `validate_model`, `search_syntax`, save/get/list) and resources.
-- `server_resources.py` - `fetch_model_docs` and the `nestml://docs/models[/{name}]`, `nestml://docs/functions`, `nestml://docs/language` and `nestml://library` resources.
-- `server_library.py` - library tools. `server_workbench.py` - `edit_model`, `get_nestml_environment`, `get_ui_state`.
+- `server_docs.py` - `fetch_model_docs` and the resources `nestml://docs/models[/{name}]`, `nestml://docs/functions`, `nestml://docs/language`, `nestml://spec[/{section}]`.
+- `server_library.py` - library tools and the resources `nestml://library[/{kind}/{name}]`. `server_workbench.py` - `edit_model`, `get_nestml_environment`, `get_ui_state`.
 - `guards.py` - `tool_guard` / `resource_guard` decorators. `prompt_texts.py` - prompt text.
 
 ## Rules

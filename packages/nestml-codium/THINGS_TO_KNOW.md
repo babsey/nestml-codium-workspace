@@ -268,6 +268,10 @@ Facts that cost time to find out. Read before changing the validator, the API or
   strings, and the built-in lists in `nestml-language.ts` stay in use until then or if the call fails. Because the
   list now holds one-letter units (`C`, `N`, `T`, `S`...), such a name is coloured as a unit only after a number
   (`1 s`, `1 / s`) or as the type of a declaration (`x m = 1 m`). Checked by `pnpm e2e highlight`.
+- MCP: `nestml://spec` is the whole spec of the installed NESTML (the newest shipped snapshot when there is none for
+  it) as JSON, about 50 KB because `units.base` lists 2348 names; `nestml://spec/{section}` returns the version and
+  one of `lexicon`, `descriptions`, `functions`, `variables`, `units`, `discrepancies` (`SECTIONS` in `spec/load.py`);
+  any other name is an error that lists them.
 
 ## Worker crashes (numpy/scipy segfaults)
 - About 1 pynestml process in 15 died with SIGSEGV (exit status -11) on this machine, even for a valid model:

@@ -1,4 +1,4 @@
-"""Resources for the NESTML docs and the model library, plus the tool that downloads the docs."""
+"""Resources for the NESTML docs and the language spec, plus the tool that downloads the docs."""
 
 from __future__ import annotations
 
@@ -42,3 +42,16 @@ def register_docs(mcp: MCPServer, core: WorkbenchCore) -> None:
     def language_resource() -> str:
         """The whole NESTML language reference (types, units, blocks, equations, input and output)."""
         return core.reference("language")["markdown"]
+
+    @mcp.resource("nestml://spec", mime_type="application/json")
+    @resource_guard
+    def spec_resource() -> dict:
+        """The NESTML language spec of the installed version: keywords, blocks, types, units, predefined functions
+        (parameter and return types, docs), variables, and where pynestml and the docs disagree."""
+        return core.spec()
+
+    @mcp.resource("nestml://spec/{section}", mime_type="application/json")
+    @resource_guard
+    def spec_section_resource(section: str) -> dict:
+        """One section of the language spec: lexicon, descriptions, functions, variables, units or discrepancies."""
+        return core.spec(section)
