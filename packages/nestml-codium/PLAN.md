@@ -33,7 +33,7 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
 5. UI: language, editor, findings and model panels, tokenizer tests: DONE and built; NOT yet exercised in a
    real browser (no Chrome on the dev machine).
 5b. Model library: DONE. `library/fetch.py` downloads `nest/nestml` `models/` from GitHub into the shared folder
-   (`~/.local/share/nestml-codium/library`), `library/cli.py` is `nestml-fetch-models`, and `WorkbenchCore`
+   (`~/.local/share/nestml/library`), `library/cli.py` is `nestml-fetch-models`, and `WorkbenchCore`
    has `fetch_library`, `library`, `library_model`, `import_library_model` (20 offline tests).
 5c. Model docs: DONE (CLI only). `library/fetch_docs.py` + `nestml-fetch-docs` store `doc/models_library/*.rst` as
    Markdown. Not yet exposed through `WorkbenchCore` or MCP.

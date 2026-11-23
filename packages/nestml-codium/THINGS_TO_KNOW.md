@@ -205,7 +205,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   the generic `nestml-codium`. No token is used, so GitHub's unauthenticated rate limit applies to the one API call.
 - Default ref is `v<installed NESTML version>` (today `v9.0.1`), so fetched models match the parser used to
   validate. `ref=None` means default; an empty string is an error. Refs with `/` are not supported.
-- Shared folder: `$NESTML_LIBRARY_DIR`, else `~/.local/share/nestml-codium/library`. Layout
+- Shared folder: `$NESTML_LIBRARY_DIR`, else `~/.local/share/nestml/library`. Layout
   `<kind>/<name>.nestml` and nothing else (no manifest; a test checks the folder holds only `.nestml` files, and
   the ref and counts are in the fetch report and CLI output instead). It is separate from
   the workspace, which holds your versioned edits; `import_library_model` copies one into the workspace.
