@@ -3,7 +3,7 @@
 pynestml wins where it and the docs disagree: a function pynestml has is in the spec even if the docs do not list
 it (``documented: false``), and a name only the docs list is left out. Every such case goes into
 ``discrepancies``, so a reviewer sees it instead of finding out later. Descriptions of keywords and blocks are the
-hand-written ones of ``knowledge/completions.py`` (``curated``): the docs have no table for them.
+hand-written ones of ``spec/descriptions.py`` (``curated``): the docs have no table for them.
 """
 
 from __future__ import annotations
@@ -15,8 +15,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from nestml_codium.knowledge.completions import BLOCKS, KEYWORDS
 from nestml_codium.library.fetch_docs import default_docs_dir
+from nestml_codium.spec.descriptions import BLOCKS, KEYWORDS
 
 SPEC_VERSION = 1
 ROW = re.compile(r"^\| `(\w+)` \|(.*)\|\s*$", re.M)
@@ -67,7 +67,7 @@ def merge(facts: dict, docs: dict | None) -> dict:
     """The spec from pynestml's facts and (optionally) the parsed docs."""
     spec = {"spec_version": SPEC_VERSION, **{k: facts[k] for k in ("nestml_version", "lexicon")}}
     curated = {**BLOCKS, **KEYWORDS}
-    words = {w for kind in ("blocks", "handlers", "keywords", "decorators") for w in facts["lexicon"][kind]}
+    words = {w for kind in ("blocks", "handlers", "keywords", "decorators", "literals") for w in facts["lexicon"][kind]}
     spec["descriptions"] = {w: curated[w] for w in sorted(words) if w in curated}
     documented = docs["functions"] if docs else {}
     spec["functions"] = {
@@ -85,7 +85,7 @@ def merge(facts: dict, docs: dict | None) -> dict:
 def discrepancies(spec: dict, facts: dict, docs: dict | None, curated: dict, words: set[str]) -> dict:
     found = {
         "words_without_description": sorted(words - set(curated)),
-        "descriptions_for_unknown_words": sorted(set(curated) - words - set(facts["lexicon"]["literals"])),
+        "descriptions_for_unknown_words": sorted(set(curated) - words),
     }
     if docs:
         found["functions_not_in_docs"] = sorted(n for n, f in spec["functions"].items() if not f["documented"])

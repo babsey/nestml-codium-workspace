@@ -81,8 +81,9 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
 16. One command for every check: DONE. `packages/nestml-codium/scripts/check-all.sh [--e2e] [--matrix] [--all]` (all steps run, summary,
    exit code) and `pnpm build:check` (the committed editor bundle must match the UI source). Failure paths tested.
    NEXT: the other gaps in `LIMITATIONS.md`.
-17. Language spec: STARTED. Steps 1 and 2 of `plans/language-spec.md` are done: `spec/` (generator, builder,
-   loader), `nestml-gen-spec [--check]` and the 9.0.1 snapshot; the consumers are not switched yet.
+17. Language spec: STARTED. Steps 1, 2 and part of 4 of `plans/language-spec.md` are done: `spec/` (generator, builder,
+   loader), `nestml-gen-spec [--check]` and the 9.0.1 snapshot. Completion and hover read the spec; the highlighter
+   and an MCP resource do not yet.
 
 Differences from the first plan: `knowledge/` is a static vocabulary only (no docs fetching), `generate/` is
 not built, the API has no `/api/history` diff view in the UI, and `Backend` has only the HTTP implementation.

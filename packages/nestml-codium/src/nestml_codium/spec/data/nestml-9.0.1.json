@@ -6,6 +6,7 @@
   "else": "Else branch.",
   "equations": "`equations:` block: ODEs (`V_m' = ...`), kernels and inline expressions.",
   "excitatory": "Input qualifier for excitatory spikes.",
+  "false": "Boolean literal.",
   "for": "`for i in 0 ... N step 1:` loop.",
   "function": "Define a function: `function f(x real) real:`.",
   "if": "Conditional.",
@@ -28,6 +29,7 @@
   "spike": "Spike port or output type.",
   "state": "`state:` block: dynamic variables that change during simulation.",
   "step": "Loop step size.",
+  "true": "Boolean literal.",
   "update": "`update:` block: statements executed every simulation step.",
   "while": "While loop."
  },

@@ -233,10 +233,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   (all of `doc/nestml_language.rst`) and `<docs>/functions.md` (its "Functions" section: user and predefined
   functions, predefined variables, print; cut out by heading with `extract_section`, so a renamed heading is
   reported in `failed`, not silently empty).
-  The editor's completion and hover list of functions (`knowledge/completions.py`, `FUNCTIONS`) is the table of
-  `functions.md`: `tests/test_knowledge.py` checks each name against the real NESTML, and against the fetched docs
-  when they exist (skipped otherwise), so run `nestml-fetch-docs` after a NESTML upgrade. `sqrt` and `log` are not
-  NESTML functions (use `ln` and `log10`). Same hosts, limits and exit codes
+  `sqrt` and `log` are not NESTML functions (use `ln` and `log10`). Same hosts, limits and exit codes
   as the model fetch; tests inject a fake downloader (`tests/test_fetch_docs.py`).
 
 ## Language spec (`spec/`)
@@ -245,7 +242,15 @@ Facts that cost time to find out. Read before changing the validator, the API or
   variables and units (base names plus prefixes; `expand_units` gives the names). `--check` compares only what
   pynestml decides, so it works without the fetched docs or network; run it, and commit the file, after a NESTML
   upgrade (`tests/test_spec.py` fails on a stale snapshot). The `discrepancies` section lists where pynestml and the
-  docs disagree; pynestml wins. Plan and open steps: `plans/language-spec.md`. Nothing reads the spec yet.
+  docs disagree; pynestml wins. Plan and open steps: `plans/language-spec.md`.
+- Completion and hover (`knowledge/completions.py`) read the spec, not lists of their own: types, keywords, blocks
+  and the literals `true`/`false` with the descriptions of `spec/descriptions.py` (the only hand-written text),
+  functions (detail is the signature, hover adds the docs' sentence; `pow` is offered and marked as not in the
+  docs), the variables `e`, `pi`, `t`, and a short list of SI units (`COMMON_UNITS`, bare and with the prefixes
+  `T G M k m u n p f`; matched case-sensitively; 200 names, all checked against the real NESTML in
+  `tests/test_knowledge.py`). The snapshot used is the installed NESTML's, else the newest shipped. After a NESTML
+  upgrade: `nestml-gen-spec` and commit the file. The editor's highlighter (`ui/src/nestml-language.ts`) still has
+  its own word lists.
 
 ## Conventions in this repo
 - Lines at most 120 characters, source files under 400 lines (a test enforces the file size).

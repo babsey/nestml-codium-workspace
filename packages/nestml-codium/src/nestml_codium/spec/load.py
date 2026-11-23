@@ -61,3 +61,18 @@ def load_spec(version: str | None = None, data_dir: Path | None = None) -> dict:
     if problems:
         raise ValueError(f"{path.name} is not a valid spec: {'; '.join(problems)}")
     return spec
+
+
+def load_best_spec() -> dict:
+    """The snapshot of the installed NESTML, else the newest shipped (the editor must work on a newer NESTML)."""
+    try:
+        return load_spec()
+    except ValueError:
+        found = sorted(DATA_DIR.glob("nestml-*.json"), key=lambda p: _version_key(p.stem.removeprefix("nestml-")))
+        if not found:
+            raise
+        return load_spec(found[-1].stem.removeprefix("nestml-"))
+
+
+def _version_key(version: str) -> tuple:
+    return tuple(int(x) if x.isdigit() else 0 for x in version.split("."))

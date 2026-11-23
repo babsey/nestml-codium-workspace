@@ -15,7 +15,7 @@ server all read, instead of the hand-written tables in `knowledge/completions.py
   variables `t`, `e`, `pi`, and the lexer's keywords and operators. The generated lexer's `literalNames` and
   `symbolicNames` are not aligned by index, so each literal is lexed to find its token (`spec/generate.py`).
 - The fetched docs (`functions.md`): descriptions and signatures of functions and variables.
-- Curated: the descriptions of keywords and blocks (still in `knowledge/completions.py`; the docs have no table).
+- Curated: the descriptions of keywords and blocks (`spec/descriptions.py`; the docs have no table).
 
 ## Steps
 1. DONE: the format. `spec/load.py` (`validate_spec`, `load_spec`) and the section list in `spec/build.py`;
@@ -26,13 +26,12 @@ server all read, instead of the hand-written tables in `knowledge/completions.py
    list `inf` as a variable while NESTML lexes it as a keyword, `@homogeneous` and `@heterogeneous` have no description.
 3. TODO: snapshot for 9.0.0 (needs an interpreter with that version; the `--matrix` wheels have one) and make
    `check-all.sh --matrix` run `nestml-gen-spec --check` for both.
-4. TODO: switch the consumers. `complete()` and `hover()` read the spec (move the curated descriptions into
-   `spec/descriptions.py` first, so the spec build no longer imports `knowledge`); `nestml-language.ts` takes its
-   keyword, type and unit sets from `GET /api/spec`; MCP resource `nestml://spec`; `search_syntax` reads it.
-   Decide what completion offers for the 3775 units (all, or the prefixed forms of the common ones only).
+4. PARTLY DONE: the consumers. DONE: `complete()` and `hover()` read the spec (descriptions moved to
+   `spec/descriptions.py`; units: 200 common SI names, case-sensitive; `pow` offered). `search_syntax` and the
+   `/api/completions` route use them, so they follow. TODO: `nestml-language.ts` takes its keyword, type and unit
+   sets from `GET /api/spec`; MCP resource `nestml://spec`.
 5. TODO: drift checks in `check-all.sh` (snapshot current for the installed version; a stale one fails).
-6. TODO: docs (`THINGS_TO_KNOW.md`, `LIMITATIONS.md`), and retire `FUNCTIONS`/`VARIABLES` in `completions.py` once
-   nothing reads them.
+6. DONE for completion and hover: `THINGS_TO_KNOW.md`, `LIMITATIONS.md`; `FUNCTIONS`/`VARIABLES` are gone.
 
 ## Open
 - Add the missing descriptions (`@homogeneous`, `@heterogeneous`), or keep them as a known discrepancy.

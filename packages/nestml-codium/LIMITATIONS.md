@@ -82,9 +82,10 @@ Things that do not work, or work only partly, as of the first version. Each is v
 ## Editor
 - **Highlighting is a hand-written tokenizer**, not the NESTML grammar. It does not understand structure, so
   for example a variable named like a unit (`m`, `s`, `V`) is coloured as a unit.
-- **Vocabulary is copied in two places.** Keywords, types and units live in `ui/src/nestml-language.ts` and
-  in `knowledge/completions.py`; nothing keeps them in sync. The unit list is a short sample; pynestml
-  accepts many more (SI prefixes such as `uV`, compound units).
+- **Highlighting has its own word lists.** Completion and hover read the language spec, but the keyword, type
+  and unit sets in `ui/src/nestml-language.ts` are still copies; nothing keeps them in sync with the spec.
+  Completion offers 200 common SI units (bare and with `T G M k m u n p f`), not all 3775 that pynestml accepts
+  (astronomy and cgs units, other prefixes, compound units such as `mV/ms`).
 - **Completion is prefix matching on a fixed list.** It does not know the variables, ports or functions
   defined in the model being edited.
 - **Version history is only a picker.** The header's "Open…" dialog lists saved models and their versions
