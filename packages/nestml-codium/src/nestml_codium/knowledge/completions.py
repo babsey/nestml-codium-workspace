@@ -50,6 +50,20 @@ def _function_texts(name: str, f: dict) -> tuple[str, str]:
     return signature, f"`{signature}`: {note}"
 
 
+def vocabulary() -> dict:
+    """The word lists the editor's highlighter needs, from the same spec (and the same unit list) as completion."""
+    spec = load_best_spec()
+    lexicon = spec["lexicon"]
+    return {
+        "nestml_version": spec["nestml_version"],
+        "blocks": [*lexicon["blocks"], *lexicon["handlers"]],
+        "keywords": list(lexicon["keywords"]),
+        "types": list(lexicon["types"]),
+        "atoms": list(lexicon["literals"]),
+        "units": _unit_names(spec["units"]),
+    }
+
+
 def _unit_names(units: dict) -> list[str]:
     names = []
     for base in COMMON_UNITS:
@@ -67,7 +81,8 @@ def _tables() -> tuple[list[dict], dict[str, str]]:
     spec = load_best_spec()
     lexicon, described = spec["lexicon"], spec["descriptions"]
     items = [{"label": t, "type": "type", "detail": "built-in type"} for t in lexicon["types"]]
-    words = [*lexicon["blocks"], *lexicon["handlers"], *lexicon["keywords"], *lexicon["literals"]]
+    literals = [w for w in lexicon["literals"] if w.islower()]  # `True` is accepted but `true` is what is written
+    words = [*lexicon["blocks"], *lexicon["handlers"], *lexicon["keywords"], *literals]
     items += [{"label": w, "type": "keyword", "detail": described.get(w, "keyword")} for w in words]
     hover = {w: described[w] for w in words if w in described}
     for name, f in spec["functions"].items():

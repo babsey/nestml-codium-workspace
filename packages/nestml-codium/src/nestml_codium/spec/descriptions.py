@@ -35,6 +35,8 @@ KEYWORDS = {
     "inf": "Infinity literal.",
     "true": "Boolean literal.",
     "false": "Boolean literal.",
+    "True": "Boolean literal (`true` is the usual spelling).",
+    "False": "Boolean literal (`false` is the usual spelling).",
     "spike": "Spike port or output type.",
     "continuous": "Continuous port or output type.",
     "inhibitory": "Input qualifier for inhibitory spikes.",

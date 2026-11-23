@@ -74,6 +74,7 @@ export interface Backend {
   environment(): Promise<NestmlEnvironment>;
   completions(prefix: string): Promise<Completion[]>;
   hover(word: string): Promise<string | null>;
+  vocabulary(): Promise<unknown>;
   reportState(state: Record<string, unknown>): Promise<void>;
 }
 
@@ -131,6 +132,9 @@ export class HttpBackend implements Backend {
   }
   hover(word: string) {
     return this.call<string | null>(`/api/hover?word=${encodeURIComponent(word)}`);
+  }
+  vocabulary() {
+    return this.call<unknown>("/api/vocabulary");
   }
   async reportState(state: Record<string, unknown>) {
     await this.call("/api/state", state);

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from nestml_codium.core.findings import Finding, has_errors
 from nestml_codium.core.workspace import Workspace
-from nestml_codium.knowledge.completions import complete, hover
+from nestml_codium.knowledge.completions import complete, hover, vocabulary
 from nestml_codium.library.fetch import (
     Getter,
     default_library_dir,
@@ -133,6 +133,10 @@ class WorkbenchCore:
     # -- editor helpers --------------------------------------------------
     def completions(self, prefix: str) -> list[dict]:
         return complete(prefix)
+
+    def vocabulary(self) -> dict:
+        """What the editor's highlighter colours: blocks, keywords, types, boolean literals and common units."""
+        return vocabulary()
 
     def hover(self, word: str) -> str | None:
         return hover(word)

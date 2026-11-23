@@ -113,6 +113,9 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
     async def completions(request: Request) -> Response:
         return _ok(core.completions(request.query_params.get("prefix", "")))
 
+    async def vocabulary(request: Request) -> Response:
+        return _ok(core.vocabulary())
+
     async def hover(request: Request) -> Response:
         return _ok(core.hover(request.query_params.get("word", "")))
 
@@ -133,6 +136,7 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         Route("/api/save", guarded(save), methods=["POST"]),
         Route("/api/completions", guarded(completions)),
         Route("/api/hover", guarded(hover)),
+        Route("/api/vocabulary", guarded(vocabulary)),
         Route("/api/state", guarded(state), methods=["GET", "POST"]),
         Route("/api/{rest:path}", guarded(unknown_route), methods=["GET", "POST"]),  # JSON 404, not the static one
     ]

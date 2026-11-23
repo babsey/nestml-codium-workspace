@@ -55,8 +55,20 @@ def lexicon() -> dict:
         "keywords": [w for w in words if w not in special],
         "decorators": [w for s, w in pairs if s.startswith("DECORATOR_")],
         "operators": [w for s, w in pairs if not s.endswith("_KEYWORD") and not s.startswith("DECORATOR_")],
-        "literals": ["true", "false"],  # BOOLEAN_LITERAL is a pattern, not a keyword token
+        "literals": boolean_literals(PyNestMLLexer),
     }
+
+
+def boolean_literals(lexer_class) -> list[str]:
+    """The spellings of BOOLEAN_LITERAL (a pattern, not a keyword token), found by lexing the candidates."""
+    from antlr4 import InputStream
+
+    found = []
+    for spelling in ("true", "True", "false", "False"):
+        token = lexer_class(InputStream(spelling)).nextToken()
+        if token.text == spelling and lexer_class.symbolicNames[token.type] == "BOOLEAN_LITERAL":
+            found.append(spelling)
+    return found
 
 
 def functions() -> dict:

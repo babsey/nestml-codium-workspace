@@ -88,3 +88,14 @@ def test_a_newer_nestml_without_a_snapshot_uses_the_newest_shipped(monkeypatch):
     newest = max(load.DATA_DIR.glob("nestml-*.json"), key=lambda p: load._version_key(p.stem.removeprefix("nestml-")))
     monkeypatch.setattr(load, "installed_version", lambda: "99.0.0")
     assert load.load_best_spec()["nestml_version"] == newest.stem.removeprefix("nestml-")
+
+
+def test_the_highlighter_vocabulary_comes_from_the_same_spec_and_unit_list():
+    vocabulary = completions.vocabulary()
+    assert vocabulary["nestml_version"] == SPEC["nestml_version"]
+    assert vocabulary["types"] == SPEC["lexicon"]["types"]
+    assert set(SPEC["lexicon"]["blocks"] + SPEC["lexicon"]["handlers"]) == set(vocabulary["blocks"])
+    assert set(vocabulary["keywords"]) == set(SPEC["lexicon"]["keywords"])
+    assert set(vocabulary["units"]) == set(offered("unit"))  # what completion offers is what is coloured
+    assert vocabulary["atoms"] == ["true", "True", "false", "False"]  # NESTML's lexer accepts both spellings
+    assert [i["label"] for i in complete("tr")] == ["true"]  # but only the written one is suggested

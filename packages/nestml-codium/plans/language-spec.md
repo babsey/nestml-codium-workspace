@@ -28,8 +28,10 @@ server all read, instead of the hand-written tables in `knowledge/completions.py
    `check-all.sh --matrix` run `nestml-gen-spec --check` for both.
 4. PARTLY DONE: the consumers. DONE: `complete()` and `hover()` read the spec (descriptions moved to
    `spec/descriptions.py`; units: 200 common SI names, case-sensitive; `pow` offered). `search_syntax` and the
-   `/api/completions` route use them, so they follow. TODO: `nestml-language.ts` takes its keyword, type and unit
-   sets from `GET /api/spec`; MCP resource `nestml://spec`.
+   `/api/completions` route use them, so they follow. DONE: `nestml-language.ts` takes its blocks, keywords, types,
+   boolean literals and units from `GET /api/vocabulary` (not the whole spec: the highlighter needs five word lists;
+   the unit list is the completion's, and a one-letter unit is coloured only where a unit can stand). TODO: MCP
+   resource `nestml://spec`.
 5. TODO: drift checks in `check-all.sh` (snapshot current for the installed version; a stale one fails).
 6. DONE for completion and hover: `THINGS_TO_KNOW.md`, `LIMITATIONS.md`; `FUNCTIONS`/`VARIABLES` are gone.
 

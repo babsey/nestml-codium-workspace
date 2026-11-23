@@ -24,6 +24,14 @@ def test_requires_token(client):
     assert client.get("/api/models", headers={**H, "Authorization": "Bearer nope"}).status_code == 401
 
 
+def test_vocabulary_is_the_spec_and_needs_the_token(client):
+    assert client.get("/api/vocabulary", headers={"Host": H["Host"]}).status_code == 401
+    data = client.get("/api/vocabulary", headers=H).json()["data"]
+    assert {"blocks", "keywords", "types", "atoms", "units", "nestml_version"} <= set(data)
+    assert "state" in data["blocks"] and "kernel" in data["keywords"] and "integer" in data["types"]
+    assert "uV" in data["units"] and "True" in data["atoms"]
+
+
 def test_rejects_bad_host_and_origin(client):
     assert client.get("/api/models", headers={**H, "Host": "evil.com"}).status_code == 403
     assert client.get("/api/models", headers={**H, "Origin": "http://evil.com"}).status_code == 403

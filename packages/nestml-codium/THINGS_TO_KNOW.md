@@ -259,8 +259,15 @@ Facts that cost time to find out. Read before changing the validator, the API or
   docs), the variables `e`, `pi`, `t`, and a short list of SI units (`COMMON_UNITS`, bare and with the prefixes
   `T G M k m u n p f`; matched case-sensitively; 200 names, all checked against the real NESTML in
   `tests/test_knowledge.py`). The snapshot used is the installed NESTML's, else the newest shipped. After a NESTML
-  upgrade: `nestml-gen-spec` and commit the file. The editor's highlighter (`ui/src/nestml-language.ts`) still has
-  its own word lists.
+  upgrade: `nestml-gen-spec` and commit the file. 
+- The highlighter reads the spec too: `GET /api/vocabulary` (`WorkbenchCore.vocabulary`, built in
+  `knowledge/completions.py` from the same spec and unit list as completion) returns `blocks`, `keywords`, `types`,
+  `atoms` (`true`, `True`, `false`, `False`: the lexer accepts both spellings, only `true`/`false` are suggested) and
+  `units`. `<nest-code-editor>`'s page (`ui/src/main.ts`) fetches it once after the editor exists and swaps the
+  language in through a CodeMirror compartment; `parseVocabulary` ignores anything that is not five lists of
+  strings, and the built-in lists in `nestml-language.ts` stay in use until then or if the call fails. Because the
+  list now holds one-letter units (`C`, `N`, `T`, `S`...), such a name is coloured as a unit only after a number
+  (`1 s`, `1 / s`) or as the type of a declaration (`x m = 1 m`). Checked by `pnpm e2e highlight`.
 
 ## Worker crashes (numpy/scipy segfaults)
 - About 1 pynestml process in 15 died with SIGSEGV (exit status -11) on this machine, even for a valid model:

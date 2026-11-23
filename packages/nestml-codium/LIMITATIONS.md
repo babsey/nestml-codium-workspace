@@ -80,12 +80,14 @@ Things that do not work, or work only partly, as of the first version. Each is v
   rest were not.
 
 ## Editor
-- **Highlighting is a hand-written tokenizer**, not the NESTML grammar. It does not understand structure, so
-  for example a variable named like a unit (`m`, `s`, `V`) is coloured as a unit.
-- **Highlighting has its own word lists.** Completion and hover read the language spec, but the keyword, type
-  and unit sets in `ui/src/nestml-language.ts` are still copies; nothing keeps them in sync with the spec.
-  Completion offers 200 common SI units (bare and with `T G M k m u n p f`), not all 3775 that pynestml accepts
-  (astronomy and cgs units, other prefixes, compound units such as `mV/ms`).
+- **Highlighting is a hand-written tokenizer**, not the NESTML grammar. It does not understand structure. A
+  one-letter unit (`V`, `s`, `m`, `C`...) is coloured only after a number or as a declaration's type, which is a
+  guess: `a / s` and `x m = 1 m` come out right, but a variable that is the last word of a declaration line
+  (`rate s`) is read as a type, and a multi-letter variable named like a unit (`ms`, `mV`) is still a unit.
+- **Highlighting and completion share one unit list, a short one.** Both read the language spec (the highlighter
+  through `/api/vocabulary`) and use 200 common SI units (bare and with `T G M k m u n p f`), not all 3775 that
+  pynestml accepts (astronomy and cgs units, other prefixes, compound units such as `mV/ms`). Until the server's
+  vocabulary arrives, or when it cannot be read, the editor colours with the built-in lists in `nestml-language.ts`.
 - **Completion is prefix matching.** It knows the variables, input ports, kernels and inline expressions the model declares
   (from the editor text), but not the functions it defines or their arguments.
 - **Version history is only a picker.** The header's "Open…" dialog lists saved models and their versions

@@ -2,7 +2,7 @@ import { autocompletion, CompletionContext } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { HighlightStyle, syntaxHighlighting, indentUnit } from "@codemirror/language";
 import { Diagnostic, linter, lintGutter, forceLinting, nextDiagnostic, previousDiagnostic } from "@codemirror/lint";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, hoverTooltip, keymap, lineNumbers, highlightActiveLine } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { ApiError, Backend, Finding, HttpBackend } from "./api";
@@ -10,7 +10,7 @@ import { describeVariable, variableCompletions } from "./declarations";
 import { wordRange } from "./findings-model";
 import { FindingsPanel } from "./findings-panel";
 import { GenerationDialog } from "./generation";
-import { nestml } from "./nestml-language";
+import { createNestml, nestml, parseVocabulary } from "./nestml-language";
 
 const highlight = HighlightStyle.define([
   { tag: t.keyword, color: "var(--tok-keyword)", fontWeight: "600" },
@@ -149,6 +149,8 @@ const hover = hoverTooltip(async (view, pos) => {
   };
 });
 
+const language = new Compartment(); // the highlighter's language: swapped when the server's vocabulary arrives
+
 const view = new EditorView({
   parent: $("editor"),
   state: EditorState.create({
@@ -157,7 +159,7 @@ const view = new EditorView({
       lineNumbers(),
       highlightActiveLine(),
       history(),
-      nestml,
+      language.of(nestml),
       syntaxHighlighting(highlight),
       indentUnit.of("    "),
       keymap.of([
@@ -336,3 +338,12 @@ backend
     banner.hidden = false;
   })
   .catch(() => {}); // the banner is a courtesy: the editor works without it
+
+// The highlighter reads the language spec through the server; without it the built-in word lists stay.
+void backend
+  .vocabulary()
+  .then((raw) => {
+    const vocabulary = parseVocabulary(raw);
+    if (vocabulary) view.dispatch({ effects: language.reconfigure(createNestml(vocabulary)) });
+  })
+  .catch(() => undefined);

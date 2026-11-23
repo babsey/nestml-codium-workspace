@@ -1,5 +1,7 @@
 {
  "descriptions": {
+  "False": "Boolean literal (`false` is the usual spelling).",
+  "True": "Boolean literal (`true` is the usual spelling).",
   "and": "Logical and.",
   "continuous": "Continuous port or output type.",
   "elif": "Else-if branch.",
@@ -402,7 +404,9 @@
   ],
   "literals": [
    "true",
-   "false"
+   "True",
+   "false",
+   "False"
   ],
   "operators": [
    "@",
