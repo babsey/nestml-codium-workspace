@@ -154,6 +154,13 @@ Facts that cost time to find out. Read before changing the validator, the API or
   newest one in `~/.cache/ms-playwright` (get one with `npx playwright-core install chromium`). Exit code 0 all
   passed, 1 a check failed, 2 it could not run (no browser, server did not start). The browser logs the
   deliberate 409 (stale save) and aborted request as console errors; those are ignored by name in the scenarios.
+- **Write a browser check so it waits for what it asserts.** The page updates in steps: after a save the status line
+  says "saved ..." first and a request of its own refreshes the model list afterwards, so waiting for the status and
+  then reading the list raced with that request and failed now and then on a busy machine ("Ctrl+S saves version 2 and
+  the list updates"). Use `modelListShows(page, "alpha (v2)")` from `e2e/lib.mjs`, or another wait on the thing itself.
+  The `dialogs` scenario delays every `/api/models` answer by 250 ms on purpose, so a check that reads the list too
+  early fails every time, and not once in ten runs. With that and the fix the whole suite passed four times under full
+  CPU load (load average 11 on 8 cores; it takes twice as long then).
   The tests were mutation-checked: removing the unsaved-changes confirmation, un-reversing the version list and
   removing the caret rule each made the matching checks fail (the first one visibly lost the user's edits).
   Handy facts: CodeMirror's selection is readable from the DOM (`getSelection()`, `.cm-activeLine`; there is no

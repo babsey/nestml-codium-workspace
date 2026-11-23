@@ -1,7 +1,18 @@
 // Save, Open… and Library… (the header buttons and their dialogs): empty states, conflicts, unsaved-change prompts.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { api, appendToDoc, check, docText, pageUrl, setDoc, sleep, trackConfirms, trackProblems } from "./lib.mjs";
+import {
+  api,
+  appendToDoc,
+  check,
+  docText,
+  modelListShows,
+  pageUrl,
+  setDoc,
+  sleep,
+  trackConfirms,
+  trackProblems,
+} from "./lib.mjs";
 
 const ALPHA_V1 = "model alpha:\n    state:\n        V_m mV = -70 mV\n";
 const ALPHA_V2 = `${ALPHA_V1}    # second version\n`;
@@ -11,6 +22,12 @@ const LIB_SYNAPSE = "model stdp_y:\n    state:\n        w real = 1.0\n";
 export async function dialogs({ browser, server }) {
   console.log("\n== Save, Open… and Library… dialogs");
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  // The page says "saved ..." before a request of its own refreshes the model list. Slow that request down, so a check
+  // that reads the list too early fails every time, not now and then on a busy machine (use `modelListShows`).
+  await page.route("**/api/models*", async (route) => {
+    await sleep(250);
+    await route.continue();
+  });
   const confirms = trackConfirms(page);
   // the stale save below is deliberate: the browser logs its 409 response as a console error
   const problems = trackProblems(page, ["409 (Conflict)"]);
@@ -39,15 +56,12 @@ export async function dialogs({ browser, server }) {
   await page.locator("#save").click();
   await waitStatus(() => document.getElementById("status").textContent.startsWith("saved"));
   check("Save creates version 1", (await status()) === "saved alpha v1", await status());
-  check("the model list shows it", (await page.locator("#models li").allInnerTexts()).includes("alpha (v1)"));
+  check("the model list shows it", await modelListShows(page, "alpha (v1)"));
 
   await appendToDoc(page, "    # second version\n");
   await page.keyboard.press("ControlOrMeta+s");
   await waitStatus(() => document.getElementById("status").textContent === "saved alpha v2");
-  check(
-    "Ctrl+S saves version 2 and the list updates",
-    (await page.locator("#models li").allInnerTexts()).includes("alpha (v2)"),
-  );
+  check("Ctrl+S saves version 2 and the list updates", await modelListShows(page, "alpha (v2)"));
 
   // -- Open… ---------------------------------------------------------------------------------------
   await page.locator("#open").click();
@@ -151,7 +165,7 @@ export async function dialogs({ browser, server }) {
   await page.locator("#save").click();
   await waitStatus(() => document.getElementById("status").textContent.startsWith("saved"));
   check("Save then stores it as a workspace model", (await status()) === "saved stdp_y v1", await status());
-  check("and it appears in the model list", (await page.locator("#models li").allInnerTexts()).includes("stdp_y (v1)"));
+  check("and it appears in the model list", await modelListShows(page, "stdp_y (v1)"));
 
   check("no console or page errors", problems.length === 0, problems.join(" ; "));
   await page.close();

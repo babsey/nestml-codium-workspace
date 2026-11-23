@@ -173,6 +173,21 @@ export async function setDoc(page, text) {
   await page.keyboard.insertText(text);
 }
 
+/**
+ * Wait (up to 10 s) until the model list shows `text`, e.g. "alpha (v2)"; false if it never does.
+ * The page says "saved ..." first and refreshes the list after a request of its own, so a check that reads the list
+ * right after the status line races with that request (it failed now and then on a busy machine).
+ */
+export const modelListShows = (page, text) =>
+  page
+    .waitForFunction((t) => [...document.querySelectorAll("#models li")].some((li) => li.textContent === t), text, {
+      timeout: 10_000,
+    })
+    .then(
+      () => true,
+      () => false,
+    );
+
 export async function appendToDoc(page, text) {
   await page.locator(".cm-content").click();
   await page.keyboard.press("ControlOrMeta+End");
