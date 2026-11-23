@@ -11,10 +11,10 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Mount, Route
-from starlette.staticfiles import StaticFiles
 
 from nestml_codium.core.workspace import ConflictError
 from nestml_codium.workbench.core import WorkbenchCore
+from nestml_codium.workbench.static_files import RevalidatingStaticFiles
 
 STATIC_DIR = Path(__file__).parent / "static"
 Handler = Callable[[Request], Awaitable[Response]]
@@ -141,5 +141,5 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         Route("/api/{rest:path}", guarded(unknown_route), methods=["GET", "POST"]),  # JSON 404, not the static one
     ]
     if STATIC_DIR.is_dir():
-        routes.append(Mount("/", StaticFiles(directory=STATIC_DIR, html=True)))
+        routes.append(Mount("/", RevalidatingStaticFiles(directory=STATIC_DIR, html=True)))
     return Starlette(routes=routes)

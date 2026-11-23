@@ -212,8 +212,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   declared names that match the typed prefix, case-insensitively, above the language's own words (`boost: 99`); the
   row's detail says what it is (`parameters: ms = 10 ms`, `input: <- spike`, `kernel: = exp(...)`); the type is
   `variable`, `property` for a port and `function` for a kernel. Local, no server call; a name declared twice is
-  listed once. Checked by `pnpm e2e completion`. A hard reload (Ctrl+Shift+R) is needed after a rebuild: the
-  server sends no cache headers for `app.js`, so a tab opened earlier can keep running the old bundle.
+  listed once. Checked by `pnpm e2e completion`.
 
 ## Model library (fetch from GitHub)
 - `library/fetch.py` reads the file list of `nest/nestml` with one call to the GitHub trees API
@@ -245,6 +244,12 @@ Facts that cost time to find out. Read before changing the validator, the API or
   reported in `failed`, not silently empty).
   `sqrt` and `log` are not NESTML functions (use `ln` and `log10`). Same hosts, limits and exit codes
   as the model fetch; tests inject a fake downloader (`tests/test_fetch_docs.py`).
+- Static files (`workbench/static_files.py`): every answer from the editor's static mount carries
+  `Cache-Control: no-cache`. That does not stop the browser from storing `app.js`; it makes it ask each time, and the
+  `ETag` and `Last-Modified` Starlette adds turn an unchanged file into a small `304`. Before, there was no cache header
+  and a tab kept running the old bundle after a rebuild (hover worked only after a hard reload). A tab opened
+  before this change still has the old, header-less copy once: reload it once (Ctrl+Shift+R). API answers
+  are not cached by browsers (no validators). `tests/test_static_files.py`.
 
 ## Language spec (`spec/`)
 - `nestml-gen-spec` writes `spec/data/nestml-<version>.json` for the installed NESTML: keywords, blocks, types,
