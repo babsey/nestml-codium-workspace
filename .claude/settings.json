@@ -1,9 +1,9 @@
 {
   "enabledPlugins": {
-    "ecc@ecc": true,
-    "chrome-devtools-mcp@claude-plugins-official": true,
+    "ecc@ecc": false,
+    "chrome-devtools-mcp@claude-plugins-official": false,
     "typescript-lsp@claude-plugins-official": true,
-    "code-review-anthropics@anthropic-plugin-directory": true,
-    "code-simplifier@anthropic-plugin-directory": true
+    "code-review-anthropics@anthropic-plugin-directory": false,
+    "code-simplifier@anthropic-plugin-directory": false
   }
 }
