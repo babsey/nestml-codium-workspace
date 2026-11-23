@@ -35,6 +35,8 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
 5b. Model library: DONE. `library/fetch.py` downloads `nest/nestml` `models/` from GitHub into the shared folder
    (`~/.local/share/nestml-codium/library`), `library/cli.py` is `nestml-fetch-models`, and `WorkbenchCore`
    has `fetch_library`, `library`, `library_model`, `import_library_model` (20 offline tests).
+5c. Model docs: DONE (CLI only). `library/fetch_docs.py` + `nestml-fetch-docs` store `doc/models_library/*.rst` as
+   Markdown. Not yet exposed through `WorkbenchCore` or MCP.
    Also done: read-only HTTP routes `/api/library` and `/api/library/{kind}/{name}` and the header "Library…"
    button (grouped list, loads into the editor unsaved). Not done: a "Fetch from GitHub" button in the UI.
 6. NEXT: browser-level check of the UI, then `McpBackend` (MCP App delivery), then `generate/`.

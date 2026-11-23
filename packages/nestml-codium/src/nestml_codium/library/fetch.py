@@ -101,21 +101,30 @@ def _check_kinds(kinds: list[str] | None) -> set[str] | None:
     return set(kinds)
 
 
-def list_remote_models(ref: str, get: Getter = http_get) -> tuple[list[tuple[str, str, str]], list[str]]:
-    """Return ``([(remote_path, kind, name), ...], skipped_paths)`` for ``models/<kind>/<name>.nestml``."""
+def _remote_blobs(ref: str, get: Getter) -> list[str]:
     url = f"https://{API_HOST}/repos/{REPO}/git/trees/{quote(ref, safe='')}?recursive=1"
     try:
         tree = json.loads(get(url, MAX_TREE_BYTES))
         entries = tree["tree"]
         truncated = bool(tree.get("truncated"))
+        paths = [e["path"] for e in entries if isinstance(e, dict) and e.get("type") == "blob"]
     except (ValueError, KeyError, TypeError) as exc:
         raise FetchError("unexpected answer from the GitHub trees API") from exc
     if truncated:
         raise FetchError("the repository listing is too large (GitHub truncated it); try a different ref")
+    return paths
+
+
+def list_remote_tree(ref: str, get: Getter = http_get) -> list[str]:
+    """Return every file path of ``nest/nestml`` at ``ref`` (sorted)."""
+    return sorted(_remote_blobs(ref, get))
+
+
+def list_remote_models(ref: str, get: Getter = http_get) -> tuple[list[tuple[str, str, str]], list[str]]:
+    """Return ``([(remote_path, kind, name), ...], skipped_paths)`` for ``models/<kind>/<name>.nestml``."""
     found, skipped = [], []
-    for entry in entries:
-        path = entry.get("path", "") if isinstance(entry, dict) else ""
-        if entry.get("type") != "blob" or not path.startswith("models/") or not path.endswith(".nestml"):
+    for path in _remote_blobs(ref, get):
+        if not path.startswith("models/") or not path.endswith(".nestml"):
             continue
         parts = path.split("/")
         name = parts[-1].removesuffix(".nestml")

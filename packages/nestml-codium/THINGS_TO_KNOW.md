@@ -218,6 +218,12 @@ Facts that cost time to find out. Read before changing the validator, the API or
   by hand, and `iaf_psc_delta_neuron` and `iaf_psc_exp_neuron` validated cleanly with our checker.
 - CLI: `nestml-fetch-models [--ref REF] [--kind neurons|synapses]... [--dest DIR]`; exit code 1 if nothing was
   saved or any file failed.
+- Model docs: `library/fetch_docs.py` (CLI `nestml-fetch-docs [--ref REF] [--dest DIR]`) takes
+  `doc/models_library/<name>.rst` from the same tree listing, converts it with `library/rst.py` (a copy of nest-codium's
+  converter, so keep the two in step) and writes `<docs>/models/<name>.md` with a source banner. Folder:
+  `$NESTML_DOCS_DIR`, else `docs/` beside the library folder (`~/.local/share/nestml/docs`). At v9.0.1 that is 51
+  docs; the 79 other files in that folder (78 PNG, 1 HTML) are not fetched. Same hosts, limits and exit codes
+  as the model fetch; tests inject a fake downloader (`tests/test_fetch_docs.py`).
 
 ## Conventions in this repo
 - Lines at most 120 characters, source files under 400 lines (a test enforces the file size).
