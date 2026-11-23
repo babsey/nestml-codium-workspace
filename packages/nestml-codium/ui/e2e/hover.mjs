@@ -1,9 +1,11 @@
-// Hover tooltips: a name declared in state, parameters or internals shows its declaration where it is used.
+// Hover tooltips: a name the model declares (variable, input port, kernel, inline) shows its declaration where it is used.
 import { check, pageUrl, seedModel, trackProblems } from "./lib.mjs";
 
 const MODEL =
   "model hover_demo:\n    state:\n        V_m mV = -70 mV  # membrane potential\n    parameters:\n" +
-  "        tau_m ms = 10 ms\n    internals:\n        h real = 0.1\n    equations:\n        V_m' = -V_m / tau_m\n" +
+  "        tau_m ms = 10 ms\n    internals:\n        h real = 0.1\n    input:\n        spikes <- spike\n" +
+  "    equations:\n        kernel K_syn = exp(-t / tau_m)  # synaptic kernel\n" +
+  "        inline I_syn pA = convolve(K_syn, spikes) * 1 pA\n        V_m' = -V_m / tau_m + I_syn / 1 pF\n" +
   "    update:\n        integrate_odes()\n";
 
 export async function hover({ browser, server }) {
@@ -60,6 +62,20 @@ export async function hover({ browser, server }) {
     "a state used in the equations shows its declaration and comment",
     state === "state: V_m mV = -70 mV\nmembrane potential",
     JSON.stringify(state),
+  );
+  const port = await tip("inline I_syn", "spikes");
+  check("an input port shows its declaration", port === "input: spikes <- spike", JSON.stringify(port));
+  const kernel = await tip("inline I_syn", "K_syn");
+  check(
+    "a kernel shows its declaration and comment",
+    kernel === "kernel: K_syn = exp(-t / tau_m)\nsynaptic kernel",
+    JSON.stringify(kernel),
+  );
+  const inline = await tip("V_m' =", "I_syn");
+  check(
+    "an inline expression shows its declaration",
+    inline === "inline: I_syn pA = convolve(K_syn, spikes) * 1 pA",
+    JSON.stringify(inline),
   );
   const keyword = await tip("update:", "update");
   check("a keyword still shows the language documentation", /update/.test(keyword ?? ""), keyword);

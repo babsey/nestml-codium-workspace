@@ -197,16 +197,21 @@ Facts that cost time to find out. Read before changing the validator, the API or
 - Findings are rendered with `textContent`, never as HTML, so model text and messages cannot inject markup.
 - The CodeMirror `tokenTable` maps our `unit` and `derivative` token names to highlight tags; renaming a
   token in `nestml-language.ts` also means updating the table and the highlight style in `main.ts`.
-- Variable tooltips: hovering a name that a `state`, `parameters` or `internals` block declares shows the
-  declaration (`parameters: tau_m ms = 10 ms`) and its comment (trailing, or the `#` lines right above), also where the
+- Name tooltips: hovering a name that the model declares shows the declaration and its comment (trailing, or the `#` lines right above), also where the
   name is used in `equations`, `update` and so on. `ui/src/declarations.ts` reads the editor text (so unsaved edits count and
   there is no server call); it only reports what is written, never a computed value. It comes before the static
-  keyword and function docs, which cannot clash because those names are reserved. Not covered: `inline`, `kernel`
-  and the variables of function arguments; a multi-line declaration shows only its first line. `.tip` uses
+  keyword and function docs, which cannot clash because those names are reserved. Four kinds are read: variables of
+  `state`/`parameters`/`internals` (`parameters: tau_m ms = 10 ms`), input ports (`input: I_stim pA <- continuous`),
+  kernels (`kernel: K = exp(-t / tau)`, each name of `kernel a, b = ...`, primes dropped) and inline expressions
+  (`inline: I pA = ...`, also `recordable inline`); a comment is the trailing one or the `#` lines right above.
+  Not covered: the arguments and local variables of functions, and `onReceive` port names; a declaration that
+  continues on the next line shows only its first line. Over the 40 library models every `kernel`, `inline` and `<-`
+  line is found (806 variables, 110 ports, 52 kernels, 251 inline expressions). `.tip` uses
   `white-space: pre-wrap` for the two lines. Checked in the browser by `pnpm e2e hover`.
-- Completion of the model's own variables: the same scanner (`variableCompletions` in `declarations.ts`) adds the
+- Completion of the model's own names: the same scanner (`variableCompletions` in `declarations.ts`) adds the
   declared names that match the typed prefix, case-insensitively, above the language's own words (`boost: 99`); the
-  row's detail says where it is declared (`parameters: ms = 10 ms`). Local, no server call; a name declared twice is
+  row's detail says what it is (`parameters: ms = 10 ms`, `input: <- spike`, `kernel: = exp(...)`); the type is
+  `variable`, `property` for a port and `function` for a kernel. Local, no server call; a name declared twice is
   listed once. Checked by `pnpm e2e completion`. A hard reload (Ctrl+Shift+R) is needed after a rebuild: the
   server sends no cache headers for `app.js`, so a tab opened earlier can keep running the old bundle.
 

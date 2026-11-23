@@ -1,9 +1,10 @@
-// Completion of the model's own variables: names declared in state, parameters or internals come first.
+// Completion of the model's own names (variables, input ports, kernels, inline expressions): they come first.
 import { check, pageUrl, seedModel, trackProblems } from "./lib.mjs";
 
 const MODEL =
   "model completion_demo:\n    state:\n        V_m mV = -70 mV\n    parameters:\n        tau_m ms = 10 ms\n" +
-  "        tau_syn ms = 2 ms\n    equations:\n        V_m' = -V_m / tau_m\n    update:\n        integrate_odes()\n";
+  "        tau_syn ms = 2 ms\n    input:\n        spikes <- spike\n    equations:\n        kernel K_syn = exp(-t / tau_syn)\n" +
+  "        V_m' = -V_m / tau_m\n    update:\n        integrate_odes()\n";
 
 export async function completion({ browser, server }) {
   console.log("\n== Completion of the model's variables");
@@ -29,6 +30,37 @@ export async function completion({ browser, server }) {
     labels.join(),
   );
   check("the row says where it is declared", details[0] === "parameters: ms = 10 ms", details.join(" | "));
+  // a port and a kernel: another prefix, a new line
+  await page.keyboard.press("Escape");
+  await page.keyboard.insertText("\n    y = ");
+  await page.keyboard.type("K_");
+  const kernelRow = await page
+    .waitForSelector(".cm-tooltip-autocomplete .cm-completionLabel", { timeout: 15_000 })
+    .then(
+      (row) => row.innerText(),
+      () => null,
+    );
+  const kernelDetail = await page.locator(".cm-tooltip-autocomplete .cm-completionDetail").first().innerText();
+  check(
+    "a kernel is offered with its definition",
+    kernelRow === "K_syn" && kernelDetail === "kernel: = exp(-t / tau_syn)",
+    `${kernelRow} ${kernelDetail}`,
+  );
+  await page.keyboard.press("Escape");
+  await page.keyboard.insertText("\n    z = ");
+  await page.keyboard.type("sp");
+  const portDetail = await page
+    .waitForSelector(".cm-tooltip-autocomplete .cm-completionDetail", { timeout: 15_000 })
+    .then(
+      (d) => d.innerText(),
+      () => null,
+    );
+  const portLabel = await page.locator(".cm-tooltip-autocomplete .cm-completionLabel").first().innerText();
+  check(
+    "an input port is offered with its signal",
+    portLabel === "spikes" && portDetail === "input: <- spike",
+    `${portLabel} ${portDetail}`,
+  );
   check("no console errors or failed requests", problems.length === 0, problems.join("; "));
   await page.close();
 }
