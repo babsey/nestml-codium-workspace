@@ -79,7 +79,7 @@ class GenerationChecker:
             self._cache.move_to_end(key)
             return {**report, "cached": True}
 
-    def _run(self, code: str) -> dict:
+    def _run(self, code: str, retried: bool = False) -> dict:
         started = time.monotonic()
         try:
             proc = subprocess.Popen(
@@ -99,6 +99,11 @@ class GenerationChecker:
             self._kill(proc)
             message = f"code generation did not finish within {self._timeout:.0f} s"
             return self._finish(_failure("timeout", "NML_TIMEOUT", message), started)
+        if proc.returncode is not None and proc.returncode < 0:  # killed by a signal: a native crash, not the model
+            if not retried:
+                return self._run(code, retried=True)
+            message = f"the generator was killed by signal {-proc.returncode}"
+            return self._finish(_failure("internal", "NML_INTERNAL", message), started)
         if proc.returncode != 0:
             lines = [line for line in err.strip().splitlines() if line]
             message = lines[-1] if lines else f"the generator exited with status {proc.returncode}"

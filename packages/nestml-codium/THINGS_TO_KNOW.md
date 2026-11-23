@@ -262,6 +262,18 @@ Facts that cost time to find out. Read before changing the validator, the API or
   upgrade: `nestml-gen-spec` and commit the file. The editor's highlighter (`ui/src/nestml-language.ts`) still has
   its own word lists.
 
+## Worker crashes (numpy/scipy segfaults)
+- About 1 pynestml process in 15 died with SIGSEGV (exit status -11) on this machine, even for a valid model:
+  `python -X faulthandler` shows it in garbage collection at interpreter shutdown, after the result was written
+  (numpy/scipy extensions), and rarely (about 1 in 100) while importing pynestml. The checks looked flaky: an
+  `NML_INTERNAL` finding whose message was the last pynestml log line (`Start processing ...`), `internal` generation
+  verdicts, and failing tests in `test_generation.py` and `test_knowledge.py`. Fixed in three places: the one-shot
+  workers (`validate/worker.py`, `generate_worker.py`) flush the result and leave with `os._exit(0)`, skipping the
+  teardown; `check_code` and `GenerationChecker` try once more when the process was killed by a signal; and the
+  message now says `killed by signal N`. The warm validator already restarted its worker once. Tests:
+  `tests/test_worker_crash.py` (a fake interpreter that segfaults). 250 of 250 `check_code` runs were right after the
+  fix.
+
 ## Conventions in this repo
 - Lines at most 120 characters, source files under 400 lines (a test enforces the file size).
 - The engine package must never import `mcp` or `nestml_mcp_server` (a test enforces it).

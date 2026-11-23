@@ -24,17 +24,22 @@ def check_code(code: str, python: str | None = None, timeout: float = TIMEOUT_S)
     """One-shot check in a fresh process (~2 s). ``WarmValidator`` is the fast path; this is the reference."""
     ensure_checkable(code)
     exe = python or os.environ.get("NESTML_PYTHON") or sys.executable
-    try:
-        proc = subprocess.run(
-            [exe, "-m", "nestml_codium.validate.worker"],
-            input=json.dumps({"code": code}),
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        return [Finding("error", "NML_TIMEOUT", f"validation timed out after {timeout:.0f}s")]
+    for attempt in range(2):  # a worker killed by a signal (a native crash at start-up) gets one fresh try
+        try:
+            proc = subprocess.run(
+                [exe, "-m", "nestml_codium.validate.worker"],
+                input=json.dumps({"code": code}),
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return [Finding("error", "NML_TIMEOUT", f"validation timed out after {timeout:.0f}s")]
+        if proc.returncode >= 0 or attempt == 1:
+            break
+    if proc.returncode < 0:
+        return [Finding("error", "NML_INTERNAL", f"the validator was killed by signal {-proc.returncode}")]
     if proc.returncode != 0:
         tail = (proc.stderr or "").strip().splitlines()[-1:] or ["worker failed"]
         return [Finding("error", "NML_INTERNAL", tail[0])]

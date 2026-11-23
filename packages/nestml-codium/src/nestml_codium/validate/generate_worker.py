@@ -19,6 +19,7 @@ Like the validator, it uses a fresh process per call because pynestml keeps glob
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import tempfile
@@ -70,6 +71,10 @@ def main() -> None:
     finally:
         sys.stdout = real_stdout
     real_stdout.write(json.dumps({"generation": result}))
+    real_stdout.flush()
+    # The result is out. Skip the interpreter's teardown: numpy/scipy sometimes segfault in garbage collection at exit
+    # (about 1 run in 15), which would turn a finished check into a failed one.
+    os._exit(0)
 
 
 if __name__ == "__main__":
