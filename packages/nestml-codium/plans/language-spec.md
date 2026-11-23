@@ -21,11 +21,13 @@ server all read, instead of the hand-written tables in `model/spec/completions.p
 1. DONE: the format. `model/spec/load.py` (`validate_spec`, `load_spec`) and the section list in `model/spec/build.py`;
    a snapshot is `spec/data/nestml-<version>.json`, `spec_version` 1.
 2. DONE: the generator and builder. `model/spec/generate.py` runs in the NESTML interpreter, `model/spec/build.py` merges the docs,
-   `nestml-gen-spec [--check]` writes or checks the snapshot (`--check` compares only what pynestml decides, so it
+   `nestml-gen-spec [--check]` writes or checks the spec in `~/.local/share/nestml/model_specs` (`--shipped`: the
+   snapshots in the package; `--check` compares only what pynestml decides, so it
    needs neither network nor fetched docs). First findings at 9.0.1: `pow` exists but is undocumented, the docs
    list `inf` as a variable while NESTML lexes it as a keyword, `@homogeneous` and `@heterogeneous` have no description.
-3. TODO: snapshot for 9.0.0 (needs an interpreter with that version; the `--matrix` wheels have one) and make
-   `check-all.sh --matrix` run `nestml-gen-spec --check` for both.
+3. DONE: snapshot for 9.0.0 (generated with a 9.0.0 interpreter and the 9.0.0 docs; it equals the 9.0.1 one apart from
+   the versions). The docs fetcher now also finds the 9.0.0 language reference, which lives in a folder. `check-all.sh
+   --matrix` runs `tests/test_spec.py` on both versions, so the snapshot check runs for both.
 4. PARTLY DONE: the consumers. DONE: `complete()` and `hover()` read the spec (descriptions moved to
    `model/spec/descriptions.py`; units: 200 common SI names, case-sensitive; `pow` offered). `search_syntax` and the
    `/api/completions` route use them, so they follow. DONE: `nestml-language.ts` takes its blocks, keywords, types,

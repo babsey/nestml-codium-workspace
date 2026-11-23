@@ -10,6 +10,7 @@ TREE = {
     "tree": [
         {"path": "doc/models_library/iaf_psc_delta_neuron.rst", "type": "blob"},
         {"path": "doc/models_library/stdp_synapse.rst", "type": "blob"},
+        {"path": "doc/nestml_language.rst", "type": "blob"},
         {"path": "doc/models_library/iaf_psc_delta_neuron.png", "type": "blob"},  # not an rst
         {"path": "doc/models_library/bad-name.rst", "type": "blob"},  # odd name: skipped
         {"path": "doc/models_library/sub/deep.rst", "type": "blob"},  # not a plain name: skipped
@@ -17,6 +18,7 @@ TREE = {
         {"path": "models/neurons/x.nestml", "type": "blob"},
     ],
 }
+LANGUAGE = b"Lang\n====\n\nFunctions\n---------\n\nexp\n"
 RST = b"iaf_psc_delta\n=============\n\nDescription\n-----------\n\nA ``leaky`` neuron.\n"
 
 
@@ -27,7 +29,8 @@ def fake(tree=None, bodies=None):
         urls.append(url)
         if "/git/trees/" in url:
             return json.dumps(TREE if tree is None else tree).encode()
-        body = (bodies or {}).get(url.rsplit("/", 1)[-1], RST)
+        name = url.rsplit("/", 1)[-1]
+        body = (bodies or {}).get(name, LANGUAGE if name == "nestml_language.rst" else RST)
         if isinstance(body, Exception):
             raise body
         return body
@@ -126,3 +129,19 @@ def test_list_table_becomes_a_markdown_table():
     assert "| Name | Parameters | Description |" in lines and "| --- | --- | --- |" in lines
     assert "| `min` | x, y | Returns the minimum of x and y. |" in lines
     assert "| `resolution` |  | The time step. |" in lines
+
+
+def test_the_9_0_0_layout_is_found(tmp_path):
+    tree = {"truncated": False, "tree": [{"path": "doc/nestml_language/nestml_language_concepts.rst", "type": "blob"}]}
+    rst = b"Lang\n====\n\nFunctions\n---------\n\nexp\n"
+    get = fake(tree=tree, bodies={"nestml_language_concepts.rst": rst})
+    report = fetch_docs(tmp_path, "v9.0.0", get)
+    assert report.reference == ["language", "functions"] and not report.failed
+    assert "nestml_language/nestml_language_concepts.rst" in (tmp_path / "language.md").read_text().splitlines()[0]
+
+
+def test_a_repository_without_a_language_reference_is_reported_not_skipped(tmp_path):
+    tree = {"truncated": False, "tree": [{"path": "doc/models_library/stdp_synapse.rst", "type": "blob"}]}
+    report = fetch_docs(tmp_path, "v9.0.1", fake(tree=tree))
+    assert report.saved == ["stdp_synapse"] and report.reference == []
+    assert "no language reference" in report.failed["language"]

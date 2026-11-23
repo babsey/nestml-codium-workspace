@@ -239,7 +239,9 @@ Facts that cost time to find out. Read before changing the validator, the API or
   converter, so keep the two in step) and writes `<docs>/models/<name>.md` with a source banner. Folder:
   `$NESTML_DOCS_DIR`, else `docs/` beside the library folder (`~/.local/share/nestml/docs`). At v9.0.1 that is 51
   docs; the 79 other files in that folder (78 PNG, 1 HTML) are not fetched. It also writes `<docs>/language.md`
-  (all of `doc/nestml_language.rst`) and `<docs>/functions.md` (its "Functions" section: user and predefined
+  (all of `doc/nestml_language.rst`; in NESTML 9.0.0 the reference is
+  `doc/nestml_language/nestml_language_concepts.rst`, which the fetcher also looks for, and a repository with neither is
+  reported in `failed`, not skipped) and `<docs>/functions.md` (its "Functions" section: user and predefined
   functions, predefined variables, print; cut out by heading with `extract_section`, so a renamed heading is
   reported in `failed`, not silently empty).
   `sqrt` and `log` are not NESTML functions (use `ln` and `log10`). Same hosts, limits and exit codes
@@ -252,19 +254,29 @@ Facts that cost time to find out. Read before changing the validator, the API or
   are not cached by browsers (no validators). `tests/test_static_files.py`.
 
 ## Language spec (`model/spec/`)
-- `nestml-gen-spec` writes `spec/data/nestml-<version>.json` for the installed NESTML: keywords, blocks, types,
+- `nestml-gen-spec` writes `nestml-<version>.json` for the installed NESTML: keywords, blocks, types,
   operators, predefined functions (parameter and return types; `documented` says whether the docs list them),
   variables and units (base names plus prefixes; `expand_units` gives the names). `--check` compares only what
-  pynestml decides, so it works without the fetched docs or network; run it, and commit the file, after a NESTML
-  upgrade (`tests/test_spec.py` fails on a stale snapshot). The `discrepancies` section lists where pynestml and the
-  docs disagree; pynestml wins. Plan and open steps: `plans/language-spec.md`.
+  pynestml decides, so it works without the fetched docs or network. The `discrepancies` section lists where pynestml
+  and the docs disagree; pynestml wins. Plan and open steps: `plans/language-spec.md`.
+- Where the spec is stored: the output goes to `$NESTML_SPECS_DIR`, else `~/.local/share/nestml/model_specs` (beside
+  `library/` and `docs/`; `--out DIR` names another). It is read from there first and from the snapshots shipped in
+  `model/spec/data/` second; a bad file in the user's folder is passed over, and a NESTML newer than every snapshot gets
+  the newest one there is. So after upgrading NESTML run `nestml-gen-spec` (after `nestml-fetch-docs`, for the
+  descriptions) and restart the server: the spec is read once per process. `--shipped` writes or checks the shipped
+  snapshots instead; only a maintainer does that, and commits them (`tests/test_spec.py` fails on a stale shipped one).
+  The tests never see the user's folder: `tests/conftest.py` points `NESTML_SPECS_DIR` at an empty temporary one.
+- Snapshots shipped: `nestml-9.0.0.json` and `nestml-9.0.1.json` (identical apart from the two version fields). To make
+  one for another NESTML, install it in a scratch venv and point the generator at it, with the docs of the same tag:
+  `nestml-fetch-docs --ref vX --dest D`, then `PYTHONPATH=packages/nestml-codium/src nestml-gen-spec --shipped --python
+  <venv>/bin/python --docs D`. `check-all.sh --matrix` runs the whole suite, including the snapshot check, against the
+  built wheels of both versions, so a missing snapshot fails there.
 - Completion and hover (`model/spec/completions.py`) read the spec, not lists of their own: types, keywords, blocks
   and the literals `true`/`false` with the descriptions of `model/spec/descriptions.py` (the only hand-written text),
   functions (detail is the signature, hover adds the docs' sentence; `pow` is offered and marked as not in the
   docs), the variables `e`, `pi`, `t`, and a short list of SI units (`COMMON_UNITS`, bare and with the prefixes
   `T G M k m u n p f`; matched case-sensitively; 200 names, all checked against the real NESTML in
-  `tests/test_completions.py`). The snapshot used is the installed NESTML's, else the newest shipped. After a NESTML
-  upgrade: `nestml-gen-spec` and commit the file. 
+  `tests/test_completions.py`). The spec used is the installed NESTML's, else the newest there is.
 - The highlighter reads the spec too: `GET /api/vocabulary` (`WorkbenchCore.vocabulary`, built in
   `model/spec/completions.py` from the same spec and unit list as completion) returns `blocks`, `keywords`, `types`,
   `atoms` (`true`, `True`, `false`, `False`: the lexer accepts both spellings, only `true`/`false` are suggested) and

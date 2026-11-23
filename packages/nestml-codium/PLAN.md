@@ -82,7 +82,7 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    exit code) and `pnpm build:check` (the committed editor bundle must match the UI source). Failure paths tested.
    NEXT: the other gaps in `LIMITATIONS.md`.
 17. Language spec: STARTED. Steps 1, 2 and part of 4 of `plans/language-spec.md` are done: `model/spec/` (generator, builder,
-   loader), `nestml-gen-spec [--check]` and the 9.0.1 snapshot. Completion, hover and the highlighter read the spec
+   loader), `nestml-gen-spec [--check]` (output in `~/.local/share/nestml/model_specs`) and the shipped 9.0.0 and 9.0.1 snapshots. Completion, hover and the highlighter read the spec
    (`GET /api/vocabulary`); the MCP server serves it as `nestml://spec[/{section}]`.
 
 Differences from the first plan: the vocabulary is `model/spec/` (generated from NESTML, not a static table),

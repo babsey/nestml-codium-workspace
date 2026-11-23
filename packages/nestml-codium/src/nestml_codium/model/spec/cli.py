@@ -1,4 +1,4 @@
-"""``nestml-gen-spec``: write the spec snapshot of the installed NESTML, or check that the committed one is current."""
+"""``nestml-gen-spec``: write the spec of the installed NESTML to the user's folder, or check that it is current."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from nestml_codium.model.spec.build import SpecError, build_spec, fact_part
-from nestml_codium.model.spec.load import DATA_DIR, snapshot_path, validate_spec
+from nestml_codium.model.spec.load import DATA_DIR, default_specs_dir, snapshot_path, validate_spec
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -19,10 +19,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--docs", type=Path, default=None, help="the folder of the fetched docs (default: the shared one)"
     )
-    parser.add_argument("--out", type=Path, default=DATA_DIR, help=f"snapshot folder (default: {DATA_DIR})")
-    parser.add_argument(
-        "--check", action="store_true", help="write nothing; exit 1 if the snapshot is stale or missing"
+    where = parser.add_mutually_exclusive_group()
+    where.add_argument(
+        "--out", type=Path, default=None, help=f"output folder (default: {default_specs_dir()}, $NESTML_SPECS_DIR)"
     )
+    where.add_argument(
+        "--shipped", action="store_true", help="use the snapshots shipped in the package (for maintainers; committed)"
+    )
+    parser.add_argument("--check", action="store_true", help="write nothing; exit 1 if the file is stale or missing")
     args = parser.parse_args(argv)
     try:
         spec = build_spec(args.python, args.docs)
@@ -33,7 +37,8 @@ def main(argv: list[str] | None = None) -> int:
     if problems:
         print("error: the built spec is not valid: " + "; ".join(problems), file=sys.stderr)
         return 2
-    path = snapshot_path(spec["nestml_version"], args.out)
+    folder = DATA_DIR if args.shipped else (args.out or default_specs_dir())
+    path = snapshot_path(spec["nestml_version"], folder)
     if args.check:
         if not path.is_file():
             print(f"stale: {path} is missing", file=sys.stderr)

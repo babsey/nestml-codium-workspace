@@ -29,7 +29,9 @@ from nestml_codium.knowledge.models_fetch import (
 from nestml_codium.knowledge.rst import rst_to_md
 
 DOCS_PREFIX = "doc/models_library/"
-LANGUAGE_PATH = "doc/nestml_language.rst"
+# where the language reference is, newest layout first: one file up to NESTML 9.0.1 (`doc/nestml_language.rst`), and
+# in 9.0.0 the concepts page of a folder of pages (the same text, so the same headings)
+LANGUAGE_PATHS = ("doc/nestml_language.rst", "doc/nestml_language/nestml_language_concepts.rst")
 REFERENCE_NAMES = ("language", "functions")  # <docs>/language.md, <docs>/functions.md
 FUNCTIONS_HEADING = "Functions"  # the section of the language reference that holds the predefined functions
 MAX_DOCS = 500
@@ -89,23 +91,26 @@ def fetch_docs(dest: Path | None = None, ref: str | None = None, get: Getter = h
             report.failed[name] = str(exc)
             continue
         report.saved.append(name)
-    if LANGUAGE_PATH in remote:
-        _fetch_reference(dest, ref, get, report)
+    language_path = next((p for p in LANGUAGE_PATHS if p in remote), None)
+    if language_path is None:  # said out loud: a silent skip hid the 9.0.0 layout
+        report.failed["language"] = f"no language reference in the repository (looked for {', '.join(LANGUAGE_PATHS)})"
+    else:
+        _fetch_reference(dest, ref, get, report, language_path)
     return report
 
 
-def _fetch_reference(dest: Path, ref: str, get: Getter, report: DocsReport) -> None:
+def _fetch_reference(dest: Path, ref: str, get: Getter, report: DocsReport, language_path: str) -> None:
     """The language reference as ``language.md`` and its section on functions as ``functions.md``."""
     ref_q = quote(ref, safe="")
     try:
-        rst = get(f"https://{RAW_HOST}/{REPO}/{ref_q}/{LANGUAGE_PATH}", MAX_FILE_BYTES).decode("utf-8", "replace")
-        banner = f"> Source: https://github.com/{REPO}/blob/{ref_q}/{LANGUAGE_PATH} · {REPO} {ref}\n\n"
+        rst = get(f"https://{RAW_HOST}/{REPO}/{ref_q}/{language_path}", MAX_FILE_BYTES).decode("utf-8", "replace")
+        banner = f"> Source: https://github.com/{REPO}/blob/{ref_q}/{language_path} · {REPO} {ref}\n\n"
         body = rst_to_md(rst)
         _write_atomic(dest / "language.md", (banner + body).encode("utf-8"))
         report.reference.append("language")
         section = extract_section(body, FUNCTIONS_HEADING)
         if section is None:
-            report.failed["functions"] = f"no '{FUNCTIONS_HEADING}' section in {LANGUAGE_PATH}"
+            report.failed["functions"] = f"no '{FUNCTIONS_HEADING}' section in {language_path}"
             return
         _write_atomic(dest / "functions.md", (banner + section).encode("utf-8"))
         report.reference.append("functions")

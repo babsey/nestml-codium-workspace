@@ -1,15 +1,34 @@
-"""Load and check the committed spec snapshots (``spec/data/nestml-<version>.json``)."""
+"""Load and check the spec snapshots ``nestml-<version>.json``.
+
+Two places are searched, in this order: the user's folder (``default_specs_dir()``, where ``nestml-gen-spec`` writes:
+``$NESTML_SPECS_DIR``, else ``~/.local/share/nestml/model_specs``) and the snapshots shipped in ``data/``. So a NESTML
+that was upgraded after this package was released only needs ``nestml-gen-spec``, not a new release.
+"""
 
 from __future__ import annotations
 
 import importlib.metadata
 import json
+import os
 from pathlib import Path
 
 DATA_DIR = Path(__file__).parent / "data"
 REQUIRED = ("spec_version", "nestml_version", "lexicon", "descriptions", "functions", "variables", "units")
 SECTIONS = ("lexicon", "descriptions", "functions", "variables", "units", "discrepancies")  # what a client may ask for
 LEXICON = ("types", "blocks", "handlers", "keywords", "decorators", "operators", "literals")
+
+
+def default_specs_dir() -> Path:
+    """Where ``nestml-gen-spec`` writes: ``$NESTML_SPECS_DIR``, else ``<data home>/nestml/model_specs``."""
+    env = os.environ.get("NESTML_SPECS_DIR")
+    if env:
+        return Path(env).expanduser()
+    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "nestml" / "model_specs"
+
+
+def spec_dirs() -> list[Path]:
+    """The folders searched for a snapshot, the user's first."""
+    return [default_specs_dir(), DATA_DIR]
 
 
 def snapshot_path(version: str, data_dir: Path | None = None) -> Path:
@@ -49,30 +68,56 @@ def _strings(value: object) -> bool:
     return isinstance(value, list) and all(isinstance(x, str) for x in value)
 
 
-def load_spec(version: str | None = None, data_dir: Path | None = None) -> dict:
-    """The snapshot for ``version`` (default: the installed NESTML); ``ValueError`` when there is none or it is bad."""
-    version = version or installed_version()
-    if version is None:
-        raise ValueError("NESTML is not installed; name a version")
-    path = snapshot_path(version, data_dir)
-    if not path.is_file():
-        raise ValueError(f"no spec snapshot for NESTML {version}; run nestml-gen-spec")
-    spec = json.loads(path.read_text(encoding="utf-8"))
+def _read(path: Path) -> dict:
+    try:
+        spec = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ValueError(f"{path.name} is not JSON: {exc}") from exc
     problems = validate_spec(spec)
     if problems:
         raise ValueError(f"{path.name} is not a valid spec: {'; '.join(problems)}")
     return spec
 
 
+def load_spec(version: str | None = None, data_dir: Path | None = None) -> dict:
+    """The snapshot for ``version`` (default: the installed NESTML); ``ValueError`` when there is none or it is bad.
+
+    With ``data_dir`` only that folder is looked in. Without it the user's folder is tried before the shipped one, and
+    a bad file in the user's folder is passed over (the editor must not break on it), unless no other folder has it.
+    """
+    version = version or installed_version()
+    if version is None:
+        raise ValueError("NESTML is not installed; name a version")
+    errors: list[ValueError] = []
+    for folder in [data_dir] if data_dir else spec_dirs():
+        path = snapshot_path(version, folder)
+        if path.is_file():
+            try:
+                return _read(path)
+            except ValueError as exc:
+                errors.append(exc)
+    if errors:
+        raise errors[0]
+    raise ValueError(f"no spec snapshot for NESTML {version}; run nestml-gen-spec")
+
+
+def available_versions() -> list[str]:
+    """Every version with a snapshot in a searched folder, newest first."""
+    found = {p.stem.removeprefix("nestml-") for d in spec_dirs() for p in d.glob("nestml-*.json")}
+    return sorted(found, key=_version_key, reverse=True)
+
+
 def load_best_spec() -> dict:
-    """The snapshot of the installed NESTML, else the newest shipped (the editor must work on a newer NESTML)."""
+    """The snapshot of the installed NESTML, else the newest one there is (the editor must work on a newer NESTML)."""
     try:
         return load_spec()
-    except ValueError:
-        found = sorted(DATA_DIR.glob("nestml-*.json"), key=lambda p: _version_key(p.stem.removeprefix("nestml-")))
-        if not found:
-            raise
-        return load_spec(found[-1].stem.removeprefix("nestml-"))
+    except ValueError as first:
+        for version in available_versions():
+            try:
+                return load_spec(version)
+            except ValueError:
+                continue
+        raise first
 
 
 def _version_key(version: str) -> tuple:
