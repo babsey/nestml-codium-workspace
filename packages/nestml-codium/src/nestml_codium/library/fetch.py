@@ -59,7 +59,7 @@ def default_library_dir() -> Path:
     env = os.environ.get("NESTML_LIBRARY_DIR")
     if env:
         return Path(env).expanduser()
-    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "nestml-codium" / "library"
+    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "nestml" / "library"
 
 
 def default_ref() -> str:
