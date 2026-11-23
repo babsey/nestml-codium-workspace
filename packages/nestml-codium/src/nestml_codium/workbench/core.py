@@ -132,8 +132,8 @@ class WorkbenchCore:
         return {"name": name, "markdown": read_doc(name, self.docs_dir)}
 
     # -- editor helpers --------------------------------------------------
-    def completions(self, prefix: str) -> list[dict]:
-        return complete(prefix)
+    def completions(self, prefix: str, types: list[str] | None = None) -> list[dict]:
+        return complete(prefix, types=types)
 
     def spec(self, section: str | None = None) -> dict:
         """The language spec of the installed NESTML (see ``model/spec/``), whole or one section of it."""

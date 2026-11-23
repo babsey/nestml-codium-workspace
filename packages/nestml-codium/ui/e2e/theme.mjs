@@ -65,8 +65,11 @@ export async function theme({ browser, server }) {
 
     await page.mouse.move(900, 500);
     await page.keyboard.press("ControlOrMeta+End");
+    // inside the update block, where a statement goes: a long list (at the top of the document only block names fit,
+    // which is one selected row, and there would be no unselected row to measure)
+    await page.keyboard.insertText("        ");
     await page.keyboard.type("s");
-    await page.waitForSelector(".cm-tooltip-autocomplete", { timeout: 15_000 });
+    await page.waitForSelector(".cm-tooltip-autocomplete li:not([aria-selected])", { timeout: 15_000 });
     await expectReadable(
       page,
       scheme,

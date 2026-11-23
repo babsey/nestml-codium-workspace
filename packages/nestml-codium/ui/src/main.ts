@@ -6,11 +6,12 @@ import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, hoverTooltip, keymap, lineNumbers, highlightActiveLine } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { ApiError, Backend, Finding, HttpBackend } from "./api";
+import { allows, categoryOf, contextAt, serverTypes } from "./completion-context";
 import { describeVariable, variableCompletions } from "./declarations";
 import { wordRange } from "./findings-model";
 import { FindingsPanel } from "./findings-panel";
 import { GenerationDialog } from "./generation";
-import { createNestml, nestml, parseVocabulary } from "./nestml-language";
+import { createNestml, FALLBACK, nestml, parseVocabulary, Vocabulary } from "./nestml-language";
 
 const highlight = HighlightStyle.define([
   { tag: t.keyword, color: "var(--tok-keyword)", fontWeight: "600" },
@@ -118,13 +119,25 @@ const checker = linter(
   { delay: 600 },
 );
 
+let vocabulary: Vocabulary = FALLBACK; // the server's (from the language spec) once it has arrived
+
 async function complete(ctx: CompletionContext) {
   const word = ctx.matchBefore(/[A-Za-z_$][\w$]*/);
   if (!word || (word.from === word.to && !ctx.explicit)) return null;
-  const items = await backend.completions(word.text);
-  const own = variableCompletions(ctx.state.doc.toString(), word.text); // the model's variables come first
+  const text = ctx.state.doc.toString();
+  const context = contextAt(text, ctx.pos, vocabulary); // what can come here: a unit, a statement, a type...
+  const anything = ctx.explicit && context.name === "none"; // Ctrl+Space asks for everything where nothing fits
+  if (context.name === "none" && !anything) return null;
+  const own =
+    anything || context.categories.has("local")
+      ? variableCompletions(text, word.text, anything ? undefined : (context.kinds ?? undefined))
+      : [];
   const taken = new Set(own.map((v) => v.label));
-  const language = items.filter((i) => !taken.has(i.label));
+  const types = anything ? undefined : serverTypes(context); // only the kinds that fit, before the server's cap
+  const items = types && types.length === 0 ? [] : await backend.completions(word.text, types);
+  const language = items.filter(
+    (i) => !taken.has(i.label) && (anything || allows(context, categoryOf(i.label, i.type, vocabulary), i.label)),
+  );
   return {
     from: word.from,
     options: [...own, ...language.map((i) => ({ label: i.label, type: i.type, detail: i.detail }))],
@@ -343,7 +356,9 @@ backend
 void backend
   .vocabulary()
   .then((raw) => {
-    const vocabulary = parseVocabulary(raw);
-    if (vocabulary) view.dispatch({ effects: language.reconfigure(createNestml(vocabulary)) });
+    const parsed = parseVocabulary(raw);
+    if (!parsed) return;
+    vocabulary = parsed;
+    view.dispatch({ effects: language.reconfigure(createNestml(parsed)) });
   })
   .catch(() => undefined);

@@ -88,8 +88,13 @@ Things that do not work, or work only partly, as of the first version. Each is v
   through `/api/vocabulary`) and use 200 common SI units (bare and with `T G M k m u n p f`), not all 3775 that
   pynestml accepts (astronomy and cgs units, other prefixes, compound units such as `mV/ms`). Until the server's
   vocabulary arrives, or when it cannot be read, the editor colours with the built-in lists in `nestml-language.ts`.
-- **Completion is prefix matching.** It knows the variables, input ports, kernels and inline expressions the model declares
-  (from the editor text), but not the functions it defines or their arguments.
+- **Completion is prefix matching, and it guesses the context.** It knows the variables, input ports, kernels and
+  inline expressions the model declares (from the editor text), but not the functions it defines or their arguments.
+  What fits the place is read from the line before the cursor and the block it is in, which is found by
+  indentation (`ui/src/completion-context.ts`), not by the grammar: a mis-indented line is read as being in the
+  wrong block (at the model's level it offers block names), an expression continued over several lines is read from
+  its last line only, and where it cannot tell it offers what an expression may contain. Ctrl+Space asks for
+  everything where nothing fits. The arguments of a call such as `convolve(` are not treated specially.
 - **Version history is only a picker.** The header's "Open…" dialog lists saved models and their versions
   (from `/api/history/{id}`). The page does not show diffs between versions, although the API can return them.
 - **"Open…" is for saved models only.** It does not load a `.nestml` file from disk. The unsaved-changes check

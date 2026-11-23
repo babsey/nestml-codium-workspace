@@ -215,6 +215,17 @@ Facts that cost time to find out. Read before changing the validator, the API or
   continues on the next line shows only its first line. Over the 40 library models every `kernel`, `inline` and `<-`
   line is found (806 variables, 110 ports, 52 kernels, 251 inline expressions). `.tip` uses
   `white-space: pre-wrap` for the two lines. Checked in the browser by `pnpm e2e hover`.
+- Completion fits the place (`ui/src/completion-context.ts`, `contextAt`): at the start of a line in the model or at
+  the top only block names; in `state`/`parameters`/`internals`/`input` nothing where a new name is typed, types and
+  units after the name, nothing where `=` is expected, an expression after `=`; after `<-` the signal words; in
+  `output` the signal words; in `equations` a type after `inline NAME`, nothing for the name of an `inline` or
+  `kernel`; inside `onReceive(` only the model's input ports; in a statement or an expression no units, types or
+  block names, except after a number (units and the words `and or step if else`) or after `*` or `/` with a number or
+  a unit on its left; nothing inside a comment, a string or a docstring. Ctrl+Space overrides a "nothing". The roles
+  of a few words the spec does not tell (the signal words, the words that continue an expression) are constants in
+  that module. The editor asks the server only for the kinds that fit: `GET /api/completions?prefix=&types=unit,type`
+  (`complete(prefix, limit, types)`; a bad kind is a 400), so the 50-item cap counts what is kept. Checked by
+  `test/completion-context.test.ts` (20 cases written as snippets with a `|` for the cursor) and `pnpm e2e completion`.
 - Completion of the model's own names: the same scanner (`variableCompletions` in `declarations.ts`) adds the
   declared names that match the typed prefix, case-insensitively, above the language's own words (`boost: 99`); the
   row's detail says what it is (`parameters: ms = 10 ms`, `input: <- spike`, `kernel: = exp(...)`); the type is

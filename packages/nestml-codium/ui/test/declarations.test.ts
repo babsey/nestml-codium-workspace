@@ -72,7 +72,7 @@ describe("declarations", () => {
 describe("variableCompletions", () => {
   it("offers the model's variables for a prefix, with where they are declared", () => {
     expect(variableCompletions(MODEL, "ta")).toEqual([
-      { label: "tau_m", type: "variable", detail: "parameters: ms = 10 ms", boost: 99 },
+      { label: "tau_m", kind: "variable", type: "variable", detail: "parameters: ms = 10 ms", boost: 99 },
     ]);
     expect(variableCompletions(MODEL, "V").map((c) => c.label)).toEqual(["V_m"]);
     expect(variableCompletions(MODEL, "h_")[0].detail).toBe("internals: real = 1 / tau_m");
@@ -149,8 +149,16 @@ describe("input ports, kernels and inline expressions", () => {
 
   it("completes them with a kind-specific type and detail", () => {
     const k = variableCompletions(MODEL, "K_");
-    expect(k).toEqual([{ label: "K_g", type: "function", detail: "kernel: = exp(-t / tau_m)", boost: 99 }]);
+    expect(k).toEqual([
+      { label: "K_g", kind: "kernel", type: "function", detail: "kernel: = exp(-t / tau_m)", boost: 99 },
+    ]);
     expect(variableCompletions(MODEL, "sp")[0]).toMatchObject({ type: "property", detail: "input: <- spike" });
     expect(variableCompletions(MODEL, "I_s")).toHaveLength(2);
+  });
+
+  it("can be limited to some kinds of names, for instance the input ports", () => {
+    const ports = variableCompletions(MODEL, "", new Set(["input"]));
+    expect(ports.map((c) => c.label)).toEqual(["spikes", "I_stim"]);
+    expect(variableCompletions(MODEL, "K", new Set(["input"]))).toEqual([]);
   });
 });

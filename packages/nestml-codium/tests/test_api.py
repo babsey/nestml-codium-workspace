@@ -32,6 +32,18 @@ def test_vocabulary_is_the_spec_and_needs_the_token(client):
     assert "uV" in data["units"] and "True" in data["atoms"]
 
 
+def test_completions_can_be_limited_to_kinds(client):
+    def kinds(query):
+        data = client.get(f"/api/completions?{query}", headers=H).json()["data"]
+        return {i["type"] for i in data}
+
+    assert kinds("prefix=m") >= {"keyword", "function", "unit"}
+    assert kinds("prefix=m&types=unit") == {"unit"}
+    assert kinds("prefix=s&types=type,unit") == {"type", "unit"}
+    bad = client.get("/api/completions?prefix=m&types=nonsense", headers=H)
+    assert bad.status_code == 400 and "types must be a list of" in bad.json()["message"]
+
+
 def test_rejects_bad_host_and_origin(client):
     assert client.get("/api/models", headers={**H, "Host": "evil.com"}).status_code == 403
     assert client.get("/api/models", headers={**H, "Origin": "http://evil.com"}).status_code == 403

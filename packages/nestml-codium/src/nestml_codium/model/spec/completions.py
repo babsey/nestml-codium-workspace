@@ -103,11 +103,14 @@ def _matches(item: dict, prefix: str, lowered: str) -> bool:
     return item["label"].lower().startswith(lowered)
 
 
-def complete(prefix: str, limit: int = 50) -> list[dict]:
+def complete(prefix: str, limit: int = 50, types: list[str] | None = None) -> list[dict]:
+    """Items whose label starts with ``prefix``; ``types`` (some of ``RANK``) keeps only those kinds, before the cap."""
     if not isinstance(prefix, str):
         raise ValueError("prefix must be a string")
+    if types is not None and not (isinstance(types, list) and all(t in RANK for t in types)):
+        raise ValueError(f"types must be a list of: {', '.join(RANK)}")
     p = prefix.lower()
-    found = [i for i in _tables()[0] if _matches(i, prefix, p)]
+    found = [i for i in _tables()[0] if _matches(i, prefix, p) and (types is None or i["type"] in types)]
     found.sort(key=lambda i: (i["label"] != prefix, i["label"].lower() != p, RANK[i["type"]]))  # exact, then by kind
     return found[:limit]
 

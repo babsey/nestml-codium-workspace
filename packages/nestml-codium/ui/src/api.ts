@@ -72,7 +72,7 @@ export interface Backend {
   generation(code: string): Promise<GenerationReport>;
   save(id: string, code: string, baseVersion?: number): Promise<{ id: string; version: number }>;
   environment(): Promise<NestmlEnvironment>;
-  completions(prefix: string): Promise<Completion[]>;
+  completions(prefix: string, types?: string[]): Promise<Completion[]>;
   hover(word: string): Promise<string | null>;
   vocabulary(): Promise<unknown>;
   reportState(state: Record<string, unknown>): Promise<void>;
@@ -127,8 +127,9 @@ export class HttpBackend implements Backend {
   environment() {
     return this.call<NestmlEnvironment>("/api/environment");
   }
-  completions(prefix: string) {
-    return this.call<Completion[]>(`/api/completions?prefix=${encodeURIComponent(prefix)}`);
+  completions(prefix: string, types?: string[]) {
+    const only = types ? `&types=${encodeURIComponent(types.join(","))}` : "";
+    return this.call<Completion[]>(`/api/completions?prefix=${encodeURIComponent(prefix)}${only}`);
   }
   hover(word: string) {
     return this.call<string | null>(`/api/hover?word=${encodeURIComponent(word)}`);

@@ -121,20 +121,27 @@ const COMPLETION_TYPE = { variable: "variable", input: "property", kernel: "func
 
 export interface VariableCompletion {
   label: string;
+  kind: Kind;
   type: (typeof COMPLETION_TYPE)[Kind];
   detail: string;
   boost: number;
 }
 
 /** What the model's own names offer for a typed prefix: the first declaration of a name, in the order of the text. */
-export function variableCompletions(text: string, prefix: string): VariableCompletion[] {
+export function variableCompletions(text: string, prefix: string, kinds?: ReadonlySet<Kind>): VariableCompletion[] {
   const wanted = prefix.toLowerCase();
   const seen = new Set<string>();
   const out: VariableCompletion[] = [];
   for (const d of declarations(text)) {
-    if (seen.has(d.name) || !d.name.toLowerCase().startsWith(wanted)) continue;
+    if (seen.has(d.name) || !d.name.toLowerCase().startsWith(wanted) || (kinds && !kinds.has(d.kind))) continue;
     seen.add(d.name);
-    out.push({ label: d.name, type: COMPLETION_TYPE[d.kind], detail: `${label(d)}: ${rest(d)}`, boost: 99 }); // above the language's words
+    out.push({
+      label: d.name,
+      kind: d.kind,
+      type: COMPLETION_TYPE[d.kind],
+      detail: `${label(d)}: ${rest(d)}`,
+      boost: 99,
+    }); // above the language's words
   }
   return out;
 }

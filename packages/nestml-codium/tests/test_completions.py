@@ -1,5 +1,6 @@
 import re
 
+import pytest
 from nestml_codium.core.findings import has_errors
 from nestml_codium.model.spec import completions
 from nestml_codium.model.spec.completions import complete, hover
@@ -99,3 +100,19 @@ def test_the_highlighter_vocabulary_comes_from_the_same_spec_and_unit_list():
     assert set(vocabulary["units"]) == set(offered("unit"))  # what completion offers is what is coloured
     assert vocabulary["atoms"] == ["true", "True", "false", "False"]  # NESTML's lexer accepts both spellings
     assert [i["label"] for i in complete("tr")] == ["true"]  # but only the written one is suggested
+
+
+def test_types_keep_only_those_kinds_before_the_cap():
+    assert {i["type"] for i in complete("m", types=["unit"])} == {"unit"}
+    assert {i["type"] for i in complete("m", types=["type", "unit"])} == {"unit"}  # no type starts with m
+    assert {i["type"] for i in complete("s", types=["type", "unit"])} == {"type", "unit"}  # string, s, ms...
+    assert [i["label"] for i in complete("", limit=3, types=["type"])] == ["integer", "real", "string"]
+    assert complete("m", types=[]) == []
+    # the cap counts what is kept: the units are not cut off by the keywords and functions before them
+    assert len(complete("", types=["unit"])) == 50 and {i["type"] for i in complete("", types=["unit"])} == {"unit"}
+
+
+@pytest.mark.parametrize("bad", ["unit", ["nonsense"], ["unit", 3]])
+def test_types_must_be_a_list_of_known_kinds(bad):
+    with pytest.raises(ValueError, match="types must be a list of"):
+        complete("m", types=bad)

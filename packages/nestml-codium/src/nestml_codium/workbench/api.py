@@ -111,7 +111,8 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         )
 
     async def completions(request: Request) -> Response:
-        return _ok(core.completions(request.query_params.get("prefix", "")))
+        wanted = request.query_params.get("types")  # "unit,type": only these kinds (the editor asks by context)
+        return _ok(core.completions(request.query_params.get("prefix", ""), wanted.split(",") if wanted else None))
 
     async def vocabulary(request: Request) -> Response:
         return _ok(core.vocabulary())
