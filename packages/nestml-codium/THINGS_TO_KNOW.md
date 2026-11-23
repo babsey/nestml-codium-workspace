@@ -222,7 +222,10 @@ Facts that cost time to find out. Read before changing the validator, the API or
   `doc/models_library/<name>.rst` from the same tree listing, converts it with `library/rst.py` (a copy of nest-codium's
   converter, so keep the two in step) and writes `<docs>/models/<name>.md` with a source banner. Folder:
   `$NESTML_DOCS_DIR`, else `docs/` beside the library folder (`~/.local/share/nestml/docs`). At v9.0.1 that is 51
-  docs; the 79 other files in that folder (78 PNG, 1 HTML) are not fetched. Same hosts, limits and exit codes
+  docs; the 79 other files in that folder (78 PNG, 1 HTML) are not fetched. It also writes `<docs>/language.md`
+  (all of `doc/nestml_language.rst`) and `<docs>/functions.md` (its "Functions" section: user and predefined
+  functions, predefined variables, print; cut out by heading with `extract_section`, so a renamed heading is
+  reported in `failed`, not silently empty). Same hosts, limits and exit codes
   as the model fetch; tests inject a fake downloader (`tests/test_fetch_docs.py`).
 
 ## Conventions in this repo

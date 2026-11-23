@@ -19,7 +19,7 @@ Thin MCP glue over `nestml-codium`, mirroring `nest-mcp-server` in `../nest-mcp-
 - App-only tools (`visibility=["app"]`): `workbench_*`, returning `{ok:true,data}` or
   `{ok:false,kind:"conflict"|"invalid",message}`.
 - Resources: `nestml://models`, `nestml://models/{id}`, `nestml://models/{id}/versions/{n}`,
-  `nestml://docs/...`, `ui://nestml/code-editor.html`.
+  `nestml://docs/models/...`, `ui://nestml/code-editor.html`.
 - Prompts: `write_neuron(description)`, `debug_model(model_id, error)`.
 - `.mcp.json` at the repo root registers `uv run nestml-mcp-server`.
 

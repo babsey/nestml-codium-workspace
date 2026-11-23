@@ -9,6 +9,7 @@ from nestml_codium.workbench.launcher import WorkbenchLauncher
 from nestml_mcp_server import prompt_texts
 from nestml_mcp_server.server_library import register_library
 from nestml_mcp_server.server_models import register_models
+from nestml_mcp_server.server_resources import register_resources
 from nestml_mcp_server.server_workbench import register_workbench
 
 INSTRUCTIONS = """NESTML Codium: write, check and edit NESTML (.nestml) neuron and synapse models.
@@ -19,7 +20,9 @@ NESTML to generate code and finds errors check_code cannot, such as ODE unit mis
 `inconclusive` means the Python target failed, which is common for valid models and is not an error in the model.
 Use search_syntax for keywords, blocks, units and built-ins. fetch_model_library downloads the official NESTML
 models from GitHub once; then browse them with list_library_models / get_library_model and copy one into the
-workspace with import_library_model.
+workspace with import_library_model. fetch_model_docs downloads the model docs and the language reference as
+Markdown; read them as resources: nestml://docs/models, nestml://docs/models/{name}, nestml://docs/functions (the
+predefined functions), nestml://docs/language, nestml://library and nestml://library/{kind}/{name}.
 edit_model opens the browser editor for the user; get_ui_state shows what they are looking at."""
 
 
@@ -30,6 +33,7 @@ def create_server(workspace_dir=None, library_dir=None, getter=None) -> MCPServe
     mcp = MCPServer("nestml", instructions=INSTRUCTIONS)
     register_models(mcp, parts.core)
     register_library(mcp, parts.core)
+    register_resources(mcp, parts.core)
     register_workbench(mcp, parts.core, launcher)
 
     @mcp.prompt()

@@ -17,7 +17,7 @@ def default_workspace_dir() -> Path:
     env = os.environ.get("NESTML_WORKSPACE_DIR")
     if env:
         return Path(env).expanduser()
-    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "nestml-codium" / "models"
+    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "nestml" / "models"
 
 
 @dataclass
@@ -31,7 +31,8 @@ def build_parts(
     python: str | None = None,
     library_dir: Path | None = None,
     getter: Getter = http_get,
+    docs_dir: Path | None = None,
 ) -> Parts:
     workspace = Workspace(workspace_dir or default_workspace_dir())
-    core = WorkbenchCore(workspace, python or os.environ.get("NESTML_PYTHON"), library_dir, getter)
+    core = WorkbenchCore(workspace, python or os.environ.get("NESTML_PYTHON"), library_dir, getter, docs_dir)
     return Parts(core=core, workspace=workspace)

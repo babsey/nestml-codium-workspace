@@ -3,7 +3,7 @@ import json
 import pytest
 from nestml_codium.library import docs_cli
 from nestml_codium.library.fetch import FetchError
-from nestml_codium.library.fetch_docs import default_docs_dir, fetch_docs
+from nestml_codium.library.fetch_docs import default_docs_dir, extract_section, fetch_docs, read_reference
 
 TREE = {
     "truncated": False,
@@ -84,3 +84,31 @@ def test_cli_exit_codes(monkeypatch, tmp_path, capsys):
     assert "2 model docs" in capsys.readouterr().out
     monkeypatch.setattr(docs_cli, "fetch_docs", lambda dest, ref: fetch_docs(dest, "bad ref", fake()))
     assert docs_cli.main(["--dest", str(tmp_path)]) == 1
+
+
+MD = "# T\n\n## Functions\n\n```\n# not a heading\n```\n\n### Sub\n\ntext\n\n## Next\n\nother\n"
+
+
+def test_extract_section_stops_at_the_next_heading_of_its_level_and_ignores_code():
+    section = extract_section(MD, "Functions")
+    assert section.startswith("## Functions") and "# not a heading" in section and "### Sub" in section
+    assert "Next" not in section and "other" not in section
+    assert extract_section(MD, "Missing") is None
+
+
+def test_language_reference_and_functions_are_written(tmp_path):
+    tree = {"truncated": False, "tree": [{"path": "doc/nestml_language.rst", "type": "blob"}]}
+    rst = b"Lang\n====\n\nFunctions\n---------\n\nexp\n\nLoops\n-----\n\nfor\n"
+    report = fetch_docs(tmp_path, "v9.0.1", fake(tree=tree, bodies={"nestml_language.rst": rst}))
+    assert report.reference == ["language", "functions"] and not report.failed
+    assert "for" in read_reference("language", tmp_path)
+    functions = read_reference("functions", tmp_path)
+    assert "exp" in functions and "for" not in functions
+    with pytest.raises(ValueError, match="one of"):
+        read_reference("../x", tmp_path)
+
+
+def test_missing_functions_section_is_reported(tmp_path):
+    tree = {"truncated": False, "tree": [{"path": "doc/nestml_language.rst", "type": "blob"}]}
+    report = fetch_docs(tmp_path, "v9.0.1", fake(tree=tree, bodies={"nestml_language.rst": b"Lang\n====\n\ntext\n"}))
+    assert report.reference == ["language"] and "functions" in report.failed
