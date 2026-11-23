@@ -7,9 +7,9 @@ from nestml_codium.wiring import build_parts
 from nestml_codium.workbench.launcher import WorkbenchLauncher
 
 from nestml_mcp_server import prompt_texts
+from nestml_mcp_server.server_docs import register_docs
 from nestml_mcp_server.server_library import register_library
 from nestml_mcp_server.server_models import register_models
-from nestml_mcp_server.server_resources import register_resources
 from nestml_mcp_server.server_workbench import register_workbench
 
 INSTRUCTIONS = """NESTML Codium: write, check and edit NESTML (.nestml) neuron and synapse models.
@@ -33,7 +33,7 @@ def create_server(workspace_dir=None, library_dir=None, getter=None) -> MCPServe
     mcp = MCPServer("nestml", instructions=INSTRUCTIONS)
     register_models(mcp, parts.core)
     register_library(mcp, parts.core)
-    register_resources(mcp, parts.core)
+    register_docs(mcp, parts.core)
     register_workbench(mcp, parts.core, launcher)
 
     @mcp.prompt()

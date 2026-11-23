@@ -225,7 +225,11 @@ Facts that cost time to find out. Read before changing the validator, the API or
   docs; the 79 other files in that folder (78 PNG, 1 HTML) are not fetched. It also writes `<docs>/language.md`
   (all of `doc/nestml_language.rst`) and `<docs>/functions.md` (its "Functions" section: user and predefined
   functions, predefined variables, print; cut out by heading with `extract_section`, so a renamed heading is
-  reported in `failed`, not silently empty). Same hosts, limits and exit codes
+  reported in `failed`, not silently empty).
+  The editor's completion and hover list of functions (`knowledge/completions.py`, `FUNCTIONS`) is the table of
+  `functions.md`: `tests/test_knowledge.py` checks each name against the real NESTML, and against the fetched docs
+  when they exist (skipped otherwise), so run `nestml-fetch-docs` after a NESTML upgrade. `sqrt` and `log` are not
+  NESTML functions (use `ln` and `log10`). Same hosts, limits and exit codes
   as the model fetch; tests inject a fake downloader (`tests/test_fetch_docs.py`).
 
 ## Conventions in this repo

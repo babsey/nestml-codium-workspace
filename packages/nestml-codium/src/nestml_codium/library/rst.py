@@ -120,6 +120,32 @@ def _csv_table(arg: str, body: list[str]) -> list[str]:
     return out + [_md_row(pad(r)) for r in parsed] + [""]
 
 
+def _list_table(arg: str, body: list[str]) -> list[str]:
+    """``.. list-table::`` (``* - cell`` rows, ``- cell`` columns) -> Markdown table; ``:header-rows:`` is honoured."""
+    header_rows = 0
+    rows: list[list[str]] = []
+    for line in body:
+        opt = re.match(r"^\s*:([\w-]+):\s*(.*)$", line)
+        if opt:
+            if opt.group(1) == "header-rows" and opt.group(2).strip().isdigit():
+                header_rows = int(opt.group(2))
+        elif re.match(r"^\*\s+-(\s|$)", line):
+            rows.append([line[line.index("-") + 1 :].strip()])
+        elif rows and re.match(r"^\s+-(\s|$)", line):
+            rows[-1].append(line.strip()[1:].strip())
+        elif rows and line.strip():
+            rows[-1][-1] = f"{rows[-1][-1]} {line.strip()}".strip()
+    width = max((len(r) for r in rows), default=0)
+    if not width:
+        return []
+    pad = lambda r: [*r, *[""] * (width - len(r))]  # noqa: E731
+    header = pad(rows[0]) if header_rows else [""] * width
+    rest = rows[header_rows:] if header_rows else rows
+    out = [f"**{inline(arg)}**", ""] if arg else []
+    out += [_md_row(header), "|" + "|".join(" --- " for _ in range(width)) + "|"]
+    return out + [_md_row(pad(r)) for r in rest] + [""]
+
+
 def rst_to_md(text: str, base_level: int = 1) -> str:
     lines = text.expandtabs(4).splitlines()
     out: list[str] = []
@@ -150,6 +176,9 @@ def rst_to_md(text: str, base_level: int = 1) -> str:
             body = _dedent(body)
             if name == "csv-table":
                 out += _csv_table(arg, body)
+                continue
+            if name == "list-table":
+                out += _list_table(arg, body)
                 continue
             body = [b for b in body if not _OPTION.match(b)]
             if name == "math":

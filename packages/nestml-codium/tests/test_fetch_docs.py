@@ -112,3 +112,17 @@ def test_missing_functions_section_is_reported(tmp_path):
     tree = {"truncated": False, "tree": [{"path": "doc/nestml_language.rst", "type": "blob"}]}
     report = fetch_docs(tmp_path, "v9.0.1", fake(tree=tree, bodies={"nestml_language.rst": b"Lang\n====\n\ntext\n"}))
     assert report.reference == ["language"] and "functions" in report.failed
+
+
+def test_list_table_becomes_a_markdown_table():
+    from nestml_codium.library.rst import rst_to_md
+
+    rst = (
+        "Intro\n\n.. list-table::\n   :header-rows: 1\n\n   * - Name\n     - Parameters\n     - Description\n"
+        "   * - `min`\n     - x, y\n     - Returns the minimum\n       of x and y.\n"
+        "   * - `resolution`\n     -\n     - The time step.\n"
+    )
+    lines = rst_to_md(rst).splitlines()
+    assert "| Name | Parameters | Description |" in lines and "| --- | --- | --- |" in lines
+    assert "| `min` | x, y | Returns the minimum of x and y. |" in lines
+    assert "| `resolution` |  | The time step. |" in lines
