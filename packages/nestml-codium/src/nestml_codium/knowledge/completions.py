@@ -78,17 +78,26 @@ FUNCTIONS = {
     "timestep": "`timestep()`: in the update block, the current time step in ms.",
 }
 
+# Predefined variables and constants ("Predefined variables and constants" in the language reference). `inf` is
+# in KEYWORDS: the lexer treats it as a literal.
+VARIABLES = {
+    "t": ("variable", "The current simulation time (read only)."),
+    "e": ("constant", "Euler's constant (2.718...)."),
+    "pi": ("constant", "pi (3.14159...)."),
+}
+
 
 def _all() -> list[dict]:
     items = [{"label": t, "type": "type", "detail": "built-in type"} for t in TYPES]
     items += [{"label": k, "type": "keyword", "detail": d} for k, d in {**BLOCKS, **KEYWORDS}.items()]
     items += [{"label": u, "type": "unit", "detail": "physical unit"} for u in UNITS]
     items += [{"label": f, "type": "function", "detail": d} for f, d in FUNCTIONS.items()]
+    items += [{"label": v, "type": kind, "detail": d} for v, (kind, d) in VARIABLES.items()]
     return items
 
 
 _ITEMS = _all()
-_HOVER = {**BLOCKS, **KEYWORDS, **FUNCTIONS}
+_HOVER = {**BLOCKS, **KEYWORDS, **FUNCTIONS, **{v: d for v, (_, d) in VARIABLES.items()}}
 
 
 def complete(prefix: str, limit: int = 50) -> list[dict]:
