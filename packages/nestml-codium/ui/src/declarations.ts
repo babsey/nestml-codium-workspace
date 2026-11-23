@@ -72,3 +72,24 @@ export function describeVariable(text: string, name: string): string | null {
   const head = `${d.block}: ${d.name} ${d.type}${d.value ? ` = ${d.value}` : ""}`;
   return d.comment ? `${head}\n${d.comment}` : head;
 }
+
+export interface VariableCompletion {
+  label: string;
+  type: "variable";
+  detail: string;
+  boost: number;
+}
+
+/** What the model's own variables offer for a typed prefix: first declaration of a name, in the order of the text. */
+export function variableCompletions(text: string, prefix: string): VariableCompletion[] {
+  const wanted = prefix.toLowerCase();
+  const seen = new Set<string>();
+  const out: VariableCompletion[] = [];
+  for (const d of declarations(text)) {
+    if (seen.has(d.name) || !d.name.toLowerCase().startsWith(wanted)) continue;
+    seen.add(d.name);
+    const detail = `${d.block}: ${d.type}${d.value ? ` = ${d.value}` : ""}`;
+    out.push({ label: d.name, type: "variable", detail, boost: 99 }); // above the language's own words
+  }
+  return out;
+}

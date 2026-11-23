@@ -6,7 +6,7 @@ import { EditorState } from "@codemirror/state";
 import { EditorView, hoverTooltip, keymap, lineNumbers, highlightActiveLine } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { ApiError, Backend, Finding, HttpBackend } from "./api";
-import { describeVariable } from "./declarations";
+import { describeVariable, variableCompletions } from "./declarations";
 import { wordRange } from "./findings-model";
 import { FindingsPanel } from "./findings-panel";
 import { GenerationDialog } from "./generation";
@@ -122,7 +122,13 @@ async function complete(ctx: CompletionContext) {
   const word = ctx.matchBefore(/[A-Za-z_$][\w$]*/);
   if (!word || (word.from === word.to && !ctx.explicit)) return null;
   const items = await backend.completions(word.text);
-  return { from: word.from, options: items.map((i) => ({ label: i.label, type: i.type, detail: i.detail })) };
+  const own = variableCompletions(ctx.state.doc.toString(), word.text); // the model's variables come first
+  const taken = new Set(own.map((v) => v.label));
+  const language = items.filter((i) => !taken.has(i.label));
+  return {
+    from: word.from,
+    options: [...own, ...language.map((i) => ({ label: i.label, type: i.type, detail: i.detail }))],
+  };
 }
 
 const hover = hoverTooltip(async (view, pos) => {

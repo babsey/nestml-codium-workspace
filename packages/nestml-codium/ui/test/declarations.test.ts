@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { declarations, describeVariable } from "../src/declarations";
+import { declarations, describeVariable, variableCompletions } from "../src/declarations";
 
 const MODEL = `model m:
     state:
@@ -56,5 +56,27 @@ describe("declarations", () => {
   it("handles a declaration without a value and a vector", () => {
     const text = "model m:\n    state:\n        v[3] real\n";
     expect(describeVariable(text, "v")).toBe("state: v real");
+  });
+});
+
+describe("variableCompletions", () => {
+  it("offers the model's variables for a prefix, with where they are declared", () => {
+    expect(variableCompletions(MODEL, "ta")).toEqual([
+      { label: "tau_m", type: "variable", detail: "parameters: ms = 10 ms", boost: 99 },
+    ]);
+    expect(variableCompletions(MODEL, "V").map((c) => c.label)).toEqual(["V_m"]);
+    expect(variableCompletions(MODEL, "h_")[0].detail).toBe("internals: real = 1 / tau_m");
+  });
+
+  it("matches without regard to case, lists a name once and offers nothing for an unknown prefix", () => {
+    expect(variableCompletions(MODEL, "v_M").map((c) => c.label)).toEqual(["V_m"]);
+    const twice = "model m:\n    state:\n        x real = 1\n    parameters:\n        x real = 2\n";
+    expect(variableCompletions(twice, "x")).toHaveLength(1);
+    expect(variableCompletions(MODEL, "zzz")).toEqual([]);
+    expect(variableCompletions("", "a")).toEqual([]);
+  });
+
+  it("offers every variable for an empty prefix", () => {
+    expect(variableCompletions(MODEL, "").map((c) => c.label)).toEqual(["V_m", "r", "tau_m", "a", "b", "h_x"]);
   });
 });

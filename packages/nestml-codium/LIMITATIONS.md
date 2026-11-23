@@ -86,8 +86,8 @@ Things that do not work, or work only partly, as of the first version. Each is v
   and unit sets in `ui/src/nestml-language.ts` are still copies; nothing keeps them in sync with the spec.
   Completion offers 200 common SI units (bare and with `T G M k m u n p f`), not all 3775 that pynestml accepts
   (astronomy and cgs units, other prefixes, compound units such as `mV/ms`).
-- **Completion is prefix matching on a fixed list.** It does not know the variables, ports or functions
-  defined in the model being edited.
+- **Completion is prefix matching.** It knows the variables the model declares in `state`, `parameters` and
+  `internals` (from the editor text), but not its input ports, kernels, inline expressions or functions.
 - **Version history is only a picker.** The header's "Open…" dialog lists saved models and their versions
   (from `/api/history/{id}`). The page does not show diffs between versions, although the API can return them.
 - **"Open…" is for saved models only.** It does not load a `.nestml` file from disk. The unsaved-changes check

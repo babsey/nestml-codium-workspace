@@ -204,6 +204,11 @@ Facts that cost time to find out. Read before changing the validator, the API or
   keyword and function docs, which cannot clash because those names are reserved. Not covered: `inline`, `kernel`
   and the variables of function arguments; a multi-line declaration shows only its first line. `.tip` uses
   `white-space: pre-wrap` for the two lines. Checked in the browser by `pnpm e2e hover`.
+- Completion of the model's own variables: the same scanner (`variableCompletions` in `declarations.ts`) adds the
+  declared names that match the typed prefix, case-insensitively, above the language's own words (`boost: 99`); the
+  row's detail says where it is declared (`parameters: ms = 10 ms`). Local, no server call; a name declared twice is
+  listed once. Checked by `pnpm e2e completion`. A hard reload (Ctrl+Shift+R) is needed after a rebuild: the
+  server sends no cache headers for `app.js`, so a tab opened earlier can keep running the old bundle.
 
 ## Model library (fetch from GitHub)
 - `library/fetch.py` reads the file list of `nest/nestml` with one call to the GitHub trees API
