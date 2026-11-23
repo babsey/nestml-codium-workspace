@@ -197,6 +197,13 @@ Facts that cost time to find out. Read before changing the validator, the API or
 - Findings are rendered with `textContent`, never as HTML, so model text and messages cannot inject markup.
 - The CodeMirror `tokenTable` maps our `unit` and `derivative` token names to highlight tags; renaming a
   token in `nestml-language.ts` also means updating the table and the highlight style in `main.ts`.
+- Variable tooltips: hovering a name that a `state`, `parameters` or `internals` block declares shows the
+  declaration (`parameters: tau_m ms = 10 ms`) and its comment (trailing, or the `#` lines right above), also where the
+  name is used in `equations`, `update` and so on. `ui/src/declarations.ts` reads the editor text (so unsaved edits count and
+  there is no server call); it only reports what is written, never a computed value. It comes before the static
+  keyword and function docs, which cannot clash because those names are reserved. Not covered: `inline`, `kernel`
+  and the variables of function arguments; a multi-line declaration shows only its first line. `.tip` uses
+  `white-space: pre-wrap` for the two lines. Checked in the browser by `pnpm e2e hover`.
 
 ## Model library (fetch from GitHub)
 - `library/fetch.py` reads the file list of `nest/nestml` with one call to the GitHub trees API

@@ -6,6 +6,7 @@ import { EditorState } from "@codemirror/state";
 import { EditorView, hoverTooltip, keymap, lineNumbers, highlightActiveLine } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { ApiError, Backend, Finding, HttpBackend } from "./api";
+import { describeVariable } from "./declarations";
 import { wordRange } from "./findings-model";
 import { FindingsPanel } from "./findings-panel";
 import { GenerationDialog } from "./generation";
@@ -127,7 +128,8 @@ async function complete(ctx: CompletionContext) {
 const hover = hoverTooltip(async (view, pos) => {
   const w = view.state.wordAt(pos);
   if (!w) return null;
-  const doc = await backend.hover(view.state.sliceDoc(w.from, w.to));
+  const word = view.state.sliceDoc(w.from, w.to);
+  const doc = describeVariable(view.state.doc.toString(), word) ?? (await backend.hover(word));
   if (!doc) return null;
   return {
     pos: w.from,
