@@ -239,6 +239,14 @@ Facts that cost time to find out. Read before changing the validator, the API or
   NESTML functions (use `ln` and `log10`). Same hosts, limits and exit codes
   as the model fetch; tests inject a fake downloader (`tests/test_fetch_docs.py`).
 
+## Language spec (`spec/`)
+- `nestml-gen-spec` writes `spec/data/nestml-<version>.json` for the installed NESTML: keywords, blocks, types,
+  operators, predefined functions (parameter and return types; `documented` says whether the docs list them),
+  variables and units (base names plus prefixes; `expand_units` gives the names). `--check` compares only what
+  pynestml decides, so it works without the fetched docs or network; run it, and commit the file, after a NESTML
+  upgrade (`tests/test_spec.py` fails on a stale snapshot). The `discrepancies` section lists where pynestml and the
+  docs disagree; pynestml wins. Plan and open steps: `plans/language-spec.md`. Nothing reads the spec yet.
+
 ## Conventions in this repo
 - Lines at most 120 characters, source files under 400 lines (a test enforces the file size).
 - The engine package must never import `mcp` or `nestml_mcp_server` (a test enforces it).

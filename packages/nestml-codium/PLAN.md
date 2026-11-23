@@ -1,6 +1,6 @@
 # nestml-codium: plan
 
-Engine and web editor for NESTML (`.nestml`). Mirrors `nest-codium` in `../nest-mcp-server_v2`.
+Engine and web editor for NESTML (`.nestml`). Mirrors `nest-codium` in `../nest-codium-workspace`.
 Never imports `mcp` (enforced by a boundary test). Source files stay under 400 lines, lines under 120 chars.
 
 ## Decisions
@@ -81,6 +81,8 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
 16. One command for every check: DONE. `packages/nestml-codium/scripts/check-all.sh [--e2e] [--matrix] [--all]` (all steps run, summary,
    exit code) and `pnpm build:check` (the committed editor bundle must match the UI source). Failure paths tested.
    NEXT: the other gaps in `LIMITATIONS.md`.
+17. Language spec: STARTED. Steps 1 and 2 of `plans/language-spec.md` are done: `spec/` (generator, builder,
+   loader), `nestml-gen-spec [--check]` and the 9.0.1 snapshot; the consumers are not switched yet.
 
 Differences from the first plan: `knowledge/` is a static vocabulary only (no docs fetching), `generate/` is
 not built, the API has no `/api/history` diff view in the UI, and `Backend` has only the HTTP implementation.

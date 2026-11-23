@@ -6,7 +6,8 @@ Engine, HTTP API and browser editor. The root `CLAUDE.md` has the commands and w
 - `core/` - findings shape, versioned `Workspace` (atomic saves via temp file + `os.link`, `base_version` conflicts).
 - `validate/` - `warm.py` (long-lived worker, JSON lines, SHA-256 cache), `worker.py`, `generation.py` + `generate_worker.py` (code-generation check, `python_standalone` target).
 - `workbench/` - `core.py` (`WorkbenchCore`, the one place logic lives), `api.py` (Starlette routes), `environment.py`, `static/` (committed UI build).
-- `library/` - fetch of `nest/nestml` models (GitHub hosts allowlisted, `.nestml` files only).
+- `library/` - fetch of `nest/nestml` models and docs (GitHub hosts allowlisted, `.nestml` and `.rst` files only).
+- `spec/` - the language spec: `generate.py` (runs in the NESTML interpreter), `build.py`, `load.py`, `data/` snapshots; plan in `plans/language-spec.md`.
 - `ui/` - TypeScript source, vitest tests in `test/`, Playwright browser tests in `e2e/`.
 
 ## Rules
