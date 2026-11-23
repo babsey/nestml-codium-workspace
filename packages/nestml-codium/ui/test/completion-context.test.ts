@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allows, categoryOf, contextAt, serverTypes } from "../src/completion-context";
+import { allows, categoryOf, contextAt, serverTypes, unitCanStandAt } from "../src/completion-context";
 import { FALLBACK } from "../src/nestml-language";
 
 /** The context at the `|` of a snippet. */
@@ -179,5 +179,28 @@ describe("categories", () => {
     expect(serverTypes(at(`${MODEL}    |`))).toEqual(["keyword"]);
     expect(serverTypes(at(`${MODEL}    onReceive(|`))).toEqual([]); // the model's own ports only: no server call
     expect(serverTypes(at(`${STATE}        |`))).toEqual([]);
+  });
+});
+
+describe("where a unit can stand", () => {
+  /** The word after the `|` is the one hovered: can a unit stand where it starts? */
+  const unitAt = (snippet: string) => {
+    const pos = snippet.indexOf("|");
+    return unitCanStandAt(snippet.replace("|", ""), pos, FALLBACK);
+  };
+
+  it("is true as a declaration's type, after a number and after `*` or `/` with a number or a unit before", () => {
+    expect(unitAt(`${STATE}        V_m |mV = -70 mV`)).toBe(true);
+    expect(unitAt(`${STATE}        V_m mV = -70 |mV`)).toBe(true);
+    expect(unitAt(`${UPDATE}        x = 1 / |s`)).toBe(true);
+    expect(unitAt(`${UPDATE}        x = 5 mV / |ms`)).toBe(true);
+    expect(unitAt(`${UPDATE}        x = (3 |ms)`)).toBe(true);
+  });
+
+  it("is false for a name in a statement and inside a comment", () => {
+    expect(unitAt(`${UPDATE}        C = |C + 1`)).toBe(false);
+    expect(unitAt(`${UPDATE}        x = y * |s`)).toBe(false);
+    expect(unitAt(`${UPDATE}        x = 1  # a |mV comment`)).toBe(false);
+    expect(unitAt(`${INPUT}        |spikes <- spike`)).toBe(false);
   });
 });

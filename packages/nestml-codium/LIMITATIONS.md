@@ -88,6 +88,9 @@ Things that do not work, or work only partly, as of the first version. Each is v
   through `/api/vocabulary`) and use 200 common SI units (bare and with `T G M k m u n p f`), not all 3775 that
   pynestml accepts (astronomy and cgs units, other prefixes, compound units such as `mV/ms`). Until the server's
   vocabulary arrives, or when it cannot be read, the editor colours with the built-in lists in `nestml-language.ts`.
+- **Unit tooltips cover the 200 offered units only** (the common SI ones, bare and with `T G M k m u n p f`), and say
+  what a unit measures, not its full name: the spec has no names such as "volt". Another unit that NESTML knows (`AU`,
+  `Gal`) gets none, and a unit used where the context rule does not see one (`x * s`, no number before) gets none.
 - **Completion is prefix matching, and it guesses the context.** It knows the variables, input ports, kernels and
   inline expressions the model declares (from the editor text), but not the functions it defines or their arguments.
   What fits the place is read from the line before the cursor and the block it is in, which is found by

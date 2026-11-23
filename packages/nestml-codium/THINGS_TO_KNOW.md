@@ -215,6 +215,15 @@ Facts that cost time to find out. Read before changing the validator, the API or
   continues on the next line shows only its first line. Over the 40 library models every `kernel`, `inline` and `<-`
   line is found (806 variables, 110 ports, 52 kernels, 251 inline expressions). `.tip` uses
   `white-space: pre-wrap` for the two lines. Checked in the browser by `pnpm e2e hover`.
+- Unit tooltips: hovering one of the offered units shows what it measures and, with a prefix, how it relates to its
+  base: `` `mV` = 10^-3 V: a unit of electrical potential``, `` `Hz`: a unit of frequency``. The text is built in
+  `model/spec/completions.py` (`_unit_text`) from the spec's `units.dimensions` (where `/` separates several
+  quantities, shown with commas) and `units.prefixes`; the spec has no full names ("volt"), so there are none. It is
+  served by the same `GET /api/hover` as the other words, and a word with another meaning (`min`, `state`) keeps its
+  own text. The page asks for a unit's text only where a unit can stand (`unitCanStandAt`: as a declaration's type,
+  after a number, after `*` or `/` with a number or unit before), so `C` in `w = C` is a variable and has no
+  tooltip; a name the model declares itself comes first. Checked by `test_completions.py`, the unit tests of
+  `completion-context.test.ts` and `pnpm e2e hover`.
 - Completion fits the place (`ui/src/completion-context.ts`, `contextAt`): at the start of a line in the model or at
   the top only block names; in `state`/`parameters`/`internals`/`input` nothing where a new name is typed, types and
   units after the name, nothing where `=` is expected, an expression after `=`; after `<-` the signal words; in

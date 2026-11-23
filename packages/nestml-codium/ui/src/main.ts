@@ -6,7 +6,7 @@ import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, hoverTooltip, keymap, lineNumbers, highlightActiveLine } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { ApiError, Backend, Finding, HttpBackend } from "./api";
-import { allows, categoryOf, contextAt, serverTypes } from "./completion-context";
+import { allows, categoryOf, contextAt, serverTypes, unitCanStandAt } from "./completion-context";
 import { describeVariable, variableCompletions } from "./declarations";
 import { wordRange } from "./findings-model";
 import { FindingsPanel } from "./findings-panel";
@@ -148,7 +148,11 @@ const hover = hoverTooltip(async (view, pos) => {
   const w = view.state.wordAt(pos);
   if (!w) return null;
   const word = view.state.sliceDoc(w.from, w.to);
-  const doc = describeVariable(view.state.doc.toString(), word) ?? (await backend.hover(word));
+  const text = view.state.doc.toString();
+  const own = describeVariable(text, word); // the model's own name first
+  // `C = 2` is a variable, not coulomb: a unit's name says nothing where no unit can stand
+  if (!own && vocabulary.units.includes(word) && !unitCanStandAt(text, w.from, vocabulary)) return null;
+  const doc = own ?? (await backend.hover(word));
   if (!doc) return null;
   return {
     pos: w.from,

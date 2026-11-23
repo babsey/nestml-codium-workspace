@@ -116,3 +116,21 @@ def test_types_keep_only_those_kinds_before_the_cap():
 def test_types_must_be_a_list_of_known_kinds(bad):
     with pytest.raises(ValueError, match="types must be a list of"):
         complete("m", types=bad)
+
+
+def test_a_unit_says_what_it_measures_and_how_a_prefix_relates_to_its_base():
+    assert hover("V") == "`V`: a unit of electrical potential"
+    assert hover("mV") == "`mV` = 10^-3 V: a unit of electrical potential"
+    assert hover("uV") == "`uV` = 10^-6 V: a unit of electrical potential"
+    assert hover("kg") == "`kg` = 10^3 g: a unit of mass"
+    assert hover("Mohm").startswith("`Mohm` = 10^6 ohm: a unit of electrical")
+    assert hover("J") == "`J`: a unit of energy, torque, work"  # the spec's "energy/torque/work"
+
+
+def test_every_offered_unit_has_a_one_line_tooltip_and_a_name_with_another_meaning_keeps_it():
+    for unit in offered("unit"):
+        text = hover(unit)
+        assert text and text.startswith(f"`{unit}`") and "\n" not in text and "a unit of" in text, unit
+    assert hover("AU") is None  # a unit NESTML knows but completion does not offer
+    assert hover("min").startswith("`min(x, y)`")  # the function, not the unit `min` of minutes
+    assert hover("state").startswith("`state:`")

@@ -162,3 +162,8 @@ export function serverTypes(context: Context): string[] {
   if (context.words.size > 0) wanted.add("keyword");
   return [...wanted];
 }
+
+/** Can a unit stand at `pos` (after a number, as a declaration's type, after `*` or `/`)? Then a unit name there is a unit. */
+export function unitCanStandAt(text: string, pos: number, vocabulary: Vocabulary): boolean {
+  return contextAt(text, pos, vocabulary).categories.has("unit");
+}

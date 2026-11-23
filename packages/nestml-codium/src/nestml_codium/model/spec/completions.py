@@ -64,16 +64,30 @@ def vocabulary() -> dict:
     }
 
 
-def _unit_names(units: dict) -> list[str]:
-    names = []
+def _units(units: dict) -> list[tuple[str, str, str | None]]:
+    """The units offered, as ``(name, base, prefix)``: each common base bare, then with the common prefixes it has."""
+    out = []
     for base in COMMON_UNITS:
         if base not in units["prefixed"] and base not in units["base"]:
             continue  # this NESTML does not know it
         prefixes = units["prefixed"].get(base, [])
         available = set(units["prefixes"][FULL_SET] if prefixes == FULL_SET else prefixes)
-        names.append(base)
-        names += [p + base for p in COMMON_PREFIXES if p in available]
-    return names
+        out.append((base, base, None))
+        out += [(p + base, base, p) for p in COMMON_PREFIXES if p in available]
+    return out
+
+
+def _unit_names(units: dict) -> list[str]:
+    return [name for name, _, _ in _units(units)]
+
+
+def _unit_text(name: str, base: str, prefix: str | None, units: dict) -> str:
+    """What a unit is, as far as the spec knows: what it measures and, with a prefix, how it relates to its base."""
+    dimension = units["dimensions"].get(base)
+    measures = f": a unit of {dimension.replace('/', ', ')}" if dimension else ""
+    if prefix is None:
+        return f"`{name}`{measures}" if measures else f"`{name}`: a unit"
+    return f"`{name}` = 10^{units['prefixes'][prefix]} {base}{measures}"
 
 
 @lru_cache(maxsize=1)
@@ -93,7 +107,9 @@ def _tables() -> tuple[list[dict], dict[str, str]]:
         text = f"{name} {v['type']}" + (f": {v['description']}" if v.get("description") else "")
         items.append({"label": name, "type": "variable", "detail": text})
         hover[name] = text
-    items += [{"label": u, "type": "unit", "detail": "physical unit"} for u in _unit_names(spec["units"])]
+    for name, base, prefix in _units(spec["units"]):
+        items.append({"label": name, "type": "unit", "detail": "physical unit"})
+        hover.setdefault(name, _unit_text(name, base, prefix, spec["units"]))  # a word with another meaning keeps it
     return items, hover
 
 
