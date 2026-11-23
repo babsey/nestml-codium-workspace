@@ -3,8 +3,8 @@
 uv workspace: `packages/nestml-codium` (engine, HTTP API, CodeMirror UI) and `packages/nestml-mcp-server` (stdio MCP).
 
 ## Commands (run from anywhere)
-- `packages/nestml-codium/scripts/check-all.sh` - lint, format, pytest, UI checks, bundle freshness (~55 s). Run before every commit.
-- `check-all.sh --e2e` - adds the real-browser tests (~25 s); `--matrix` tests NESTML 9.0.0 and 9.0.1 from built wheels; `--all` does everything (~3.3 min).
+- `make check-all` (from the repo root; the script itself runs from anywhere: `packages/nestml-codium/scripts/check-all.sh`) - lint, format, pytest, UI checks, bundle freshness (~55 s). Run before every commit.
+- `check-all.sh --e2e` - adds the real-browser tests (~25 s); `--matrix` tests NESTML 9.0.0 and 9.0.1 from built wheels; `--all` does everything (~4 min). With make: `make check-all ARGS=--e2e`.
 - UI work in `packages/nestml-codium/ui`: `pnpm check` (types and unit tests), `pnpm build`, `pnpm e2e [dialogs|completion|findings|generation|highlight|hover|static|theme]`.
 
 ## Gotchas
