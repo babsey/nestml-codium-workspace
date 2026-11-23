@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote
 
-from nestml_codium.library.fetch import (
+from nestml_codium.knowledge.models_fetch import (
     MAX_FILE_BYTES,
     RAW_HOST,
     REPO,
@@ -26,7 +26,7 @@ from nestml_codium.library.fetch import (
     http_get,
     list_remote_tree,
 )
-from nestml_codium.library.rst import rst_to_md
+from nestml_codium.knowledge.rst import rst_to_md
 
 DOCS_PREFIX = "doc/models_library/"
 LANGUAGE_PATH = "doc/nestml_language.rst"

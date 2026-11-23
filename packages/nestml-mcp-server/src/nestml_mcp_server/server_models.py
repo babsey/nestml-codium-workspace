@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from mcp.server.mcpserver import MCPServer
-from nestml_codium.knowledge.completions import complete, hover
+from nestml_codium.model.spec.completions import complete, hover
 from nestml_codium.workbench.core import WorkbenchCore
 
 from nestml_mcp_server.guards import resource_guard, tool_guard

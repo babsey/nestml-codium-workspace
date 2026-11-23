@@ -4,9 +4,9 @@ import threading
 import time
 
 import pytest
-from nestml_codium.validate.checker import check_code
-from nestml_codium.validate.generate_worker import classify
-from nestml_codium.validate.generation import GenerationChecker
+from nestml_codium.model.validate.checker import check_code
+from nestml_codium.model.validate.generate_worker import classify
+from nestml_codium.model.validate.generation import GenerationChecker
 
 FINE = "model fine:\n    state:\n        V_m mV = -70 mV\n    parameters:\n        tau_m ms = 10 ms\n"
 FINE += "    equations:\n        V_m' = -V_m / tau_m\n    update:\n        integrate_odes()\n"

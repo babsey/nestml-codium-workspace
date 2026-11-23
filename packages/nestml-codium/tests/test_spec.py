@@ -1,10 +1,10 @@
 import json
 
 import pytest
-from nestml_codium.spec import cli
-from nestml_codium.spec.build import SpecError, fact_part, merge, parse_docs, run_generator
-from nestml_codium.spec.generate import expand_units
-from nestml_codium.spec.load import installed_version, load_spec, snapshot_path, validate_spec
+from nestml_codium.model.spec import cli
+from nestml_codium.model.spec.build import SpecError, fact_part, merge, parse_docs, run_generator
+from nestml_codium.model.spec.generate import expand_units
+from nestml_codium.model.spec.load import installed_version, load_spec, snapshot_path, validate_spec
 
 DOCS = """> Source: https://example/doc.rst · nest/nestml v9.0.1
 

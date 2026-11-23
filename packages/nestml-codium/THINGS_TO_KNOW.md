@@ -5,15 +5,15 @@ Facts that cost time to find out. Read before changing the validator, the API or
 ## pynestml
 - **Initialise predefined symbols first.** Call `init_predefined()` (units, types, functions, variables) and
   `SymbolTable.initialize_symbol_table(ASTSourceLocation(0, 0, 0, 0))` before parsing. Without it, `mV` is an
-  "unknown type or unit" and parsing a valid model ends in `RecursionError`. See `validate/worker.py`.
+  "unknown type or unit" and parsing a valid model ends in `RecursionError`. See `model/validate/worker.py`.
 - **It prints its log to stdout.** That would corrupt the worker's JSON result, so the worker points
   `sys.stdout` at stderr while it runs and writes the result to the real stdout at the end.
 - **The Logger and symbol tables are global.** Messages accumulate across files in one process, so every check
   re-initialises them (`SymbolTable.initialize_symbol_table`, `init_predefined`, `Logger.init_logger`). That reset
   is what makes a reused process safe: a test checks the warm worker gives exactly the findings of a fresh one,
   in any order.
-- **Two ways to run the validator.** `validate/checker.py::check_code` starts a fresh process per check (about
-  2 s; the reference, used by `test_validate.py`). `validate/warm.py::WarmValidator` (used by `WorkbenchCore`)
+- **Two ways to run the validator.** `model/validate/checker.py::check_code` starts a fresh process per check (about
+  2 s; the reference, used by `test_validate.py`). `model/validate/warm.py::WarmValidator` (used by `WorkbenchCore`)
   keeps one `worker --serve` process: one JSON line in, one JSON line out, `{"ready": true}` first.
 - **What costs time** (small model, warm): about 0.5 s of pynestml work per check. Importing pynestml is another
   1.1-1.3 s, which only the first check of a worker pays (the CLI pre-warms in the background at startup). Log
@@ -46,7 +46,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   `python_standalone` target and check the physics: a weight-1 spike adds exactly 1 mV, the membrane leaks with
   tau_m, the threshold gives one spike and a reset, the refractory period lasts about refr_T and discards spikes.
   Against the first, broken version of the example 7 of the 8 fail. They run in about 3 s and need no compiler.
-- **The code generation check** (`validate/generation.py` + `validate/generate_worker.py`): a fresh process per call
+- **The code generation check** (`model/validate/generation.py` + `model/validate/generate_worker.py`): a fresh process per call
   runs `generate_python_standalone_target` on the code in a temporary folder and classifies the outcome with the pure
   function `classify`: `generated` (every `model <name>` produced `<name>.py` and nothing raised), `model_errors`
   (NESTML logged at least one ERROR), `inconclusive` (no code and no logged error, i.e. the Python target crashed),
@@ -215,7 +215,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   listed once. Checked by `pnpm e2e completion`.
 
 ## Model library (fetch from GitHub)
-- `library/fetch.py` reads the file list of `nest/nestml` with one call to the GitHub trees API
+- `knowledge/models_fetch.py` reads the file list of `nest/nestml` with one call to the GitHub trees API
   (`/git/trees/<ref>?recursive=1`), then downloads each `models/<kind>/<name>.nestml` from
   `raw.githubusercontent.com`. Only `https` and only those two hosts are allowed (`http_get`); the user agent is
   the generic `nestml-codium`. No token is used, so GitHub's unauthenticated rate limit applies to the one API call.
@@ -234,8 +234,8 @@ Facts that cost time to find out. Read before changing the validator, the API or
   by hand, and `iaf_psc_delta_neuron` and `iaf_psc_exp_neuron` validated cleanly with our checker.
 - CLI: `nestml-fetch-models [--ref REF] [--kind neurons|synapses]... [--dest DIR]`; exit code 1 if nothing was
   saved or any file failed.
-- Model docs: `library/fetch_docs.py` (CLI `nestml-fetch-docs [--ref REF] [--dest DIR]`) takes
-  `doc/models_library/<name>.rst` from the same tree listing, converts it with `library/rst.py` (a copy of nest-codium's
+- Model docs: `knowledge/docs_fetch.py` (CLI `nestml-fetch-docs [--ref REF] [--dest DIR]`) takes
+  `doc/models_library/<name>.rst` from the same tree listing, converts it with `knowledge/rst.py` (a copy of nest-codium's
   converter, so keep the two in step) and writes `<docs>/models/<name>.md` with a source banner. Folder:
   `$NESTML_DOCS_DIR`, else `docs/` beside the library folder (`~/.local/share/nestml/docs`). At v9.0.1 that is 51
   docs; the 79 other files in that folder (78 PNG, 1 HTML) are not fetched. It also writes `<docs>/language.md`
@@ -243,7 +243,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   functions, predefined variables, print; cut out by heading with `extract_section`, so a renamed heading is
   reported in `failed`, not silently empty).
   `sqrt` and `log` are not NESTML functions (use `ln` and `log10`). Same hosts, limits and exit codes
-  as the model fetch; tests inject a fake downloader (`tests/test_fetch_docs.py`).
+  as the model fetch; tests inject a fake downloader (`tests/test_docs_fetch.py`).
 - Static files (`workbench/static_files.py`): every answer from the editor's static mount carries
   `Cache-Control: no-cache`. That does not stop the browser from storing `app.js`; it makes it ask each time, and the
   `ETag` and `Last-Modified` Starlette adds turn an unchanged file into a small `304`. Before, there was no cache header
@@ -251,22 +251,22 @@ Facts that cost time to find out. Read before changing the validator, the API or
   before this change still has the old, header-less copy once: reload it once (Ctrl+Shift+R). API answers
   are not cached by browsers (no validators). `tests/test_static_files.py`.
 
-## Language spec (`spec/`)
+## Language spec (`model/spec/`)
 - `nestml-gen-spec` writes `spec/data/nestml-<version>.json` for the installed NESTML: keywords, blocks, types,
   operators, predefined functions (parameter and return types; `documented` says whether the docs list them),
   variables and units (base names plus prefixes; `expand_units` gives the names). `--check` compares only what
   pynestml decides, so it works without the fetched docs or network; run it, and commit the file, after a NESTML
   upgrade (`tests/test_spec.py` fails on a stale snapshot). The `discrepancies` section lists where pynestml and the
   docs disagree; pynestml wins. Plan and open steps: `plans/language-spec.md`.
-- Completion and hover (`knowledge/completions.py`) read the spec, not lists of their own: types, keywords, blocks
-  and the literals `true`/`false` with the descriptions of `spec/descriptions.py` (the only hand-written text),
+- Completion and hover (`model/spec/completions.py`) read the spec, not lists of their own: types, keywords, blocks
+  and the literals `true`/`false` with the descriptions of `model/spec/descriptions.py` (the only hand-written text),
   functions (detail is the signature, hover adds the docs' sentence; `pow` is offered and marked as not in the
   docs), the variables `e`, `pi`, `t`, and a short list of SI units (`COMMON_UNITS`, bare and with the prefixes
   `T G M k m u n p f`; matched case-sensitively; 200 names, all checked against the real NESTML in
-  `tests/test_knowledge.py`). The snapshot used is the installed NESTML's, else the newest shipped. After a NESTML
+  `tests/test_completions.py`). The snapshot used is the installed NESTML's, else the newest shipped. After a NESTML
   upgrade: `nestml-gen-spec` and commit the file. 
 - The highlighter reads the spec too: `GET /api/vocabulary` (`WorkbenchCore.vocabulary`, built in
-  `knowledge/completions.py` from the same spec and unit list as completion) returns `blocks`, `keywords`, `types`,
+  `model/spec/completions.py` from the same spec and unit list as completion) returns `blocks`, `keywords`, `types`,
   `atoms` (`true`, `True`, `false`, `False`: the lexer accepts both spellings, only `true`/`false` are suggested) and
   `units`. `<nest-code-editor>`'s page (`ui/src/main.ts`) fetches it once after the editor exists and swaps the
   language in through a CodeMirror compartment; `parseVocabulary` ignores anything that is not five lists of
@@ -275,7 +275,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   (`1 s`, `1 / s`) or as the type of a declaration (`x m = 1 m`). Checked by `pnpm e2e highlight`.
 - MCP: `nestml://spec` is the whole spec of the installed NESTML (the newest shipped snapshot when there is none for
   it) as JSON, about 50 KB because `units.base` lists 2348 names; `nestml://spec/{section}` returns the version and
-  one of `lexicon`, `descriptions`, `functions`, `variables`, `units`, `discrepancies` (`SECTIONS` in `spec/load.py`);
+  one of `lexicon`, `descriptions`, `functions`, `variables`, `units`, `discrepancies` (`SECTIONS` in `model/spec/load.py`);
   any other name is an error that lists them.
 
 ## Worker crashes (numpy/scipy segfaults)
@@ -283,8 +283,8 @@ Facts that cost time to find out. Read before changing the validator, the API or
   `python -X faulthandler` shows it in garbage collection at interpreter shutdown, after the result was written
   (numpy/scipy extensions), and rarely (about 1 in 100) while importing pynestml. The checks looked flaky: an
   `NML_INTERNAL` finding whose message was the last pynestml log line (`Start processing ...`), `internal` generation
-  verdicts, and failing tests in `test_generation.py` and `test_knowledge.py`. Fixed in three places: the one-shot
-  workers (`validate/worker.py`, `generate_worker.py`) flush the result and leave with `os._exit(0)`, skipping the
+  verdicts, and failing tests in `test_generation.py` and `test_completions.py`. Fixed in three places: the one-shot
+  workers (`model/validate/worker.py`, `generate_worker.py`) flush the result and leave with `os._exit(0)`, skipping the
   teardown; `check_code` and `GenerationChecker` try once more when the process was killed by a signal; and the
   message now says `killed by signal N`. The warm validator already restarted its worker once. Tests:
   `tests/test_worker_crash.py` (a fake interpreter that segfaults). 250 of 250 `check_code` runs were right after the

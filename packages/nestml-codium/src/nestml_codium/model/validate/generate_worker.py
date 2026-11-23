@@ -25,7 +25,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from nestml_codium.validate.worker import findings_from_log
+from nestml_codium.model.validate.worker import findings_from_log
 
 TARGET = "python_standalone"
 MODEL_RE = re.compile(r"^model\s+(\w+)\s*:", re.MULTILINE)

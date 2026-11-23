@@ -122,7 +122,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **The editor server never shuts down** while the MCP process lives (daemon thread, no idle timeout).
 - **Missing tools:** `explain_error`, `generate_code` (actually writing NEST code to disk; `check_generation` only
   checks that NESTML can generate), `search_docs`.
-- **`NESTML_PYTHON` must have this package too.** The validator runs `python -m nestml_codium.validate.worker` in
+- **`NESTML_PYTHON` must have this package too.** The validator runs `python -m nestml_codium.model.validate.worker` in
   that interpreter, so it needs `nestml-codium` installed as well as NESTML; an interpreter with only NESTML fails
   with "No module named 'nestml_codium'". `get_nestml_environment` reports this as `ready: false` with a reason.
 - **Stdio only.** No HTTP transport for MCP.

@@ -21,8 +21,8 @@ import threading
 import time
 from collections import OrderedDict
 
-from nestml_codium.validate.checker import ensure_checkable
-from nestml_codium.validate.generate_worker import TARGET
+from nestml_codium.model.validate.checker import ensure_checkable
+from nestml_codium.model.validate.generate_worker import TARGET
 
 GENERATION_TIMEOUT_S = 180
 CACHE_SIZE = 32
@@ -83,7 +83,7 @@ class GenerationChecker:
         started = time.monotonic()
         try:
             proc = subprocess.Popen(
-                [self._python, "-m", "nestml_codium.validate.generate_worker"],
+                [self._python, "-m", "nestml_codium.model.validate.generate_worker"],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,

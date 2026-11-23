@@ -3,7 +3,7 @@
 pynestml wins where it and the docs disagree: a function pynestml has is in the spec even if the docs do not list
 it (``documented: false``), and a name only the docs list is left out. Every such case goes into
 ``discrepancies``, so a reviewer sees it instead of finding out later. Descriptions of keywords and blocks are the
-hand-written ones of ``spec/descriptions.py`` (``curated``): the docs have no table for them.
+hand-written ones of ``model/spec/descriptions.py`` (``curated``): the docs have no table for them.
 """
 
 from __future__ import annotations
@@ -15,8 +15,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from nestml_codium.library.fetch_docs import default_docs_dir
-from nestml_codium.spec.descriptions import BLOCKS, KEYWORDS
+from nestml_codium.knowledge.docs_fetch import default_docs_dir
+from nestml_codium.model.spec.descriptions import BLOCKS, KEYWORDS
 
 SPEC_VERSION = 1
 ROW = re.compile(r"^\| `(\w+)` \|(.*)\|\s*$", re.M)
@@ -34,7 +34,11 @@ def run_generator(python: str | None = None, timeout: float = 120) -> dict:
     exe = python or os.environ.get("NESTML_PYTHON") or sys.executable
     try:
         proc = subprocess.run(
-            [exe, "-m", "nestml_codium.spec.generate"], capture_output=True, text=True, timeout=timeout, check=False
+            [exe, "-m", "nestml_codium.model.spec.generate"],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise SpecError(f"cannot run {exe}: {exc}") from exc
@@ -52,7 +56,7 @@ def _section(markdown: str, heading: str) -> str:
 
 
 def parse_docs(markdown: str) -> dict:
-    """The function and variable tables of ``functions.md`` (see ``library/fetch_docs.py``)."""
+    """The function and variable tables of ``functions.md`` (see ``knowledge/docs_fetch.py``)."""
     functions, variables = {}, {}
     for name, rest in ROW.findall(_section(markdown, "Predefined functions")):
         cells = [c.strip() for c in rest.split(" | ")]

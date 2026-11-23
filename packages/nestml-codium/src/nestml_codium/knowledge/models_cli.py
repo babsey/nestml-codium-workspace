@@ -6,7 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from nestml_codium.library.fetch import FetchError, default_library_dir, default_ref, fetch_models
+from nestml_codium.knowledge.models_fetch import FetchError, default_library_dir, default_ref, fetch_models
 
 
 def main(argv: list[str] | None = None) -> int:

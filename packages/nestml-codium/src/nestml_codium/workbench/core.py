@@ -6,8 +6,8 @@ from pathlib import Path
 
 from nestml_codium.core.findings import Finding, has_errors
 from nestml_codium.core.workspace import Workspace
-from nestml_codium.knowledge.completions import complete, hover, vocabulary
-from nestml_codium.library.fetch import (
+from nestml_codium.knowledge.docs_fetch import default_docs_dir, fetch_docs, list_docs, read_doc, read_reference
+from nestml_codium.knowledge.models_fetch import (
     Getter,
     default_library_dir,
     fetch_models,
@@ -15,10 +15,10 @@ from nestml_codium.library.fetch import (
     list_library,
     read_library_model,
 )
-from nestml_codium.library.fetch_docs import default_docs_dir, fetch_docs, list_docs, read_doc, read_reference
-from nestml_codium.spec.load import SECTIONS, load_best_spec
-from nestml_codium.validate.generation import GenerationChecker
-from nestml_codium.validate.warm import WarmValidator
+from nestml_codium.model.spec.completions import complete, hover, vocabulary
+from nestml_codium.model.spec.load import SECTIONS, load_best_spec
+from nestml_codium.model.validate.generation import GenerationChecker
+from nestml_codium.model.validate.warm import WarmValidator
 from nestml_codium.workbench.environment import describe
 
 UI_STATE_KEYS = ("model_id", "version", "cursor_line", "selection")
@@ -136,7 +136,7 @@ class WorkbenchCore:
         return complete(prefix)
 
     def spec(self, section: str | None = None) -> dict:
-        """The language spec of the installed NESTML (see ``spec/``), whole or one section of it."""
+        """The language spec of the installed NESTML (see ``model/spec/``), whole or one section of it."""
         spec = load_best_spec()
         if section is None:
             return spec

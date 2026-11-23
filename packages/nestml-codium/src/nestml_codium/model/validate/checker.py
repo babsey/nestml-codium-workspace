@@ -27,7 +27,7 @@ def check_code(code: str, python: str | None = None, timeout: float = TIMEOUT_S)
     for attempt in range(2):  # a worker killed by a signal (a native crash at start-up) gets one fresh try
         try:
             proc = subprocess.run(
-                [exe, "-m", "nestml_codium.validate.worker"],
+                [exe, "-m", "nestml_codium.model.validate.worker"],
                 input=json.dumps({"code": code}),
                 capture_output=True,
                 text=True,

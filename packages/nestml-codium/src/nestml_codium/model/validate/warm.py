@@ -23,7 +23,7 @@ import weakref
 from collections import OrderedDict
 
 from nestml_codium.core.findings import Finding
-from nestml_codium.validate.checker import ensure_checkable
+from nestml_codium.model.validate.checker import ensure_checkable
 
 START_TIMEOUT_S = 120
 REQUEST_TIMEOUT_S = 60
@@ -43,7 +43,7 @@ class _Worker:
         self.lines: queue.Queue[str | None] = queue.Queue()  # stdout lines; None marks end of stream
         self.stderr_tail: collections.deque[str] = collections.deque(maxlen=20)
         self.proc = subprocess.Popen(
-            [python, "-m", "nestml_codium.validate.worker", "--serve"],
+            [python, "-m", "nestml_codium.model.validate.worker", "--serve"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

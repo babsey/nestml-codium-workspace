@@ -4,10 +4,9 @@ Engine, HTTP API and browser editor. The root `CLAUDE.md` has the commands and w
 
 ## Layout (`src/nestml_codium/`)
 - `core/` - findings shape, versioned `Workspace` (atomic saves via temp file + `os.link`, `base_version` conflicts).
-- `validate/` - `warm.py` (long-lived worker, JSON lines, SHA-256 cache), `worker.py`, `generation.py` + `generate_worker.py` (code-generation check, `python_standalone` target).
+- `model/` - the NESTML model itself. `model/validate/`: `warm.py` (long-lived worker, JSON lines, SHA-256 cache), `worker.py`, `generation.py` + `generate_worker.py` (code-generation check, `python_standalone` target). `model/spec/`: the language spec (`generate.py` runs in the NESTML interpreter, `build.py`, `load.py`, `data/` snapshots; plan in `plans/language-spec.md`) and what reads it: `completions.py` (completion, hover, the highlighter's vocabulary), `descriptions.py`.
 - `workbench/` - `core.py` (`WorkbenchCore`, the one place logic lives), `api.py` (Starlette routes), `environment.py`, `static/` (committed UI build).
-- `library/` - fetch of `nest/nestml` models and docs (GitHub hosts allowlisted, `.nestml` and `.rst` files only).
-- `spec/` - the language spec: `generate.py` (runs in the NESTML interpreter), `build.py`, `load.py`, `data/` snapshots; plan in `plans/language-spec.md`.
+- `knowledge/` - fetch of `nest/nestml` models (`models_fetch.py`, `models_cli.py`) and docs (`docs_fetch.py`, `docs_cli.py`, `rst.py` converts them to Markdown); GitHub hosts allowlisted, `.nestml` and `.rst` files only.
 - `ui/` - TypeScript source, vitest tests in `test/`, Playwright browser tests in `e2e/`.
 
 ## Rules

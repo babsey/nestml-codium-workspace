@@ -1,10 +1,10 @@
 import re
 
 from nestml_codium.core.findings import has_errors
-from nestml_codium.knowledge import completions
-from nestml_codium.knowledge.completions import complete, hover
-from nestml_codium.spec.load import load_best_spec
-from nestml_codium.validate.checker import check_code
+from nestml_codium.model.spec import completions
+from nestml_codium.model.spec.completions import complete, hover
+from nestml_codium.model.spec.load import load_best_spec
+from nestml_codium.model.validate.checker import check_code
 
 SPEC = load_best_spec()
 NOT_FUNCTIONS = ("sqrt", "log")  # look predefined but NESTML 9 does not resolve them
@@ -83,7 +83,7 @@ def test_keywords_blocks_and_types_come_from_the_spec():
 
 
 def test_a_newer_nestml_without_a_snapshot_uses_the_newest_shipped(monkeypatch):
-    from nestml_codium.spec import load
+    from nestml_codium.model.spec import load
 
     newest = max(load.DATA_DIR.glob("nestml-*.json"), key=lambda p: load._version_key(p.stem.removeprefix("nestml-")))
     monkeypatch.setattr(load, "installed_version", lambda: "99.0.0")

@@ -1,6 +1,6 @@
-"""Read the facts of the installed NESTML: ``python -m nestml_codium.spec.generate`` prints them as JSON.
+"""Read the facts of the installed NESTML: ``python -m nestml_codium.model.spec.generate`` prints them as JSON.
 
-Runs in the NESTML interpreter, so it uses only the standard library and pynestml (like ``validate/worker.py``).
+Runs in the NESTML interpreter, so it uses only the standard library and pynestml (like ``model/validate/worker.py``).
 It holds what pynestml knows by itself: keywords, operators, predefined functions and variables, and the units.
 Descriptions come from the docs, in ``build.py``. pynestml prints to stdout, so the JSON goes to the real stdout
 after the import noise is sent to stderr.

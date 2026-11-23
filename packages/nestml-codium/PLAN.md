@@ -11,11 +11,11 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
 ## Layout
 - `core/`: `workspace.py` (versioned `models/<id>/<id>_v<N>.nestml`, never overwrites, stale base is
   refused with a diff), `findings.py` (`{severity, code, message, line, column, suggestion}`).
-- `validate/`: parse and semantic check with pynestml. Call `init_predefined()` (units, types,
+- `model/validate/`: parse and semantic check with pynestml. Call `init_predefined()` (units, types,
   functions, variables) first. Map `Logger` messages `(artifact, node, level, code, location, text)`
   to findings using `location.get_start_line()` / `get_start_column()`. Run in a worker subprocess
   because the pynestml `Logger` is global state and parsing can raise `RecursionError`.
-- `knowledge/`: keywords, builtins, units, completions, hover docs.
+- `model/spec/`: keywords, builtins, units, completions, hover docs (now generated from NESTML: see item 17).
 - `generate/`: optional NEST code generation wrapper (output dir and log).
 - `workbench/`: Starlette API on 127.0.0.1 with Host/Origin checks and a bearer token. Routes:
   `/api/{models, check, save, completions, history, state, generate}`. `WorkbenchCore` is shared with
@@ -28,21 +28,21 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
 ## Build order and status
 1. Scaffold, tooling, boundary test: DONE.
 2. Findings and versioned workspace: DONE (`core/`, 6 tests).
-3. pynestml validator and worker: DONE (`validate/`; valid, syntax and unresolved-symbol cases tested).
+3. pynestml validator and worker: DONE (`model/validate/`; valid, syntax and unresolved-symbol cases tested).
 4. Workbench core, Starlette API, launcher, CLI: DONE (`workbench/`, `wiring.py`, `cli.py`; 7 API tests).
 5. UI: language, editor, findings and model panels, tokenizer tests: DONE and built; NOT yet exercised in a
    real browser (no Chrome on the dev machine).
-5b. Model library: DONE. `library/fetch.py` downloads `nest/nestml` `models/` from GitHub into the shared folder
-   (`~/.local/share/nestml/library`), `library/cli.py` is `nestml-fetch-models`, and `WorkbenchCore`
+5b. Model library: DONE. `knowledge/models_fetch.py` downloads `nest/nestml` `models/` from GitHub into the shared folder
+   (`~/.local/share/nestml/library`), `knowledge/models_cli.py` is `nestml-fetch-models`, and `WorkbenchCore`
    has `fetch_library`, `library`, `library_model`, `import_library_model` (20 offline tests).
-5c. Model docs: DONE. `library/fetch_docs.py` + `nestml-fetch-docs` store `doc/models_library/*.rst` as
+5c. Model docs: DONE. `knowledge/docs_fetch.py` + `nestml-fetch-docs` store `doc/models_library/*.rst` as
    Markdown. `WorkbenchCore.fetch_docs/docs/doc`; MCP tool `fetch_model_docs` and resources `nestml://docs/models[/{name}]`, `nestml://docs/functions`, `nestml://docs/language`,
    `nestml://library[/{kind}/{name}]` (`server_docs.py`, `server_library.py`).
    Also done: read-only HTTP routes `/api/library` and `/api/library/{kind}/{name}` and the header "Library…"
    button (grouped list, loads into the editor unsaved). Not done: a "Fetch from GitHub" button in the UI.
 6. NEXT: browser-level check of the UI, then `McpBackend` (MCP App delivery), then `generate/`.
 7. Concurrent-save `FileExistsError`: FIXED (atomic exclusive publish, retry on the next number, conflict when a
-   base version is given; 5 new tests). 8. Validation speed: DONE. `validate/warm.py` (`WarmValidator`: persistent pynestml worker, result cache, timeout,
+   base version is given; 5 new tests). 8. Validation speed: DONE. `model/validate/warm.py` (`WarmValidator`: persistent pynestml worker, result cache, timeout,
    crash recovery, recycling), `worker --serve`, `core.check/warm_up/close`, CLI pre-warm, HTTP check in a thread.
    Measured: small model about 2.0 s to 0.4-0.6 s, 5.6 KB model about 2.7 s to 1.4 s, repeat 0.02 ms (12 new tests).
 9. Findings UI: DONE. A panel with count badges, All/Errors/Warnings filter, checking / up-to-date / failed state,
@@ -71,8 +71,8 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    NESTML is older than 9.0 (`NESTML_PYTHON` can bypass the installer's floor) without claiming the validator cannot
    run (`ready` is unchanged); unknown versions are `null`, not unsupported. A test keeps `MIN_NESTML` equal to the
    requirement in `pyproject.toml`. Checked with a real interpreter that has NESTML 8.3.0.
-15. Code generation check: DONE. `validate/generate_worker.py` (classify: generated / model_errors / inconclusive),
-   `validate/generation.py` (process per call, process-group kill on timeout, cache), `core.check_generation`,
+15. Code generation check: DONE. `model/validate/generate_worker.py` (classify: generated / model_errors / inconclusive),
+   `model/validate/generation.py` (process per call, process-group kill on timeout, cache), `core.check_generation`,
    `POST /api/generation`, MCP `check_generation`, environment report, and the editor's "Check generation" dialog
    (`ui/src/generation.ts`, `dom.ts`). Designed from a measurement over the 40 official models: the Python target
    cannot generate any official synapse and 5 neurons, so those are `inconclusive`, never errors. Also fixed along the
@@ -81,12 +81,12 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
 16. One command for every check: DONE. `packages/nestml-codium/scripts/check-all.sh [--e2e] [--matrix] [--all]` (all steps run, summary,
    exit code) and `pnpm build:check` (the committed editor bundle must match the UI source). Failure paths tested.
    NEXT: the other gaps in `LIMITATIONS.md`.
-17. Language spec: STARTED. Steps 1, 2 and part of 4 of `plans/language-spec.md` are done: `spec/` (generator, builder,
+17. Language spec: STARTED. Steps 1, 2 and part of 4 of `plans/language-spec.md` are done: `model/spec/` (generator, builder,
    loader), `nestml-gen-spec [--check]` and the 9.0.1 snapshot. Completion, hover and the highlighter read the spec
    (`GET /api/vocabulary`); the MCP server serves it as `nestml://spec[/{section}]`.
 
-Differences from the first plan: `knowledge/` is a static vocabulary only (no docs fetching), `generate/` is
-not built, the API has no `/api/history` diff view in the UI, and `Backend` has only the HTTP implementation.
+Differences from the first plan: the vocabulary is `model/spec/` (generated from NESTML, not a static table),
+`knowledge/` fetches the NESTML models and docs, `generate/` is not built, the API has no `/api/history` diff view in the UI, and `Backend` has only the HTTP implementation.
 
 See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this folder.
 

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from nestml_codium.core.findings import has_errors
-from nestml_codium.validate.checker import check_code
+from nestml_codium.model.validate.checker import check_code
 
 EXAMPLES = sorted((Path(__file__).parents[3] / "examples").glob("*.nestml"))
 

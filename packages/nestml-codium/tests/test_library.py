@@ -1,8 +1,8 @@
 import json
 
 import pytest
-from nestml_codium.library import fetch
-from nestml_codium.library.fetch import (
+from nestml_codium.knowledge import models_fetch
+from nestml_codium.knowledge.models_fetch import (
     FetchError,
     fetch_models,
     http_get,
@@ -113,7 +113,7 @@ def test_truncated_or_garbled_listing_is_an_error(tmp_path):
 
 
 def test_model_count_limit(tmp_path, monkeypatch):
-    monkeypatch.setattr(fetch, "MAX_MODELS", 2)
+    monkeypatch.setattr(models_fetch, "MAX_MODELS", 2)
     with pytest.raises(FetchError, match="limit"):
         fetch_models(tmp_path, ref="v1", get=FakeGitHub())
 

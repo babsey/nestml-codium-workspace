@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from nestml_codium.core.workspace import Workspace
-from nestml_codium.library.fetch import Getter, http_get
+from nestml_codium.knowledge.models_fetch import Getter, http_get
 from nestml_codium.workbench.core import WorkbenchCore
 
 DEFAULT_PORT = 8766

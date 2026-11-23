@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from nestml_codium.spec.generate import FULL_SET
-from nestml_codium.spec.load import load_best_spec
+from nestml_codium.model.spec.generate import FULL_SET
+from nestml_codium.model.spec.load import load_best_spec
 
 COMMON_PREFIXES = ("T", "G", "M", "k", "m", "u", "n", "p", "f")
 COMMON_UNITS = (

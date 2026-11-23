@@ -7,8 +7,8 @@ import json
 import sys
 from pathlib import Path
 
-from nestml_codium.spec.build import SpecError, build_spec, fact_part
-from nestml_codium.spec.load import DATA_DIR, snapshot_path, validate_spec
+from nestml_codium.model.spec.build import SpecError, build_spec, fact_part
+from nestml_codium.model.spec.load import DATA_DIR, snapshot_path, validate_spec
 
 
 def main(argv: list[str] | None = None) -> int:

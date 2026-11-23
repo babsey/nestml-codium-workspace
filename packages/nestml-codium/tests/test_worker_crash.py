@@ -4,8 +4,8 @@ import stat
 import sys
 
 import pytest
-from nestml_codium.validate.checker import check_code
-from nestml_codium.validate.generation import GenerationChecker
+from nestml_codium.model.validate.checker import check_code
+from nestml_codium.model.validate.generation import GenerationChecker
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="the fake interpreters are shell scripts")
 

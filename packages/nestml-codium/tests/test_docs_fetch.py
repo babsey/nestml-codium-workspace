@@ -1,9 +1,9 @@
 import json
 
 import pytest
-from nestml_codium.library import docs_cli
-from nestml_codium.library.fetch import FetchError
-from nestml_codium.library.fetch_docs import default_docs_dir, extract_section, fetch_docs, read_reference
+from nestml_codium.knowledge import docs_cli
+from nestml_codium.knowledge.docs_fetch import default_docs_dir, extract_section, fetch_docs, read_reference
+from nestml_codium.knowledge.models_fetch import FetchError
 
 TREE = {
     "truncated": False,
@@ -115,7 +115,7 @@ def test_missing_functions_section_is_reported(tmp_path):
 
 
 def test_list_table_becomes_a_markdown_table():
-    from nestml_codium.library.rst import rst_to_md
+    from nestml_codium.knowledge.rst import rst_to_md
 
     rst = (
         "Intro\n\n.. list-table::\n   :header-rows: 1\n\n   * - Name\n     - Parameters\n     - Description\n"

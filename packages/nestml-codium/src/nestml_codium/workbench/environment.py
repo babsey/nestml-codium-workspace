@@ -12,7 +12,7 @@ from collections import Counter
 from typing import TYPE_CHECKING
 
 from nestml_codium.core.workspace import MAX_BYTES
-from nestml_codium.library.fetch import list_library
+from nestml_codium.knowledge.models_fetch import list_library
 
 if TYPE_CHECKING:
     from nestml_codium.workbench.core import WorkbenchCore
@@ -23,7 +23,7 @@ PROBE_TIMEOUT_S = 15
 _PROBE = (
     "import importlib.metadata as m, importlib.util as u\n"
     "assert u.find_spec('pynestml'), 'pynestml cannot be imported'\n"
-    # the validator runs `python -m nestml_codium.validate.worker` in that interpreter, so it needs this package too
+    # the validator runs `python -m nestml_codium.model.validate.worker` in that interpreter: it needs this package
     "assert u.find_spec('nestml_codium'), 'nestml_codium cannot be imported (the validator runs from it)'\n"
     "print(m.version('NESTML'))\n"
 )

@@ -2,8 +2,8 @@ import threading
 from pathlib import Path
 
 import pytest
-from nestml_codium.validate.checker import check_code
-from nestml_codium.validate.warm import WarmValidator
+from nestml_codium.model.validate.checker import check_code
+from nestml_codium.model.validate.warm import WarmValidator
 
 GOOD = "model m:\n    state:\n        V_m mV = -70 mV\n    update:\n        V_m += 1 mV\n"
 SYNTAX = GOOD.replace("V_m +=", "V_m +")

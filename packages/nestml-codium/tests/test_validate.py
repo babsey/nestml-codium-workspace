@@ -1,7 +1,7 @@
 import pytest
 from nestml_codium.core.findings import has_errors
-from nestml_codium.validate.checker import check_code
-from nestml_codium.validate.worker import findings_from_log, unit_factor
+from nestml_codium.model.validate.checker import check_code
+from nestml_codium.model.validate.worker import findings_from_log, unit_factor
 
 GOOD = "model m:\n    state:\n        V_m mV = -70 mV\n    update:\n        V_m += 1 mV\n"
 
