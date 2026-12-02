@@ -6,8 +6,8 @@
 import { forceLinting } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
 import { ApiError, Backend, ModelInfo, VersionInfo } from "./api";
-import { icon } from "./icons";
-import { MODEL_ID, STATE_TITLE, ModelState, versionState } from "./model-state";
+import { ModelListHandlers, ModelRow, listKey, renderModelList } from "./model-list";
+import { MODEL_ID, versionState } from "./model-state";
 import { PathNavigation, Route } from "./navigation";
 import { TabController } from "./tab-controller";
 import type { Current } from "./version-bar";
@@ -34,6 +34,9 @@ export class Documents {
   private asked = false; // the user already agreed to lose the unsaved text for the route being loaded
   private seq = 0;
   private lastDirty = false;
+  private readonly unfolded = new Set<string>(); // the folders of the model list that are open
+  private readonly versions = new Map<string, VersionInfo[]>(); // what is known of their versions
+  private models: ModelInfo[] = [];
 
   constructor(private readonly d: DocumentsDeps) {
     this.baseline = this.text();
@@ -45,7 +48,19 @@ export class Documents {
       empty: () => this.newModel(),
     });
     d.nav.onChange(() => this.load(d.nav.current()));
+    d.modelList.addEventListener("keydown", (e) =>
+      listKey(d.modelList, e, this.listHandlers, (id) => this.unfolded.has(id)),
+    );
   }
+
+  private readonly listHandlers: ModelListHandlers = {
+    toggle: (id) => {
+      if (this.unfolded.has(id)) this.unfolded.delete(id);
+      else this.unfolded.add(id);
+      void this.drawModels(this.models);
+    },
+    open: (id, version) => this.request(id, version),
+  };
 
   text(): string {
     return this.d.view.state.doc.toString();
@@ -102,6 +117,7 @@ export class Documents {
       const pinned = doc.version < latest;
       const draft = this.tabs.arrive(doc.id, doc.version, pinned);
       this.current = { id: doc.id, version: doc.version };
+      this.unfold(doc.id);
       this.baseline = doc.code;
       this.setText(draft ?? doc.code);
       this.d.modelId.value = doc.id;
@@ -130,6 +146,7 @@ export class Documents {
       const base = this.current && this.current.id === id ? this.current.version : undefined;
       const saved = await this.d.backend.save(id, this.text(), base);
       this.current = saved;
+      this.unfold(saved.id);
       this.baseline = this.text();
       this.tabs.saved(saved.id, saved.version);
       this.d.nav.replace({ id: saved.id, version: null });
@@ -187,46 +204,47 @@ export class Documents {
     await this.drawModels(models);
   }
 
-  /** The models, each with the state of its newest version; the open model also lists its versions. */
+  /** The model's folder opens and its versions are read again (a new one may have been saved). */
+  private unfold(id: string): void {
+    this.unfolded.add(id);
+    this.versions.delete(id);
+  }
+
+  /** The model list: a folder per model, open ones with their versions. */
   private async drawModels(models: ModelInfo[]): Promise<void> {
-    const open = this.current;
-    const history = open && models.some((m) => m.id === open.id) ? await this.versionsOf(open.id) : [];
-    const rows: HTMLElement[] = [];
+    this.models = models;
+    const here = this.current;
     for (const m of models) {
-      const li = this.row(`${m.id} (v${m.latest})`, versionState(m.latest, m.latest, m.validated));
-      if (open?.id === m.id) li.setAttribute("aria-current", "true");
-      li.onclick = () => this.request(m.id);
-      rows.push(li);
-      if (open?.id !== m.id) continue;
-      for (const v of [...history].reverse()) {
-        const row = this.row(`v${v.version}`, versionState(v.version, m.latest, v.validated), "version");
-        if (v.version === open.version) row.setAttribute("aria-current", "true");
-        row.onclick = () => this.request(m.id, v.version === m.latest ? null : v.version);
-        rows.push(row);
-      }
+      if (this.unfolded.has(m.id) && !this.versions.has(m.id)) await this.readVersions(m.id);
     }
-    this.d.modelList.replaceChildren(...rows);
+    const rows: ModelRow[] = models.map((m) => {
+      const versions = this.versions.get(m.id);
+      return {
+        id: m.id,
+        latest: m.latest,
+        state: versionState(m.latest, m.latest, m.validated),
+        selected: here?.id === m.id,
+        open: this.unfolded.has(m.id),
+        versions: versions
+          ? versions.map((v) => ({
+              version: v.version,
+              state: versionState(v.version, m.latest, v.validated),
+              selected: here?.id === m.id && here.version === v.version,
+            }))
+          : null,
+      };
+    });
+    renderModelList(this.d.modelList, rows, this.listHandlers);
+    this.d.modelList.parentElement
+      ?.querySelector<HTMLElement>("#models-empty")
+      ?.toggleAttribute("hidden", rows.length > 0);
   }
 
-  private async versionsOf(id: string): Promise<VersionInfo[]> {
+  private async readVersions(id: string): Promise<void> {
     try {
-      return await this.d.backend.history(id);
+      this.versions.set(id, await this.d.backend.history(id));
     } catch {
-      return []; // the list is a courtesy: the models still show
+      this.versions.set(id, []); // the list is a courtesy: the models still show
     }
-  }
-
-  /** A row of the list: the state as an icon (named by its title; the text stays the model's), then the text. */
-  private row(text: string, state: ModelState, className = ""): HTMLElement {
-    const li = document.createElement("li");
-    li.className = className;
-    const mark = document.createElement("span");
-    mark.className = `state ${state}`;
-    mark.setAttribute("role", "img");
-    mark.title = STATE_TITLE[state];
-    mark.setAttribute("aria-label", state);
-    mark.append(icon(`state-${state}`));
-    li.append(mark, text);
-    return li;
   }
 }

@@ -150,9 +150,11 @@ Facts that cost time to find out. Read before changing the validator, the API or
 - **Model name, state and titles.** The model-name input (`#model-id`) is at the top of the Parameters tab, not in the
   header; Save refuses a name the server would refuse (`model-state.ts` `MODEL_ID`). The title of the Parameters section
   and of the browser tab is `<name> v<N>` (`<name> (not saved)` for a model that has no version yet). The model list
-  shows the state of each model's newest version as an icon (`model-state.ts`): **validated** (it passed the check
-  when saved), **draft** (errors, or never checked), and for the open model its versions are listed under it, older
-  ones **sealed** (read-only history). `POST /api/save` runs the check after saving and `/api/models` carries
+  is a tree like nest-codium's script list (`model-list.ts`): a folder per model (chevron, name, `vN`, state icon of its
+  newest version) that opens to its versions as files `<id>_v<N>.nestml`. A folder only opens and closes; a file opens
+  that version. Up/Down/Left/Right move around. The states: **validated** (it passed the check when saved), **draft**
+  (errors, or never checked), **sealed** (an older version: read-only history). There is no remove (bin) as in
+  nest-codium: nestml has no delete. `POST /api/save` runs the check after saving and `/api/models` carries
   `validated`; the flag lives in server memory, so after a restart every newest version is a draft until saved again.
   "Check generation" is an icon button (`#generation`, named by `aria-label`; it pulses while a check runs).
 - **Router and tabs (as in nest-codium).** The URL path is the route: `/<model>/` is the latest version,

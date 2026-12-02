@@ -40,22 +40,55 @@ export async function tabs({ browser, server }) {
   check("its tab says which version", (await selected()) === "ta_v1.nestml", await selected());
 
   // -- the state of each model in the list --------------------------------------------------------
-  const stateOf = (text) =>
-    page.locator("#models li", { hasText: text }).first().locator(".state").getAttribute("class");
+  const folder = (id) => page.locator(`#models button.label[data-id="${id}"]:not([data-version])`);
+  const file = (id, version) => page.locator(`#models button.label[data-id="${id}"][data-version="${version}"]`);
+  const stateOf = (button) => button.locator(".state").getAttribute("class");
   await page.goto(`${server.base}/ta/?t=${server.token}`);
   await status("ta v2");
-  await page.waitForSelector("#models li.version");
-  check("a model whose newest version passed the check is validated", (await stateOf("ta (v2)")).includes("validated"));
-  check("a model whose newest version has errors is a draft", (await stateOf("tc (v1)")).includes("draft"));
-  check("the open model lists its versions: the newest as the model", (await stateOf("v2")).includes("validated"));
-  check("and an older version as sealed", (await page.locator("#models li.version .state.sealed").count()) === 1);
+  await page.waitForSelector("#models button.label[data-version]");
+  check(
+    "each model is a folder with its newest version",
+    (await folder("ta").innerText()).replace(/\s+/g, " ") === "ta v2",
+  );
+  check(
+    "a model whose newest version passed the check is validated",
+    (await stateOf(folder("ta"))).includes("validated"),
+  );
+  check("a model whose newest version has errors is a draft", (await stateOf(folder("tc"))).includes("draft"));
+  check(
+    "the open model's folder is open, its versions are files named like the tabs",
+    (await file("ta", 2).innerText()).includes("ta_v2.nestml"),
+  );
+  check("the newest version is validated", (await stateOf(file("ta", 2))).includes("validated"));
+  check("and an older version is sealed", (await stateOf(file("ta", 1))).includes("sealed"));
   check(
     "the icons are named by their title",
     (await page.locator("#models .state.draft").first().getAttribute("title")).startsWith("Draft"),
   );
-  await page.locator("#models li.version", { hasText: "v1" }).click();
+  check(
+    "the version on the screen is highlighted",
+    (await page.locator("#models .row.current .name").innerText()) === "ta_v2.nestml",
+  );
+  await folder("tc").click();
+  await page.waitForSelector('#models button.label[data-id="tc"][data-version]');
+  check(
+    "a folder opens on a click and shows its versions",
+    (await file("tc", 1).count()) === 1 && (await path()) === "/ta/",
+    await path(),
+  );
+  await folder("tc").click();
+  check("and closes on the next", (await file("tc", 1).count()) === 0);
+  await file("ta", 1).click();
   await status("ta v1");
-  check("clicking a version opens it", (await path()) === "/ta/1/", await path());
+  check("clicking a file opens that version", (await path()) === "/ta/1/", await path());
+  await folder("tc").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.waitForSelector('#models button.label[data-id="tc"][data-version]');
+  check(
+    "the arrow keys open a folder and keep the focus",
+    await page.evaluate(() => document.activeElement.dataset.id === "tc"),
+  );
+  await page.keyboard.press("ArrowLeft");
   await page.goto(pageUrl(server, "ta"));
   await status("ta v2");
   await page.locator("#tab-parameters").click();
@@ -74,7 +107,8 @@ export async function tabs({ browser, server }) {
   await status("ta v1");
 
   // -- switching and the back button ------------------------------------------------------------
-  await page.locator("#models li", { hasText: "tb (v1)" }).click();
+  await folder("tb").click();
+  await file("tb", 1).click();
   await status("tb v1");
   check("choosing a model in the list changes the path", (await path()) === "/tb/", await path());
   await page.goBack();

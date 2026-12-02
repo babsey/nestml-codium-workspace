@@ -180,9 +180,17 @@ export async function setDoc(page, text) {
  */
 export const modelListShows = (page, text) =>
   page
-    .waitForFunction((t) => [...document.querySelectorAll("#models li")].some((li) => li.textContent === t), text, {
-      timeout: 10_000,
-    })
+    .waitForFunction(
+      // a folder row reads "name" and "vN"; the text is what it was in the flat list: "name (vN)"
+      (t) =>
+        [...document.querySelectorAll("#models button.label:not([data-version])")].some(
+          (b) => `${b.querySelector(".name").textContent} (${b.querySelector(".detail").textContent})` === t,
+        ),
+      text,
+      {
+        timeout: 10_000,
+      },
+    )
     .then(
       () => true,
       () => false,
