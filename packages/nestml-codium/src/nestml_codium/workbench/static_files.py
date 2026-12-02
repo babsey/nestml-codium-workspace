@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from starlette.exceptions import HTTPException
 from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
@@ -17,6 +18,21 @@ class RevalidatingStaticFiles(StaticFiles):
     """
 
     async def get_response(self, path: str, scope: Scope) -> Response:
-        response = await super().get_response(path, scope)
+        try:
+            response = await super().get_response(path, scope)
+        except HTTPException as error:
+            if error.status_code != 404 or not _is_page_route(path):
+                raise
+            response = await super().get_response("index.html", scope)
         response.headers["Cache-Control"] = "no-cache"
         return response
+
+
+def _is_page_route(path: str) -> bool:
+    """``net/`` and ``net/2/`` are routes of the page (a model and a version), served as the page itself.
+
+    Anything that looks like a file (a dot in its last segment) stays a 404, so a missing script is not
+    answered with HTML.
+    """
+    parts = [part for part in path.split("/") if part]
+    return 1 <= len(parts) <= 2 and "." not in parts[-1]

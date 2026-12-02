@@ -1,5 +1,5 @@
 // The page frame: activity bar, resizable panels, the toolbar's version and compare controls.
-import { api, appendToDoc, check, docText, pageUrl, trackProblems } from "./lib.mjs";
+import { api, appendToDoc, check, docText, pageUrl, setDoc, trackProblems } from "./lib.mjs";
 
 const V1 = "model beta:\n    state:\n        V_m mV = -70 mV\n";
 const V2 = `${V1}    # second\n`;
@@ -82,6 +82,57 @@ export async function layout({ browser, server }) {
   check("undo is available after an edit", !(await page.locator("#undo").isDisabled()));
   await page.locator("#undo").click();
   check("undo takes the edit back", !(await docText(page)).includes("# unsaved"));
+  // -- the tabs of the right panel --------------------------------------------------------------------
+  await setDoc(page, "model beta:\n    parameters:\n        tau ms = 10 ms  # time\n        E_th mV = E_L + 5 mV\n");
+  check("Findings is the first tab", await visible("#findings"));
+  await page.locator("#tab-parameters").click();
+  check("the Parameters tab replaces the findings", (await visible("#parameters")) && !(await visible("#findings")));
+  check("its section is titled with the model", (await page.locator("#parameters h3").innerText()).includes("beta"));
+  const field = page.locator('#parameters input[type="number"]');
+  check("a number is a number input, its unit beside it", (await field.inputValue()) === "10");
+  check("the unit is shown", (await page.locator("#parameters .unit").first().innerText()) === "ms");
+  check("an expression is only shown", (await page.locator("#parameters .value").innerText()) === "E_L + 5 mV");
+  await field.fill("20");
+  check(
+    "typing a number writes it into the editor and keeps unit and comment",
+    (await docText(page)).includes("tau ms = 20 ms  # time"),
+    await docText(page),
+  );
+  await page.locator("#tab-findings").click();
+  check("Findings comes back", (await visible("#findings")) && !(await visible("#parameters")));
+  // -- the icon bar of the right panel: close, open, dock ------------------------------------------
+  const sideWidth = () => width("#findings-panel");
+  await page.locator("#tab-findings").click();
+  check(
+    "a click on the open tab closes the panel to its bar",
+    (await sideWidth()) <= 40 && !(await visible("#findings")),
+  );
+  await page.reload();
+  await page.waitForSelector("#tab-findings");
+  check("the closed panel is remembered", (await sideWidth()) <= 40);
+  await page.locator("#tab-parameters").click();
+  check(
+    "a tab of the closed panel opens it on that tab",
+    (await sideWidth()) > 200 && (await visible("#panel-parameters")),
+  );
+  await page.locator("#dock-bottom").click();
+  const place = await page.locator("#findings-panel").boundingBox();
+  const editor = await page.locator("#editor").boundingBox();
+  check("the bottom dock puts the panel under the editor", place.y >= editor.y + editor.height - 1);
+  await page.locator("#splitter").focus();
+  const tall = place.height;
+  await page.keyboard.press("ArrowUp");
+  check(
+    "the arrow up grows a bottom panel",
+    (await page.locator("#findings-panel").boundingBox()).height === tall + 16,
+  );
+  await page.locator("#dock-right").click();
+  const beside = await page.locator("#editor").boundingBox();
+  check(
+    "the right dock puts it back",
+    (await page.locator("#findings-panel").boundingBox()).x >= beside.x + beside.width - 1 &&
+      beside.width < editor.width,
+  );
   check("no page errors", problems.length === 0, problems.join("; "));
   await page.close();
 }

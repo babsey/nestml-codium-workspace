@@ -23,6 +23,7 @@ export interface VersionBarDeps {
   setCurrent: (c: Current) => void;
   openVersion: (id: string, version: number) => void;
   status: (message: string) => void;
+  changed?: () => void; // the read-only state may have changed
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -100,6 +101,7 @@ export class VersionBar {
     ($("edit-old") as HTMLButtonElement).disabled = !ro;
     ($("save") as HTMLButtonElement).disabled = ro;
     this.d.view.dispatch({ effects: this.d.readOnly.reconfigure(EditorState.readOnly.of(ro)) });
+    this.d.changed?.();
     const base = (this.d.compare.base = keepBase(this.d.compare.base, this.versions, open));
     this.compareMenu.set(compareItems(this.versions, open, base));
     $("compare").querySelector(".current")!.textContent = base === "off" ? "" : base === "saved" ? "saved" : `v${base}`;

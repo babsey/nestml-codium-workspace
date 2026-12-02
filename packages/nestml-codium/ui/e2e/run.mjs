@@ -1,4 +1,4 @@
-// Opt-in browser tests: `pnpm e2e` (or `pnpm e2e dialogs|completion|findings|generation|highlight|hover|layout|static|theme` for one part).
+// Opt-in browser tests: `pnpm e2e` (or `pnpm e2e dialogs|completion|findings|generation|highlight|hover|layout|static|tabs|theme` for one part).
 //
 // Starts a throw-away `nestml-codium` (temporary workspace and library, free port), opens the real page in
 // headless Chromium and drives it. Needs Python deps installed (`uv sync`) and a Chromium: set
@@ -14,9 +14,21 @@ import { hover } from "./hover.mjs";
 import { layout } from "./layout.mjs";
 import { findChromium, startServer, summary } from "./lib.mjs";
 import { staticFiles } from "./static.mjs";
+import { tabs } from "./tabs.mjs";
 import { theme } from "./theme.mjs";
 
-const SCENARIOS = { dialogs, completion, findings, generation, highlight, hover, layout, static: staticFiles, theme }; // dialogs first: it expects an empty workspace and library
+const SCENARIOS = {
+  dialogs,
+  completion,
+  findings,
+  generation,
+  highlight,
+  hover,
+  layout,
+  static: staticFiles,
+  tabs,
+  theme,
+}; // dialogs first: it expects an empty workspace and library
 const only = process.argv[2];
 if (only && !(only in SCENARIOS)) {
   console.error(`unknown part "${only}"; choose one of: ${Object.keys(SCENARIOS).join(", ")}`);

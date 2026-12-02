@@ -30,7 +30,7 @@ export async function theme({ browser, server }) {
   for (const scheme of ["dark", "light"]) {
     const page = await browser.newPage({ viewport: { width: 1100, height: 600 }, colorScheme: scheme });
     await page.goto(pageUrl(server, "broken"));
-    await page.waitForSelector("#findings button.finding", { timeout: 60_000 });
+    await page.waitForSelector("#findings li[data-severity] button", { timeout: 60_000 });
 
     await page.locator(".cm-content").click();
     const caret = await page.evaluate(() => {
@@ -47,12 +47,10 @@ export async function theme({ browser, server }) {
     );
 
     // secondary text: it was grey on grey (4.0:1) in the light theme
-    await expectReadable(page, scheme, "the findings panel's state text", "#findings-state");
-    await expectReadable(page, scheme, "a finding's position", "#findings button.finding .where");
-    await expectReadable(page, scheme, "a finding's code", "#findings button.finding .code");
+    await expectReadable(page, scheme, "the findings summary line", "#findings-summary");
+    await expectReadable(page, scheme, "a finding", "#findings li[data-severity] button");
     await expectReadable(page, scheme, "the line numbers", ".cm-gutters .cm-lineNumbers .cm-gutterElement");
     await expectReadable(page, scheme, "the Save button", "#save");
-    await expectReadable(page, scheme, "the active filter tab", '[data-filter="all"]');
 
     await page.locator(".cm-line", { hasText: "zzz" }).getByText("zzz").first().hover();
     await page.waitForSelector(".cm-tooltip-lint", { timeout: 8000 });

@@ -4,9 +4,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>NESTML Codium</title>
-    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-    <link rel="stylesheet" href="app.css" />
-    <link rel="stylesheet" href="layout.css" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/app.css" />
+    <link rel="stylesheet" href="/layout.css" />
+    <link rel="stylesheet" href="/side-panel.css" />
+    <link rel="stylesheet" href="/tabs.css" />
   </head>
   <body>
     <header class="bar">
@@ -188,7 +190,10 @@
         aria-label="Resize the explorer"
         tabindex="0"
       ></div>
-      <section id="editor" aria-label="Editor"></section>
+      <section id="editor" aria-label="Editor">
+        <div id="tabstrip" class="tabstrip" hidden></div>
+        <div id="editor-body"></div>
+      </section>
       <div
         id="splitter"
         class="splitter"
@@ -197,18 +202,73 @@
         aria-label="Resize the findings panel"
         tabindex="0"
       ></div>
-      <aside id="findings-panel" aria-labelledby="findings-title">
-        <div class="panel-head">
-          <h2 id="findings-title">Findings</h2>
-          <span id="findings-state" class="state" role="status"></span>
+      <aside id="findings-panel" aria-label="Side panel">
+        <div class="side-body">
+          <section id="panel-findings" role="tabpanel" aria-labelledby="tab-findings">
+            <h2 id="findings-summary" class="summary" role="status" aria-live="polite"></h2>
+            <ul id="findings" aria-label="Findings"></ul>
+          </section>
+          <section id="panel-parameters" role="tabpanel" aria-labelledby="tab-parameters" hidden>
+            <div id="parameters" class="parameters" aria-label="Parameters"></div>
+          </section>
         </div>
-        <div id="findings-summary" class="summary" role="img"></div>
-        <div id="findings-filters" class="filters" role="group" aria-label="Filter findings">
-          <button type="button" data-filter="all" aria-pressed="true">All</button>
-          <button type="button" data-filter="error" aria-pressed="false">Errors</button>
-          <button type="button" data-filter="warning" aria-pressed="false">Warnings</button>
+        <div class="tabbar">
+          <div class="tabs" role="tablist" aria-label="Side panel">
+            <button
+              id="tab-findings"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              aria-controls="panel-findings"
+              data-icon="findings"
+              title="Findings"
+              aria-label="Findings"
+            >
+              <span class="label">Findings</span>
+            </button>
+            <button
+              id="tab-parameters"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-parameters"
+              data-icon="parameters"
+              title="Parameters of the model"
+              aria-label="Parameters"
+            >
+              <span class="label">Parameters</span>
+            </button>
+          </div>
+          <div class="dock" role="group" aria-label="Panel position">
+            <button
+              id="dock-auto"
+              type="button"
+              class="icon-btn"
+              data-icon="dock-auto"
+              aria-pressed="true"
+              title="Panel position by page width"
+              aria-label="Position by page width"
+            ></button>
+            <button
+              id="dock-right"
+              type="button"
+              class="icon-btn"
+              data-icon="dock-right"
+              aria-pressed="false"
+              title="Panel at the right"
+              aria-label="Panel at the right"
+            ></button>
+            <button
+              id="dock-bottom"
+              type="button"
+              class="icon-btn"
+              data-icon="dock-bottom"
+              aria-pressed="false"
+              title="Panel at the bottom"
+              aria-label="Panel at the bottom"
+            ></button>
+          </div>
         </div>
-        <ul id="findings" aria-label="Findings"></ul>
       </aside>
     </main>
     <dialog id="open-dialog" aria-labelledby="open-title">
@@ -247,6 +307,6 @@
         <button id="generation-close" type="button" class="secondary">Close</button>
       </div>
     </dialog>
-    <script type="module" src="app.js"></script>
+    <script type="module" src="/app.js"></script>
   </body>
 </html>

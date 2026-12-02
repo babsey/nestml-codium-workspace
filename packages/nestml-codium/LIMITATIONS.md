@@ -154,3 +154,8 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **No CI.** `packages/nestml-codium/scripts/check-all.sh` runs every check in one command and `packages/nestml-codium/scripts/test-nestml-versions.sh` checks
   the built wheels, but nothing runs either automatically: not on commit, not on push. It is up to whoever commits
   to run `packages/nestml-codium/scripts/check-all.sh` first (there is no git hook).
+
+## Parameters tab
+- Only a plain number (with an optional unit) is edited there. Expressions (`E_L + 5 mV`), booleans and lines that
+  declare several names (`a, b real = 1`) are shown, not editable; edit them in the text. Parameters cannot be added
+  or removed from the tab. The `state` and `internals` blocks are not listed.

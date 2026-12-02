@@ -143,7 +143,10 @@ main {
   --sidew: var(--side-user, var(--side));
   flex: 1;
   display: grid;
-  grid-template-columns: 44px var(--navw) var(--navbar) minmax(0, 1fr) 6px var(--sidew);
+  --sidebar: 6px;
+  --tabbar-w: 35px;
+  --tabbar-h: 40px;
+  grid-template-columns: 44px var(--navw) var(--navbar) minmax(0, 1fr) var(--sidebar) var(--sidew);
   min-height: 0;
 }
 main.nav-closed {
@@ -226,15 +229,4 @@ aside {
 }
 #editor .cm-deletedChunk {
   background: color-mix(in srgb, var(--err) 12%, transparent);
-}
-@media (max-width: 800px) {
-  main {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
-  .activity,
-  #left-panel,
-  .splitter {
-    display: none;
-  }
 }

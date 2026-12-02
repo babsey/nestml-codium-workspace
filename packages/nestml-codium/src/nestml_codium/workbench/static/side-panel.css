@@ -1,0 +1,338 @@
+/* The right panel: its sections, and a bar of icons at the right edge (tabs, panel position). */
+aside#findings-panel {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+  border-inline: 0;
+}
+.side-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+  padding: 8px 12px;
+}
+.tabbar {
+  order: 2;
+  flex: none;
+  width: var(--tabbar-w);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+}
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  border: 0;
+  border-radius: 6px 0 0 6px;
+}
+.tabs button:hover {
+  color: var(--fg);
+}
+.tabs button[aria-selected="true"] {
+  color: var(--accent);
+  box-shadow: inset -2px 0 0 var(--accent);
+}
+.tabs .icon {
+  width: 20px;
+  height: 20px;
+}
+.tabs .label {
+  display: none; /* icons only: the title and aria-label name the tab */
+}
+.dock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+}
+.dock button.icon-btn {
+  min-width: 0;
+  height: auto;
+  padding: 4px 6px;
+  color: var(--muted);
+}
+.dock button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--border);
+}
+/* Closed: only the bar stays, to open the panel again. */
+main.panel-closed {
+  --sidew: var(--tabbar-w);
+  --sidebar: 0px;
+}
+main.panel-closed .side-body,
+main.panel-closed .dock {
+  display: none;
+}
+main.panel-closed #splitter {
+  visibility: hidden;
+}
+main.panel-closed .tabs button[aria-selected="true"] {
+  color: var(--muted);
+  box-shadow: none;
+}
+/* Panel under the editor: the bar becomes a row of tabs above it. */
+main.dock-bottom {
+  --side-h: 300px;
+  --sideh: var(--side-user-h, var(--side-h));
+  --sidebar-h: 6px;
+  grid-template-columns: 44px var(--navw) var(--navbar) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) var(--sidebar-h) var(--sideh);
+}
+main.dock-bottom.panel-closed {
+  --sideh: var(--tabbar-h);
+  --sidebar-h: 0px;
+}
+main.dock-bottom > .activity {
+  grid-column: 1;
+  grid-row: 1 / -1;
+}
+main.dock-bottom > #left-panel {
+  grid-column: 2;
+  grid-row: 1 / -1;
+}
+main.dock-bottom > #nav-splitter {
+  grid-column: 3;
+  grid-row: 1 / -1;
+}
+main.dock-bottom > #editor {
+  grid-column: 4;
+  grid-row: 1;
+}
+main.dock-bottom > #splitter {
+  grid-column: 4;
+  grid-row: 2;
+  cursor: row-resize;
+}
+main.dock-bottom > aside {
+  grid-column: 4;
+  grid-row: 3;
+  flex-direction: column;
+}
+main.dock-bottom.resizing {
+  cursor: row-resize;
+}
+main.dock-bottom .tabbar {
+  order: 0;
+  width: auto;
+  height: var(--tabbar-h);
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 14px;
+  border-left: 0;
+  border-bottom: 1px solid var(--border);
+}
+main.dock-bottom .tabs {
+  flex-direction: row;
+  flex: 1 1 auto;
+}
+main.dock-bottom .dock {
+  flex-direction: row;
+  margin-top: 0;
+  padding-top: 2px;
+}
+main.dock-bottom .tabs button {
+  width: auto;
+  padding: 6px 10px;
+  border-radius: 6px 6px 0 0;
+  box-shadow: none;
+  border-bottom: 2px solid transparent;
+}
+main.dock-bottom .tabs button[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  box-shadow: none;
+}
+main.dock-bottom .tabs .label {
+  display: inline;
+}
+main.dock-bottom.panel-closed .tabs button[aria-selected="true"] {
+  border-bottom-color: transparent;
+}
+@media (max-width: 800px) {
+  .activity,
+  #left-panel,
+  #nav-splitter {
+    display: none;
+  }
+  main.dock-bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  main.dock-bottom > #editor,
+  main.dock-bottom > #splitter,
+  main.dock-bottom > aside {
+    grid-column: 1;
+  }
+}
+/* Findings: a one-line summary over a card per finding. */
+#findings-summary {
+  margin: 0 0 8px;
+  font-size: 14px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+#findings-summary[data-ok="false"],
+#findings-summary[data-phase="failed"] {
+  color: var(--err);
+}
+#findings {
+  display: grid;
+  gap: 6px;
+}
+#findings li[data-severity] {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  cursor: default;
+}
+#findings li[data-severity]:hover {
+  background: none;
+}
+#findings li[data-severity]::before {
+  content: attr(data-severity);
+  display: inline-block;
+  margin-bottom: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+#findings li[data-severity="error"]::before {
+  color: var(--err);
+}
+#findings li[data-severity="warning"]::before {
+  color: var(--warn);
+}
+#findings li[data-severity="info"]::before {
+  color: var(--muted);
+}
+#findings .finding-link {
+  display: block;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  background: none;
+  color: inherit;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+#findings .notice {
+  padding: 0;
+}
+/* Parameters, as the parameter editor of nest-codium. */
+#parameters {
+  container-type: inline-size;
+}
+#parameters .empty {
+  margin: 8px 0;
+  color: var(--muted);
+}
+#parameters section {
+  margin: 0 0 14px;
+}
+#parameters h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+#parameters h3 .sub {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+#parameters .row {
+  display: grid;
+  grid-template-columns: minmax(70px, 28%) 1fr;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 3px 0;
+}
+#parameters .control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+#parameters .name {
+  font:
+    12px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+  cursor: help;
+}
+#parameters .unit {
+  flex: none;
+  min-width: 2.5em;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+#parameters input[type="range"] {
+  flex: 1 1 60px;
+  min-width: 0;
+  margin-right: 8px;
+  accent-color: var(--accent);
+}
+#parameters .row:not(:focus-within) input[type="range"] {
+  visibility: hidden; /* it keeps its place, so the number does not move when it shows */
+}
+#parameters input[type="number"] {
+  flex: none;
+  width: 92px;
+  min-width: 0;
+  text-align: right;
+  font:
+    12px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  padding: 2px 4px;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+#parameters input:disabled {
+  opacity: 0.55;
+}
+#parameters .value {
+  flex: none;
+  width: 92px;
+  padding-right: 5px;
+  text-align: right;
+  font:
+    12px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 450px) {
+  #parameters input[type="range"] {
+    display: none; /* no room for a slider: the row is the input and the unit */
+  }
+}

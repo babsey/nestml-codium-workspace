@@ -40,8 +40,8 @@ export function afterClick(open: LeftPanel, clicked: Explorer): LeftPanel {
 }
 
 /** *width* limited to *min* and to what leaves the editor its room in a row of *total* pixels. */
-export function clampWidth(width: number, total: number, min = MIN_PANEL): number {
-  return Math.round(Math.min(Math.max(width, min), Math.max(min, total - MIN_EDITOR)));
+export function clampWidth(width: number, total: number, min = MIN_PANEL, minEditor = MIN_EDITOR): number {
+  return Math.round(Math.min(Math.max(width, min), Math.max(min, total - minEditor)));
 }
 
 /** The saved width, or null when it is missing or not sensible. */
@@ -78,37 +78,45 @@ export class ActivityBar {
   }
 }
 
-/** One draggable bar: it sets the CSS variable *cssVar* on main to the width of the panel it borders. */
-export class Resizer {
-  private width: number | null = null;
+export type Edge = "left" | "right" | "bottom";
+const MIN_EDITOR_HEIGHT = 140;
+const MIN_BOTTOM = 120;
 
+/**
+ * One draggable bar: it sets the CSS variable *cssVar* on main to the size of the panel it borders: the width of a
+ * panel at the left or right edge, the height of a panel at the bottom. *active* says when the bar works for this
+ * resizer (two of them share the bar of the right panel: one while it is at the right, one while it is below).
+ */
+export class Resizer {
   constructor(
     private readonly main: HTMLElement,
     private readonly bar: HTMLElement,
     private readonly panel: HTMLElement,
     private readonly cssVar: string,
     private readonly key: string,
-    private readonly edge: "left" | "right", // the side of the page the panel is on
+    private readonly edge: Edge,
+    private readonly active: () => boolean = () => true,
   ) {
-    this.width = parseWidth(read(key));
-    if (this.width !== null) this.set(this.width);
-    bar.addEventListener("pointerdown", (e) => this.drag(e));
-    bar.addEventListener("dblclick", () => this.reset());
-    bar.addEventListener("keydown", (e) => this.keyDown(e));
+    const saved = parseWidth(read(key), this.min);
+    if (saved !== null) main.style.setProperty(cssVar, `${saved}px`);
+    bar.addEventListener("pointerdown", (e) => this.active() && this.drag(e));
+    bar.addEventListener("dblclick", () => this.active() && this.reset());
+    bar.addEventListener("keydown", (e) => this.active() && this.keyDown(e));
   }
 
-  private total(): number {
-    return this.main.clientWidth;
+  private get min(): number {
+    return this.edge === "bottom" ? MIN_BOTTOM : MIN_PANEL;
   }
 
-  private set(width: number): void {
-    this.width = clampWidth(width, this.total());
-    this.main.style.setProperty(this.cssVar, `${this.width}px`);
-    write(this.key, String(this.width));
+  private set(size: number): void {
+    const bottom = this.edge === "bottom";
+    const total = bottom ? this.main.clientHeight : this.main.clientWidth;
+    const clamped = clampWidth(size, total, this.min, bottom ? MIN_EDITOR_HEIGHT : MIN_EDITOR);
+    this.main.style.setProperty(this.cssVar, `${clamped}px`);
+    write(this.key, String(clamped));
   }
 
   private reset(): void {
-    this.width = null;
     this.main.style.removeProperty(this.cssVar);
     write(this.key, null);
   }
@@ -119,7 +127,13 @@ export class Resizer {
     this.main.classList.add("resizing");
     const move = (m: PointerEvent): void => {
       const rect = this.panel.getBoundingClientRect();
-      this.set(this.edge === "left" ? m.clientX - rect.left : rect.right - m.clientX);
+      this.set(
+        this.edge === "left"
+          ? m.clientX - rect.left
+          : this.edge === "right"
+            ? rect.right - m.clientX
+            : rect.bottom - m.clientY,
+      );
     };
     const stop = (): void => {
       this.main.classList.remove("resizing");
@@ -133,11 +147,16 @@ export class Resizer {
   }
 
   private keyDown(e: KeyboardEvent): void {
-    const grow = this.edge === "left" ? "ArrowRight" : "ArrowLeft"; // towards the editor
-    const shrink = this.edge === "left" ? "ArrowLeft" : "ArrowRight";
+    const [grow, shrink] =
+      this.edge === "left"
+        ? ["ArrowRight", "ArrowLeft"]
+        : this.edge === "right"
+          ? ["ArrowLeft", "ArrowRight"]
+          : ["ArrowUp", "ArrowDown"]; // towards the editor
     if (e.key !== grow && e.key !== shrink) return;
     e.preventDefault();
-    const now = this.panel.getBoundingClientRect().width;
+    const rect = this.panel.getBoundingClientRect();
+    const now = this.edge === "bottom" ? rect.height : rect.width;
     this.set(now + (e.key === grow ? STEP : -STEP) * (e.shiftKey ? 4 : 1));
   }
 }

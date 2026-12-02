@@ -31,13 +31,13 @@ export function summarize(items: readonly Finding[]): Counts {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-export function summaryText(c: Counts): string {
+export function summaryText(c: Counts, separator = ", "): string {
   if (c.total === 0) return "No problems";
   const parts: string[] = [];
   if (c.error) parts.push(plural(c.error, "error"));
   if (c.warning) parts.push(plural(c.warning, "warning"));
   if (c.info) parts.push(`${c.info} info`);
-  return parts.join(", ");
+  return parts.join(separator);
 }
 
 export function matchesFilter(f: Finding, filter: Filter): boolean {

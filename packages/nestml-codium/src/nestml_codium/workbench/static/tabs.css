@@ -1,0 +1,117 @@
+/* The tabs above the editor, and the column they share with it. */
+#editor {
+  display: flex;
+  flex-direction: column;
+}
+#editor-body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.tabstrip {
+  display: flex;
+  flex: none;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.tabstrip[hidden] {
+  display: none;
+}
+.tablist {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.closeothers {
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  margin: 0 6px;
+  padding: 3px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+}
+.closeothers:hover:not(:disabled) {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 15%, transparent);
+}
+.closeothers:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.closeothers svg,
+.tab .close svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tab {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  max-width: 240px;
+  border-right: 1px solid var(--border);
+  border-top: 2px solid transparent;
+  color: var(--muted);
+}
+.tab[aria-selected="true"] {
+  background: var(--bg);
+  color: var(--fg);
+  border-top-color: var(--accent);
+}
+.tab button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.tab .main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 4px 6px 12px;
+}
+.tab .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab .dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fg);
+  opacity: 0.7;
+}
+.tab .close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin: 4px 6px 4px 2px;
+  padding: 2px;
+  border-radius: 4px;
+  opacity: 0.6;
+}
+.tab:hover .close,
+.tab[aria-selected="true"] .close,
+.tab .close:focus-visible {
+  opacity: 1;
+}
+.tab .close:hover {
+  background: color-mix(in srgb, var(--fg) 15%, transparent);
+}
+.tab .close svg {
+  width: 14px;
+  height: 14px;
+}

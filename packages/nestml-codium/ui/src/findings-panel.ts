@@ -1,38 +1,25 @@
 import type { Finding } from "./api";
-import { ICON, el, findingRow } from "./dom";
-import { Counts, Filter, matchesFilter, sortFindings, summarize, summaryText } from "./findings-model";
+import { ICON, el } from "./dom";
+import { Counts, displayPosition, sortFindings, summarize, summaryText } from "./findings-model";
 
 export interface PanelElements {
-  state: HTMLElement; // "Checking…" / "Up to date" (a status region)
-  summary: HTMLElement; // count badges
-  filters: HTMLElement; // buttons with data-filter
-  list: HTMLElement; // <ul>
+  summary: HTMLElement; // "1 error · 2 warnings", or what the check is doing (a status region)
+  list: HTMLElement; // <ul> of cards
   pill: HTMLButtonElement; // summary in the header, always visible
 }
 
 type Phase = "idle" | "checking" | "done" | "failed";
-const FILTER_EMPTY: Record<Filter, string> = {
-  all: "No problems found",
-  error: "No errors",
-  warning: "No warnings",
-};
 
-/** The findings panel and the header pill. It only shows what it is given; main.ts decides when to check. */
+/** The findings panel as nest-codium shows it (a one-line summary over a card per finding) and the header pill. */
 export class FindingsPanel {
   private items: Finding[] = [];
-  private filter: Filter = "all";
   private phase: Phase = "idle";
   private failure = "";
-  private fresh = false; // do the counts describe a real check? (false before the first one and after a failure)
 
   constructor(
     private readonly els: PanelElements,
     private readonly onSelect: (f: Finding) => void,
   ) {
-    els.filters.addEventListener("click", (event) => {
-      const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-filter]");
-      if (button) this.setFilter(button.dataset.filter as Filter);
-    });
     els.pill.addEventListener("click", () => this.focusFirst());
     this.render();
   }
@@ -45,25 +32,18 @@ export class FindingsPanel {
   setFindings(items: readonly Finding[]): void {
     this.items = sortFindings(items);
     this.phase = "done";
-    this.fresh = true;
     this.render();
   }
 
   setFailed(message: string): void {
     this.phase = "failed";
-    this.fresh = false;
     this.items = []; // stale results would claim things about code that was never checked
     this.failure = message;
     this.render();
   }
 
-  setFilter(filter: Filter): void {
-    this.filter = filter;
-    this.render();
-  }
-
   focusFirst(): void {
-    const first = this.els.list.querySelector<HTMLButtonElement>("button.finding");
+    const first = this.els.list.querySelector<HTMLButtonElement>("li[data-severity] button");
     if (first) first.focus();
     else this.els.list.scrollIntoView?.({ block: "nearest" });
   }
@@ -71,58 +51,48 @@ export class FindingsPanel {
   // -- rendering -------------------------------------------------------------
   private render(): void {
     const counts = summarize(this.items);
-    this.renderState();
     this.renderSummary(counts);
-    this.renderFilters(counts);
     this.renderList();
     this.renderPill(counts);
   }
 
-  private renderState(): void {
-    const text = { idle: "Not checked yet", checking: "Checking…", done: "Up to date", failed: "Check failed" }[
-      this.phase
-    ];
-    this.els.state.textContent = text;
-    this.els.state.dataset.phase = this.phase;
-  }
-
   private renderSummary(counts: Counts): void {
-    const n = (count: number) => (this.fresh ? String(count) : "–");
-    this.els.summary.replaceChildren(
-      el("span", `badge error${counts.error ? "" : " zero"}`, `✖ ${n(counts.error)}`),
-      el("span", `badge warning${counts.warning ? "" : " zero"}`, `▲ ${n(counts.warning)}`),
-    );
-    this.els.summary.setAttribute("aria-label", this.fresh ? summaryText(counts) : "Not checked");
-  }
-
-  private renderFilters(counts: Counts): void {
-    const count = (label: string, value: number) => (this.fresh ? `${label} (${value})` : label);
-    const labels: Record<Filter, string> = {
-      all: count("All", counts.total),
-      error: count("Errors", counts.error),
-      warning: count("Warnings", counts.warning),
-    };
-    for (const button of this.els.filters.querySelectorAll<HTMLButtonElement>("button[data-filter]")) {
-      const f = button.dataset.filter as Filter;
-      button.textContent = labels[f];
-      button.setAttribute("aria-pressed", String(f === this.filter));
-    }
+    const { summary } = this.els;
+    summary.textContent = {
+      idle: "Not checked yet",
+      checking: "Checking…",
+      done: summaryText(counts, " · "),
+      failed: "Check failed",
+    }[this.phase];
+    summary.dataset.phase = this.phase;
+    if (this.phase === "done") summary.dataset.ok = String(counts.error === 0);
+    else delete summary.dataset.ok;
   }
 
   private renderList(): void {
     const rows: HTMLElement[] = [];
-    if (this.phase === "failed") {
-      rows.push(el("li", "notice failed", `The check could not run: ${this.failure}`));
-    } else if (this.phase === "idle") {
+    if (this.phase === "failed") rows.push(el("li", "notice failed", `The check could not run: ${this.failure}`));
+    else if (this.phase === "idle")
       rows.push(el("li", "notice", "The editor checks your code a moment after you stop typing."));
-    }
-    const shown = this.items.filter((f) => matchesFilter(f, this.filter));
-    if (this.phase !== "failed" && this.phase !== "idle" && shown.length === 0) {
-      rows.push(el("li", "notice ok", `✓ ${FILTER_EMPTY[this.filter]}`));
-    }
-    for (const f of shown) rows.push(findingRow(f, this.onSelect));
+    else if (this.items.length === 0 && this.phase === "done") rows.push(el("li", "notice ok", "✓ No problems found"));
+    for (const f of this.items) rows.push(this.card(f));
     this.els.list.replaceChildren(...rows);
     this.els.list.toggleAttribute("aria-busy", this.phase === "checking");
+  }
+
+  /** One finding: its severity as a small label, then `code · line L:C — message`. Text only: it is server data. */
+  private card(f: Finding): HTMLElement {
+    const li = el("li");
+    li.dataset.severity = f.severity;
+    const button = el(
+      "button",
+      "finding-link",
+      `${f.code} · ${f.line === undefined ? "model" : `line ${displayPosition(f)}`} — ${f.message}`,
+    );
+    button.type = "button";
+    button.addEventListener("click", () => this.onSelect(f));
+    li.append(button);
+    return li;
   }
 
   private renderPill(counts: Counts): void {

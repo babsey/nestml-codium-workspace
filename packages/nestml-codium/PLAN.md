@@ -101,4 +101,6 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
 - Without `init_predefined()`, units like `mV` are reported unknown and parsing recurses; always init first.
 12. Workbench layout (from nest-codium): DONE. Activity bar (models, library explorers), resizable explorer and findings
     panels, icon toolbar in button groups, versions menu (old versions read-only, "Edit as new version"), compare menu
-    with previous/next change (`@codemirror/merge`), undo/redo. Browser scenario `pnpm e2e layout`.
+    with previous/next change (`@codemirror/merge`), undo/redo. Right panel with icon bar (Findings cards, Parameters
+    editor), dock right/bottom, URL-path router and closable tabs above the editor. Browser scenarios `pnpm e2e
+    layout` and `pnpm e2e tabs`.

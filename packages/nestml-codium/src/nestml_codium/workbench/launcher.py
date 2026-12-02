@@ -48,11 +48,10 @@ class WorkbenchLauncher:
 
     def link(self, model_id: str | None = None, version: int | None = None) -> str:
         port = self._ensure_started()
-        url = f"http://127.0.0.1:{port}/?t={self._token}"
-        if model_id:
-            url += f"&model={quote(model_id, safe='')}"
-            if version is not None:
-                url += f"&version={int(version)}"
+        path = "/"
+        if model_id:  # the page's route: /<model>/ for the latest version, /<model>/<version>/ for one
+            path = f"/{quote(model_id, safe='')}/" + (f"{int(version)}/" if version is not None else "")
+        url = f"http://127.0.0.1:{port}{path}?t={self._token}"
         return url
 
     def stop(self) -> None:

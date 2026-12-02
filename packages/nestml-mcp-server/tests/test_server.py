@@ -70,7 +70,7 @@ def test_edit_model_returns_loopback_link_with_token(server):
     call(server, "save_model", model_id="iaf", code=GOOD)
     result = data(call(server, "edit_model", model_id="iaf"))
     assert result["shown"] == "link"
-    assert result["url"].startswith("http://127.0.0.1:") and "?t=" in result["url"] and "model=iaf" in result["url"]
+    assert result["url"].startswith("http://127.0.0.1:") and "?t=" in result["url"] and "/iaf/" in result["url"]
     assert call(server, "edit_model", model_id="nope").is_error
 
 

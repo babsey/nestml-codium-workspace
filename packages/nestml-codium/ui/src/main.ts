@@ -1,11 +1,11 @@
 import { autocompletion, CompletionContext } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { HighlightStyle, syntaxHighlighting, indentUnit } from "@codemirror/language";
-import { Diagnostic, linter, lintGutter, forceLinting, nextDiagnostic, previousDiagnostic } from "@codemirror/lint";
+import { Diagnostic, linter, lintGutter, nextDiagnostic, previousDiagnostic } from "@codemirror/lint";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, hoverTooltip, keymap, lineNumbers, highlightActiveLine } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
-import { ApiError, Backend, Finding, HttpBackend } from "./api";
+import { Backend, Finding, HttpBackend } from "./api";
 import { allows, categoryOf, contextAt, serverTypes, unitCanStandAt } from "./completion-context";
 import { describeVariable, variableCompletions } from "./declarations";
 import { wordRange } from "./findings-model";
@@ -14,9 +14,15 @@ import { GenerationDialog } from "./generation";
 import { createNestml, FALLBACK, nestml, parseVocabulary, Vocabulary } from "./nestml-language";
 import { CompareView } from "./compare";
 import { Dialogs } from "./dialogs";
+import { Documents, TEMPLATE } from "./documents";
+import { PathNavigation } from "./navigation";
 import { applyIcons } from "./icons";
+import { Dock } from "./dock";
 import { ActivityBar, Resizer } from "./layout";
 import { LibraryPanel } from "./library-panel";
+import { parameterRows } from "./parameters-model";
+import { ParametersPanel } from "./parameters-panel";
+import { SideTabs } from "./side-tabs";
 import { VersionBar } from "./version-bar";
 
 const highlight = HighlightStyle.define([
@@ -52,8 +58,6 @@ function sessionStoragePut(k: string, v: string) {
   }
 }
 
-let current: { id: string; version: number } | null = null;
-
 /** The span of a finding in the document: the whole identifier at its column (at least one character). */
 function findingSpan(doc: EditorState["doc"], f: Finding): { from: number; to: number } {
   const line = doc.line(Math.min(Math.max(f.line ?? 1, 1), doc.lines));
@@ -74,9 +78,7 @@ function jumpTo(f: Finding) {
 
 const panel = new FindingsPanel(
   {
-    state: $("findings-state"),
     summary: $("findings-summary"),
-    filters: $("findings-filters"),
     list: $("findings"),
     pill: $<HTMLButtonElement>("findings-pill"),
   },
@@ -175,10 +177,9 @@ const hover = hoverTooltip(async (view, pos) => {
 const language = new Compartment(); // the highlighter's language: swapped when the server's vocabulary arrives
 const readOnly = new Compartment(); // an old version is shown read-only
 const compare = new CompareView();
-const TEMPLATE = "model my_neuron:\n    state:\n        V_m mV = -70 mV\n\n    update:\n        V_m += 1 mV\n";
 
 const view = new EditorView({
-  parent: $("editor"),
+  parent: $("editor-body"),
   state: EditorState.create({
     doc: TEMPLATE,
     extensions: [
@@ -197,7 +198,7 @@ const view = new EditorView({
         {
           key: "Mod-s",
           run: () => {
-            void save();
+            void docs.save();
             return true;
           },
         },
@@ -210,10 +211,12 @@ const view = new EditorView({
       lintGutter(),
       EditorView.updateListener.of((u) => {
         if (u.docChanged) generation.forget();
+        if (u.docChanged) parameters?.refresh();
         if (u.docChanged) versionBar?.syncHistory();
+        if (u.docChanged) docs?.noteEdit();
         if (u.selectionSet || u.docChanged) {
           void backend
-            .reportState({ ...current, cursor_line: u.state.doc.lineAt(u.state.selection.main.head).number })
+            .reportState({ ...docs.current, cursor_line: u.state.doc.lineAt(u.state.selection.main.head).number })
             .catch(() => {});
         }
       }),
@@ -221,102 +224,43 @@ const view = new EditorView({
   }),
 });
 
-let baseline = view.state.doc.toString(); // text as last loaded or saved; differs => unsaved changes
-
-const isDirty = () => view.state.doc.toString() !== baseline;
-
 function status(msg: string) {
   $("status").textContent = msg;
 }
 
-async function refreshModels() {
-  const ul = $("models");
-  ul.replaceChildren();
-  for (const m of await backend.models()) {
-    const li = document.createElement("li");
-    li.textContent = `${m.id} (v${m.latest})`;
-    if (current?.id === m.id) li.setAttribute("aria-current", "true");
-    li.onclick = () => void open(m.id);
-    ul.append(li);
-  }
-}
-
-async function open(id: string, version?: number) {
-  const doc = await backend.model(id, version);
-  current = { id: doc.id, version: doc.version };
-  baseline = doc.code;
-  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc.code } });
-  $<HTMLInputElement>("model-id").value = doc.id;
-  status(`${doc.id} v${doc.version}`);
-  forceLinting(view);
-  await versionBar.refresh();
-  await refreshModels();
-}
-
-async function save() {
-  const id = $<HTMLInputElement>("model-id").value.trim();
-  try {
-    const base = current && current.id === id ? current.version : undefined;
-    const saved = await backend.save(id, view.state.doc.toString(), base);
-    current = saved;
-    baseline = view.state.doc.toString();
-    status(`saved ${saved.id} v${saved.version}`);
-    await refreshModels();
-    await versionBar.refresh();
-  } catch (e) {
-    status(
-      e instanceof ApiError && e.kind === "conflict"
-        ? `conflict: ${e.message}`
-        : `save failed: ${(e as Error).message}`,
-    );
-  }
-}
-
-async function loadFromLibrary(kind: string, name: string) {
-  if (isDirty() && !confirm("Discard unsaved changes?")) return;
-  const model = await backend.libraryModel(kind, name);
-  current = null; // not a workspace model yet: Save creates a version without a base to conflict with
-  baseline = ""; // never saved, so leaving it later asks before discarding
-  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: model.code } });
-  $<HTMLInputElement>("model-id").value = model.name;
-  status(`loaded ${kind}/${name} from the library (not saved yet)`);
-  forceLinting(view);
-  await versionBar.refresh();
-}
-
-/** Open a saved version, after asking when there are unsaved changes. */
-function guardedOpen(id: string, version: number) {
-  if (isDirty() && !confirm("Discard unsaved changes?")) return;
-  open(id, version).catch((e: Error) => status(`open failed: ${e.message}`));
-}
-
-function newModel() {
-  if (isDirty() && !confirm("Discard unsaved changes?")) return;
-  current = null;
-  baseline = TEMPLATE;
-  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: TEMPLATE } });
-  $<HTMLInputElement>("model-id").value = "my_neuron";
-  status("new model (not saved yet)");
-  forceLinting(view);
-  void versionBar.refresh();
-}
-
+const docs: Documents = new Documents({
+  backend,
+  view,
+  nav: new PathNavigation(window),
+  status,
+  modelId: $<HTMLInputElement>("model-id"),
+  tabStrip: $("tabstrip"),
+  modelList: $("models"),
+  after: (): Promise<void> => versionBar.refresh(),
+});
 const libraryLoad = (kind: string, name: string) =>
-  loadFromLibrary(kind, name).catch((e: Error) => status(`library failed: ${e.message}`));
-new Dialogs(backend, status, () => current?.id ?? null, guardedOpen, libraryLoad);
-$("save").onclick = () => void save();
-$("new").onclick = newModel;
+  docs.loadFromLibrary(kind, name).catch((e: Error) => status(`library failed: ${e.message}`));
+new Dialogs(
+  backend,
+  status,
+  () => docs.current?.id ?? null,
+  (id, version) => docs.request(id, version),
+  libraryLoad,
+);
+$("save").onclick = () => void docs.save();
+$("new").onclick = () => docs.newModel();
 
-const versionBar = new VersionBar({
+const versionBar: VersionBar = new VersionBar({
   backend,
   view,
   readOnly,
   compare,
-  current: () => current,
-  savedText: () => baseline,
-  setCurrent: (c) => (current = c),
-  openVersion: guardedOpen,
+  current: () => docs.current,
+  savedText: () => docs.baseline,
+  setCurrent: (c) => (docs.current = c),
+  openVersion: (id, version) => docs.request(id, version),
   status,
+  changed: () => parameters.refresh(),
 });
 const libraryPanel = new LibraryPanel(backend, $("library-list"), $("library-note"), libraryLoad);
 const main = $("main");
@@ -324,16 +268,28 @@ new ActivityBar(main, (panel) => {
   if (panel === "library") void libraryPanel.load();
 });
 new Resizer(main, $("nav-splitter"), $("left-panel"), "--nav-user", "nestml-codium-nav-width", "left");
-new Resizer(main, $("splitter"), $("findings-panel"), "--side-user", "nestml-codium-side-width", "right");
+const docked = () => main.classList.contains("dock-bottom");
+new Dock(main);
+const side = $("findings-panel");
+new Resizer(main, $("splitter"), side, "--side-user", "nestml-codium-side-width", "right", () => !docked());
+new Resizer(main, $("splitter"), side, "--side-user-h", "nestml-codium-side-height", "bottom", docked);
+const parameters = new ParametersPanel(
+  $("parameters"),
+  {
+    text: () => view.state.doc.toString(),
+    modelName: () => $<HTMLInputElement>("model-id").value.trim() || "model",
+    readOnly: () => versionBar.readOnly,
+    replaceLine: (n, text) => {
+      const line = view.state.doc.line(n + 1);
+      view.dispatch({ changes: { from: line.from, to: line.to, insert: text } });
+    },
+  },
+  parameterRows,
+);
+new SideTabs(main, () => parameters.refresh());
 applyIcons();
 $("generation").onclick = () => void runGeneration();
-void refreshModels().then(() => {
-  const id = params.get("model");
-  if (id) {
-    const v = params.get("version");
-    return open(id, v ? Number(v) : undefined);
-  }
-});
+void docs.start();
 
 // A NESTML that is missing or too old is worth saying once, where the user will see it.
 backend

@@ -133,11 +133,30 @@ Facts that cost time to find out. Read before changing the validator, the API or
 
 ## UI
 - **Layout (as in nest-codium).** `index.html` is a header (brand, icon toolbar in groups: file, undo/redo, versions,
-  compare, generation) over a grid: activity bar, explorer (`#left-panel`: models or library), bar, editor, bar,
-  findings. `layout.ts` (activity bar, `Resizer`: drag, arrow keys, double click resets; widths in localStorage),
-  `version-bar.ts` + `menus.ts` + `compare.ts` (versions menu, compare menu, undo/redo), `library-panel.ts`,
-  `dialogs.ts` (Open…, Library…), `icons.ts` (buttons carry `data-icon`). Styles for the frame are in `layout.css`.
+  compare, generation) over a grid: activity bar, explorer (`#left-panel`: models or library), bar, editor (tabs above
+  it), bar, and the right panel with its own icon bar at the right edge. `layout.ts` (activity bar, `Resizer`: drag,
+  arrow keys, double click resets; sizes in localStorage), `version-bar.ts` + `menus.ts` + `compare.ts` (versions menu,
+  compare menu, undo/redo), `library-panel.ts`, `dialogs.ts` (Open…, Library…), `icons.ts` (buttons carry `data-icon`).
+  Styles: `layout.css` (frame), `side-panel.css` (right panel), `tabs.css` (tabs above the editor).
   An old version opens **read-only** (Save disabled) until "Edit as new version"; Save always creates a new version.
+- **Right panel.** `side-tabs.ts`: icon tabs (Findings, Parameters) in a bar at the right edge; a click on the open tab
+  closes the panel to its bar, a click on a tab of a closed panel opens it. `dock.ts`: three icons put the panel at the
+  right, at the bottom or "auto" by page width (<1100 px: bottom; <=800 px always bottom); the bottom panel resizes by
+  height. **Findings** is a summary line (`2 errors · 1 warning`) over a card per finding (`CODE · line L:C — message`).
+  **Parameters** (`parameters-model.ts`, `parameters-panel.ts`) lists the `parameters` block like nest-codium's
+  parameter editor: a number written plainly (`-70 mV`, `3`) is a number input with its unit and, while the row has
+  focus and the panel is wider than 450 px, a slider; each change rewrites that one line in the editor (unit, `@`
+  decorator and comment stay). An expression, a boolean or a line that declares several names is only shown.
+- **Router and tabs (as in nest-codium).** The URL path is the route: `/<model>/` is the latest version,
+  `/<model>/<version>/` an older one (read-only), `/` no model; `?t=<token>` stays. The server answers those paths with
+  the page itself (`static_files.py`: one or two segments without a dot; anything file-like stays a 404). Old
+  `/?model=&version=` links still work and are rewritten. `navigation.ts` pushes a history entry on every change the
+  user makes, so the back button works; `documents.ts` loads what the route says. Open models are tabs
+  (`open-tabs.ts`, `tab-controller.ts`, `tabs-strip.ts`; kept in localStorage as `nestml-codium-tabs`): leaving a
+  model with unsaved text keeps the text in its tab (a dot) and it returns with the tab; closing a tab with unsaved
+  text asks; the middle button and Delete close; "close others" keeps the one on the screen. Opening another
+  *version* of the same model with unsaved text, or a library model or New, still asks "Discard unsaved changes?".
+  A model that was never saved has no tab and no route (`/`).
 - Source in `packages/nestml-codium/ui/`; `pnpm build` writes the bundle to
   `src/nestml_codium/workbench/static/`, which is committed so Python users need no Node.
 - pnpm reports "Ignored build scripts: esbuild"; the build still works, so ignore it.
