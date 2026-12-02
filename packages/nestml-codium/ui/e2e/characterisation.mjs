@@ -2,7 +2,7 @@
 // three figures of the NESTML model pages; a model that cannot be simulated says so.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { ROOT, check, pageUrl, setDoc, trackProblems } from "./lib.mjs";
+import { ROOT, api, check, pageUrl, seedModel, setDoc, trackProblems } from "./lib.mjs";
 
 const NEURON = readFileSync(path.join(ROOT, "examples", "iaf_psc_delta.nestml"), "utf8");
 const SYNAPSE =
@@ -87,9 +87,54 @@ export async function characterisation({ browser, server }) {
     "the empty settings show what automatic came to",
     (await page.locator('input[aria-label="Pulse current (pA)"]').getAttribute("placeholder")).startsWith("auto: "),
   );
-  const box = await page.locator("#characterisation svg.ch-chart").first().boundingBox();
-  const panel = await page.locator("#panel-characterisation").boundingBox();
-  check("a chart fits the panel", box.width <= panel.width && box.width > 150, `${box.width} in ${panel.width}`);
+  const chartWidth = () =>
+    page.evaluate(() => document.querySelector("#characterisation svg.ch-chart")?.getBoundingClientRect().width ?? 0);
+  const bodyWidth = () =>
+    page.evaluate(() => document.querySelector("#characterisation .ch-body")?.getBoundingClientRect().width ?? 0);
+  const narrow = await chartWidth();
+  check(
+    "a chart is as wide as the panel",
+    Math.abs(narrow - (await bodyWidth())) <= 24 && narrow > 150,
+    `${narrow} in ${await bodyWidth()}`,
+  );
+  const textSize = () =>
+    page
+      .locator("#characterisation svg.ch-chart text.ch-tick")
+      .first()
+      .evaluate((t) => {
+        const svg = t.ownerSVGElement;
+        return (t.getBoundingClientRect().height / svg.getBoundingClientRect().height) * svg.viewBox.baseVal.height;
+      });
+  const textBefore = await textSize();
+  await page.locator("#dock-bottom").click(); // the panel under the editor is much wider
+  const widened = await page
+    .waitForFunction(
+      (n) => {
+        const svg = document.querySelector("#characterisation svg.ch-chart"); // wide, and drawn again for that width
+        return (
+          svg.getBoundingClientRect().width > n + 150 &&
+          Math.abs(svg.viewBox.baseVal.width - svg.getBoundingClientRect().width) < 2
+        );
+      },
+      narrow,
+      { timeout: 5000 },
+    )
+    .then(
+      () => true,
+      () => false,
+    );
+  check("when the panel gets wider the charts follow it", widened, `${narrow} -> ${await chartWidth()}`);
+  check(
+    "and the plot gets the room, not the text: its size does not change",
+    Math.abs((await textSize()) - textBefore) < 0.6,
+    `${textBefore} -> ${await textSize()}`,
+  );
+  check(
+    "the charts are as wide as the wider panel too",
+    Math.abs((await chartWidth()) - (await bodyWidth())) <= 24,
+    `${await chartWidth()} in ${await bodyWidth()}`,
+  );
+  await page.locator("#dock-right").click();
 
   // the model changes: the charts are of the old text, and it says so
   await setDoc(page, NEURON + "# changed\n");
@@ -113,7 +158,79 @@ export async function characterisation({ browser, server }) {
       (await page.locator("#characterisation .ch-problem").innerText()).includes("cannot be simulated"),
   );
 
+  // the run is kept in a file: switching models draws it again at once, without running anything
+  await seedModel(server, "ch_a", NEURON);
+  await seedModel(server, "ch_b", NEURON.replace("model iaf_psc_delta_example", "model ch_b_neuron"));
+  await page.goto(pageUrl(server, "ch_a"));
+  await page.locator("#characterisation .ch-run").click();
+  await page.waitForFunction(() => document.querySelectorAll("#characterisation .ch-section").length === 3, null, {
+    timeout: 90_000,
+  });
+  const stored = (await api(server, "/api/characterisation/stored", { code: NEURON, options: {} })).data;
+  check("the run is stored on the server, for the text and the settings", stored?.verdict === "ok");
+  const openModel = async (id) => {
+    const file = page.locator(`#models button.label[data-id="${id}"][data-version="1"]`);
+    if (!(await file.count())) await page.locator(`#models button.label[data-id="${id}"]:not([data-version])`).click();
+    await file.click();
+    await page.waitForFunction((i) => document.getElementById("model-id").value === i, id);
+  };
+  await openModel("ch_b");
+  check(
+    "switching to a model that was never run drops the charts of the other one and runs it by itself",
+    await page
+      .waitForFunction(() => document.querySelector("#characterisation .ch-status")?.textContent === "Running…", null, {
+        timeout: 5000,
+      })
+      .then(
+        () => true,
+        () => false,
+      ),
+    await status(),
+  );
+  check("and no chart of the other model stays meanwhile", (await page.locator("#characterisation svg").count()) === 0);
+  const followed = await page
+    .waitForFunction(() => document.querySelectorAll("#characterisation .ch-section").length === 3, null, {
+      timeout: 90_000,
+    })
+    .then(
+      () => true,
+      () => false,
+    );
+  check("then the charts of the new model are there, without pressing Run", followed, await status());
+  check("they are the ones of that model", (await status()).startsWith("ch_b_neuron:"), await status());
+  const began = Date.now();
+  await openModel("ch_a");
+  const back = await page
+    .waitForFunction(
+      () =>
+        document.querySelectorAll("#characterisation .ch-section").length === 3 &&
+        document.querySelector("#characterisation .ch-status")?.textContent.includes("stored run"),
+      null,
+      { timeout: 5000 },
+    )
+    .then(
+      () => true,
+      () => false,
+    );
+  check("coming back draws its charts again from the stored run, without Run", back, `${Date.now() - began} ms`);
+  check("it is quick: no simulation", Date.now() - began < 3000, `${Date.now() - began} ms`);
+  check("and says it is a stored run", (await status()).includes("stored run"), await status());
+  await page.reload();
+  check(
+    "after a reload the stored run is there too",
+    await page
+      .waitForFunction(() => document.querySelectorAll("#characterisation .ch-section").length === 3, null, {
+        timeout: 8000,
+      })
+      .then(
+        () => true,
+        () => false,
+      ),
+  );
+
   // a bad setting is refused in the page
+  if (!(await page.locator("#characterisation details").evaluate((d) => d.open)))
+    await page.locator("#characterisation summary").click();
   await page.locator('input[aria-label="Time step (ms)"]').fill("fast");
   await page.locator("#characterisation .ch-run").click();
   check("a setting that is not a number is named", (await status()) === "Time step must be a number", await status());

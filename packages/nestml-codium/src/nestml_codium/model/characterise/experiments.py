@@ -46,8 +46,46 @@ def _stride(steps: int) -> int:
     return max(1, math.ceil(steps / MAX_POINTS))
 
 
+def _numbers(obj: Any) -> dict[str, float]:
+    attrs = vars(obj) if hasattr(obj, "__dict__") else {}
+    return {n: v for n, v in attrs.items() if isinstance(v, int | float) and not n.startswith("_")}
+
+
+def _own(name: str) -> bool:
+    """A variable of the model, not one the solver or the kernels add: those carry ``__X__`` or end in ``__d``."""
+    return not name.startswith("_") and "__X__" not in name and not name.endswith("__d")
+
+
 def state_names(neuron: Any) -> list[str]:
-    return [n for n, v in vars(neuron.S_).items() if isinstance(v, int | float)]
+    """The state variables of the model, in the order of its code.
+
+    A model that NESTML solves analytically keeps them as attributes of ``S_``; one that needs a numerical solver keeps
+    them in an array (``S_.ode_state``), and some keep both kinds. The getters list them all in the order of the code:
+    every ``get_<name>`` of a variable that is in one of the two places and is neither a parameter nor an internal.
+    A class without getters is taken as it is: the attributes of ``S_``.
+    """
+    attrs = {n for n in _numbers(neuron.S_) if _own(n)}
+    index = getattr(neuron.S_, "ode_state_variable_name_to_index", {})
+    # in the order they are defined in the class (dir() would sort them): that is the order of the code
+    getters = list(
+        dict.fromkeys(
+            m[4:]
+            for cls in reversed(type(neuron).__mro__)
+            for m in vars(cls)
+            if m.startswith("get_") and callable(getattr(cls, m))
+        )
+    )
+    if not getters:
+        return [n for n in _numbers(neuron.S_) if _own(n)]
+    skip = set(_numbers(neuron.P_)) | set(_numbers(getattr(neuron, "V_", None)))
+    found = [n for n in getters if (n in index or n in attrs) and n not in skip and _own(n)]
+    return found + [n for n in _numbers(neuron.S_) if _own(n) and n not in found]  # whatever has no getter
+
+
+def read_state(neuron: Any, name: str) -> float:
+    """The value of a state variable, wherever the generated class keeps it."""
+    value = getattr(neuron.S_, name, None)
+    return float(value if isinstance(value, int | float) else getattr(neuron, f"get_{name}")())
 
 
 def parameters(neuron: Any) -> dict[str, float]:
@@ -104,7 +142,7 @@ def simulate(
         if i % stride == 0:
             t_axis.append(_sig(t))
             for n in names:
-                series[n].append(_sig(float(getattr(neuron.S_, n))))
+                series[n].append(_sig(read_state(neuron, n)))
         neuron.step(t, step)
     return Trace(t_axis, series, [_sig(s) for s in out])
 
@@ -115,13 +153,18 @@ def _nice(x: float) -> float:
 
 
 def rheobase(params: dict[str, float]) -> float | None:
-    """The current at which a leaky integrate-and-fire neuron starts to fire, if the parameters are those of one."""
+    """The current at which a leaky integrate-and-fire neuron starts to fire, if the parameters are those of one:
+    ``(V_th - E_L) * g_L`` with a leak conductance, or ``(V_th - E_L) * C_m / tau_m`` with a membrane time constant."""
     try:
-        c, tau = params["C_m"], params["tau_m"]
         gap = params["V_th"] - params["E_L"]
     except KeyError:
         return None
-    value = gap * c / tau if tau else 0.0
+    if "g_L" in params:
+        value = gap * params["g_L"]  # mV * nS = pA
+    elif "C_m" in params and params.get("tau_m"):
+        value = gap * params["C_m"] / params["tau_m"]  # mV * pF / ms = pA
+    else:
+        return None
     return value if math.isfinite(value) and value > 0 else None
 
 

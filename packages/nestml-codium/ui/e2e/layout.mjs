@@ -140,6 +140,22 @@ export async function layout({ browser, server }) {
   const place = await page.locator("#findings-panel").boundingBox();
   const editor = await page.locator("#editor").boundingBox();
   check("the bottom dock puts the panel under the editor", place.y >= editor.y + editor.height - 1);
+  const tabbar = await page.locator("#findings-panel .tabbar").boundingBox();
+  const sideBody = await page.locator("#findings-panel .side-body").boundingBox();
+  check(
+    "in the bottom dock the activity bar is a row of tabs with labels above the content",
+    tabbar.y < sideBody.y &&
+      tabbar.height < 60 &&
+      (await page
+        .locator("#findings-panel .tabs .label")
+        .evaluateAll((ls) => ls.every((l) => getComputedStyle(l).display !== "none"))),
+    `${tabbar.y} < ${sideBody.y}`,
+  );
+  check(
+    "each tab shows its name",
+    (await page.locator("#findings-panel .tabs .label").allTextContents()).join("|") ===
+      "Findings|Parameters|Diagram|Characterisation",
+  );
   await page.locator("#splitter").focus();
   const tall = place.height;
   await page.keyboard.press("ArrowUp");
@@ -153,6 +169,14 @@ export async function layout({ browser, server }) {
     "the right dock puts it back",
     (await page.locator("#findings-panel").boundingBox()).x >= beside.x + beside.width - 1 &&
       beside.width < editor.width,
+  );
+  const sideTabs = await page
+    .locator("#findings-panel .tabs .label")
+    .evaluateAll((ls) => ls.map((l) => getComputedStyle(l).display));
+  check(
+    "in the right dock the tabs are icons only",
+    sideTabs.every((d) => d === "none"),
+    sideTabs.join(),
   );
   check("no page errors", problems.length === 0, problems.join("; "));
   await page.close();

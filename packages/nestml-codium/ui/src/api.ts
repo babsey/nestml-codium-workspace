@@ -110,6 +110,8 @@ export interface Backend {
   generation(code: string): Promise<GenerationReport>;
   /** The synaptic response, the pulse response and the f-I curve of the model (seconds: it generates and runs code). */
   characterisation(code: string, options: Partial<CharOptions>): Promise<Characterisation>;
+  /** The result of an earlier run of this text with these settings (kept in files on the server), or null: no run starts. */
+  characterisationStored(code: string, options: Partial<CharOptions>): Promise<Characterisation | null>;
   /** Save as the next version; with *overwriteHash* rewrite the newest version (the file must still hash to it). */
   save(
     id: string,
@@ -165,6 +167,9 @@ export class HttpBackend implements Backend {
   }
   check(code: string) {
     return this.call<Finding[]>("/api/check", { code });
+  }
+  characterisationStored(code: string, options: Partial<CharOptions>) {
+    return this.call<Characterisation | null>("/api/characterisation/stored", { code, options });
   }
   characterisation(code: string, options: Partial<CharOptions>) {
     return this.call<Characterisation>("/api/characterisation", { code, options });

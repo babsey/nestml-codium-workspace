@@ -129,7 +129,7 @@ main.dock-bottom.resizing {
   cursor: row-resize;
 }
 main.dock-bottom .tabbar {
-  order: 0;
+  order: -1; /* the tabs are above the panel, as the tabs of a panel are */
   width: auto;
   height: var(--tabbar-h);
   flex-direction: row;

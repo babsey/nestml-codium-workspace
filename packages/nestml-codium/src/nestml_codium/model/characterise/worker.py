@@ -2,8 +2,8 @@
 
 It asks NESTML for the pure-Python code of the model (as the generation check does), imports the neuron class and runs
 the experiments of ``experiments.py`` on it. Verdicts: ``ok``; ``model_errors`` (NESTML logged an error about the
-model); ``cannot_simulate`` (no code, or no neuron class in it: the Python target does not handle every model, and a
-synapse model has no neuron to drive); ``internal`` (the experiments themselves failed).
+model); ``cannot_simulate`` (no code, code that does not run, or no neuron class in it: the Python target does not
+handle every model, and a synapse model has no neuron to drive); ``internal`` (the worker itself failed).
 
 A fresh process per call, like the generation check: pynestml keeps global state, and the generated code is imported
 into this process only, never into the server.
@@ -24,7 +24,13 @@ from nestml_codium.model.characterise.options import parse_options
 from nestml_codium.model.validate.generate_worker import MODEL_RE, classify
 from nestml_codium.model.validate.worker import findings_from_log
 
-TYPE_COMMENT = re.compile(r"self\.(?:S_|P_)\.(\w+)\s*=.*#\s*type:\s*(.+?)\s*$", re.MULTILINE)
+# `self.P_.C_m = 250.  # type: pF`, and for a state kept in the solver's array
+# `self.S_.ode_state[self.S_.ode_state_variable_name_to_index["V_m"]] = ...  # type: mV`
+TYPE_COMMENT = re.compile(
+    r"self\.(?:S_|P_)\.(\w+)\s*=.*#\s*type:\s*(.+?)\s*$"
+    r"|ode_state_variable_name_to_index\[\"(\w+)\"\]\]\s*=.*#\s*type:\s*(.+?)\s*$",
+    re.MULTILINE,
+)
 CONTINUOUS_PORT = re.compile(r"^\s*(\w+)\s*([^<\n]*?)\s*<-\s*continuous\b", re.MULTILINE)
 
 
@@ -65,12 +71,13 @@ def characterisation(code: str, raw_options: object) -> dict:
         try:
             module = importlib.import_module(f"characterise_out.{name}")
             cls = getattr(module, f"Neuron_{name}")
-            units = {k: v for k, v in TYPE_COMMENT.findall(source_text)}
+            units = {a or c: b or d for a, b, c, d in TYPE_COMMENT.findall(source_text)}
             continuous = [(port, unit.strip()) for port, unit in CONTINUOUS_PORT.findall(code)]
             model = Model(make=lambda step: cls(step), name=name, units=units, continuous=continuous)
             result = characterise(model, options)
         except Exception as exc:  # noqa: BLE001 (whatever the generated code does wrong is an outcome, not a crash)
-            return _report("internal", f"{type(exc).__name__}: {exc}", findings)
+            # most often the Python target's generated code that does not run (it misses a function such as `ln`)
+            return _report("cannot_simulate", f"the generated code failed: {type(exc).__name__}: {exc}", findings)
         finally:
             sys.path.remove(work)
     return {**_report("ok", None, findings), **result}

@@ -116,6 +116,10 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         # up to a minute or two of work in another process: wait for it in a thread so the server keeps answering
         return _ok(await run_in_threadpool(core.characterisation, data.get("code", ""), data.get("options")))
 
+    async def characterisation_stored(request: Request) -> Response:
+        data = await body(request)
+        return _ok(core.characterisation_stored(data.get("code", ""), data.get("options")))  # a file read: no thread
+
     async def environment(request: Request) -> Response:
         return _ok(core.environment()["nestml"])  # only the NESTML part: the editor needs no paths
 
@@ -156,6 +160,7 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         Route("/api/check", guarded(check), methods=["POST"]),
         Route("/api/generation", guarded(generation), methods=["POST"]),
         Route("/api/characterisation", guarded(characterisation), methods=["POST"]),
+        Route("/api/characterisation/stored", guarded(characterisation_stored), methods=["POST"]),
         Route("/api/environment", guarded(environment)),
         Route("/api/save", guarded(save), methods=["POST"]),
         Route("/api/delete", guarded(delete), methods=["POST"]),

@@ -16,6 +16,7 @@ from nestml_codium.knowledge.models_fetch import (
     read_library_model,
 )
 from nestml_codium.model.characterise.runner import Characteriser
+from nestml_codium.model.characterise.store import ResultStore
 from nestml_codium.model.spec.completions import complete, hover, vocabulary
 from nestml_codium.model.spec.load import SECTIONS, load_best_spec
 from nestml_codium.model.validate.generation import GenerationChecker
@@ -38,7 +39,8 @@ class WorkbenchCore:
         self.python = python
         self.validator = WarmValidator(python)  # one long-lived pynestml process, started on first use
         self.generation = GenerationChecker(python)  # one process per call: generating code takes seconds
-        self.characterise = Characteriser(python)  # one process per call: it generates code, then simulates
+        # one process per call (it generates code, then simulates); finished results are files in the workspace
+        self.characterise = Characteriser(python, store=ResultStore(workspace.root / ".characterisation"))
         self.library_dir = Path(library_dir) if library_dir else default_library_dir()
         # docs live beside an explicit library folder, so tests and custom setups stay in their own folder
         self.docs_dir = (
@@ -86,6 +88,10 @@ class WorkbenchCore:
     def characterisation(self, code: str, options: object = None) -> dict:
         """How the neuron behaves (synaptic response, current pulse, f-I curve), like NESTML's model pages."""
         return self.characterise.run(code, options)
+
+    def characterisation_stored(self, code: str, options: object = None) -> dict | None:
+        """The characterisation of this text from an earlier run (kept in files), or None: it never starts a run."""
+        return self.characterise.stored(code, options)
 
     def environment(self) -> dict:
         """What is installed and where things live (see ``workbench/environment.py``)."""

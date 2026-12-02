@@ -98,7 +98,7 @@
 .ch-chart {
   width: 100%;
   height: auto;
-  max-width: 640px;
+  display: block;
 }
 .ch-frame {
   fill: none;

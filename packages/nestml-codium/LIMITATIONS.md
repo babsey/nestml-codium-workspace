@@ -189,6 +189,14 @@ Things that do not work, or work only partly, as of the first version. Each is v
   unit of that port (shown); the automatic amplitudes assume pA with `C_m` in pF, `tau_m` in ms and `V_th`, `E_L` in mV.
 - **The step is NESTML's Python target's, 0.1 ms by default.** Fast dynamics need a smaller step (a setting); the whole
   request is limited to 150 s, so a model with expensive dynamics and a fine step may time out.
+- **Some official models fail in the generated code itself.** On 9.0.1: `hh_cond_exp_destexhe` (`random_normal` is not
+  defined), `iaf_cond_beta` (`ln` is not defined); the models of the `inconclusive` list above produce no code at all. The tab
+  reports the error as "cannot be simulated". The Hodgkin-Huxley family takes 10-35 s (generating the code dominates).
+- **Switching to a model that was never run starts a simulation by itself** (a few seconds; 10-35 s for the
+  Hodgkin-Huxley family) while the tab is open. The server runs one at a time and cannot cancel one: switching quickly
+  through several unrun models queues their runs, and each finished run is kept in a file anyway.
+- **The stored runs are files in the workspace** (`<workspace>/.characterisation/`, the 100 newest, about 100 kB each);
+  they are never versioned or exported, and deleting the folder only costs the re-runs.
 - **Not the NEST figures.** NESTML's own figures run the model in NEST; these run the generated Python code, so they can
   differ in details (the solver is the same, the event timing is the step grid).
 

@@ -127,7 +127,8 @@ node, level, code, position, message)` in every NESTML we tried (8.2 to 9.0.1). 
 - `POST /api/characterisation` `{code, options}`: the three figures of the NESTML model pages for the model text
   (synaptic response, response to a current pulse, f-I curve). Slow (generates code, then simulates): own process per
   call (`model/characterise/`), one at a time, timeout 150 s, cached by code and options. `options` is checked and limited
-  (`options.py`, a 400 for a bad one). Answers `verdict` `ok` (with `psp`, `pulse`, `fi`, `variables`, `threshold`,
+  (`options.py`, a 400 for a bad one). `POST /api/characterisation/stored` (same body) only looks for a result that an
+  earlier run left in a file and answers it, or `null`: it never starts a run. Answers `verdict` `ok` (with `psp`, `pulse`, `fi`, `variables`, `threshold`,
   `current`, `notes`), `model_errors`, `cannot_simulate`, `timeout` or `internal`.
 
 ## MCP server
@@ -361,6 +362,11 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   `variable`, `property` for a port and `function` for a kernel. Local, no server call; a name declared twice is
   listed once. Checked by `pnpm e2e completion`.
 
+## Right panel at the bottom
+- With the panel docked at the bottom (`dock-bottom` on main) the icon bar becomes a row of tabs **with labels**, above the
+  content of the panel (`order: -1` in `side-panel.css`; at the right the bar is icons only, the labels are hidden and the
+  title and aria-label name the tab). The dock buttons stay at the end of the row. `pnpm e2e layout` checks both.
+
 ## Characterisation tab (`model/characterise/`, `ui/src/characterisation-*.ts`)
 
 - **What it is.** The model pages of the NESTML docs end with a "Characterisation" section: synaptic response, response to
@@ -380,8 +386,23 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   parameter `I_e`; with neither, no pulse and no f-I curve (a note says so). f-I curve: constant currents from 0 to
   `fi_max`, the spikes of each run counted per second. The defaults for the pulse (1.5x) and the top of the curve (2x) come
   from the current at which a leaky neuron starts to fire, `(V_th - E_L) * C_m / tau_m` (`rheobase`), else 500 and 1000.
+- **Runs are kept in files.** A finished result (`ok`, `model_errors`, `cannot_simulate`) is written to
+  `<workspace>/.characterisation/<sha256 of text + settings>.json` (`store.py`: written whole and moved into place, a file
+  that does not parse is ignored, the 100 newest are kept). The tab looks for the stored run of the text on the screen when
+  it is shown and after every switch of model (`restore`), so coming back to a model draws its charts at once (about 0.1 s)
+  instead of running again, also after a reload or a restart of the server. **The charts follow the model:** once charts
+  have been asked for (a Run, or a stored run shown), switching to a model that has no stored run drops the charts of the
+  old one and runs the new one by itself (`restore` then `start` in `characterisation-panel.ts`); a run that finishes
+  after another switch is not shown for the wrong model but followed by a look for the model now on the screen. Editing
+  the text of the same model replaces nothing: the charts stay, marked as old, until Run. The first open of the tab only
+  explains and waits for Run. The same key serves the in-memory cache.
+- **Variables.** The state variables come from the getters of the generated class in the order of the code (`state_names`):
+  a model that NESTML solves numerically keeps its state in an array `S_.ode_state` (conductance models, the Hodgkin-Huxley
+  family), some keep both kinds; the solver's own variables (`..__X__..`, `..__d`) are not shown.
 - **Plots.** `characterisation-chart.ts` draws small SVG charts (pure arithmetic: `extent`, `niceTicks`, `formatTick`);
-  `characterisation-view.ts` builds the three sections: the main variable (V_m) first with the spike threshold (pulse run only)
+  `characterisation-view.ts` builds the three sections for the width of the panel: the panel measures its body and draws the
+  charts that wide (a `ResizeObserver` draws them again when the width changes by 8 px or more: a bottom dock makes the panel
+  twice as wide), so the plot gets the room and the text keeps its size; a chart is a little taller in a wide panel. It builds: the main variable (V_m) first with the spike threshold (pulse run only)
   and the output spikes as marks, then up to three other state variables that change; a variable that stays constant is not
   drawn. Everything from the model goes in through `textContent` / `setAttribute`. The chart style is in `characterisation.css`.
 

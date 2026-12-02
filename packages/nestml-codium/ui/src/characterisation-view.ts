@@ -6,8 +6,11 @@ import { drawChart, formatTick } from "./characterisation-chart";
 import { plotVariables, unitOf, withUnit } from "./characterisation-model";
 import { el } from "./dom";
 
-const W = 460;
+export const DEFAULT_WIDTH = 460; // px, when the panel has not been measured
 const H = 120;
+
+/** A chart is a little taller in a wide panel, so it keeps its proportions without getting flat. */
+const tall = (base: number, width: number): number => Math.round(base * Math.min(1.8, Math.max(1, width / 600)));
 
 function section(title: string, note?: string): HTMLElement {
   const s = el("section", "ch-section");
@@ -25,6 +28,7 @@ function traceCharts(
     bands?: { from: number; to: number; cls: string }[];
     threshold?: boolean; // the spike threshold as a level on the main plot: for the run that makes the neuron fire
   },
+  width: number,
 ): HTMLElement {
   const box = el("div", "ch-charts");
   const total = trace.t.length ? trace.t[trace.t.length - 1] : 1;
@@ -32,8 +36,8 @@ function traceCharts(
     const main = i === 0 && name === r.primary;
     box.append(
       drawChart({
-        width: W,
-        height: H,
+        width,
+        height: tall(H, width),
         xLabel: "t (ms)",
         yLabel: withUnit(name, unitOf(r, name)),
         lines: [
@@ -54,7 +58,7 @@ function traceCharts(
   return box;
 }
 
-export function renderSynapticResponse(r: Characterisation): HTMLElement {
+export function renderSynapticResponse(r: Characterisation, width = DEFAULT_WIDTH): HTMLElement {
   const s = section("Synaptic response", "One spike arrives on the port; the neuron's response to it.");
   if (!r.psp?.length) {
     s.append(el("p", "ch-empty", "The model has no spike input port."));
@@ -62,12 +66,12 @@ export function renderSynapticResponse(r: Characterisation): HTMLElement {
   }
   for (const psp of r.psp) {
     s.append(el("h4", "", `${psp.port} · weight ${formatTick(psp.weight)}`));
-    s.append(traceCharts(r, psp, { vlines: [{ x: psp.at, cls: "arrival" }] }));
+    s.append(traceCharts(r, psp, { vlines: [{ x: psp.at, cls: "arrival" }] }, width));
   }
   return s;
 }
 
-export function renderPulse(r: Characterisation): HTMLElement {
+export function renderPulse(r: Characterisation, width = DEFAULT_WIDTH): HTMLElement {
   const s = section("Response to pulse current injection");
   const p = r.pulse;
   if (!p || !r.current) {
@@ -83,7 +87,7 @@ export function renderPulse(r: Characterisation): HTMLElement {
         (r.current.via === "parameter" ? " (the parameter, as the model has no input port for a current)" : "."),
     ),
   );
-  s.append(traceCharts(r, p, { bands: [{ from: p.start, to: p.stop, cls: "pulse" }], threshold: true }));
+  s.append(traceCharts(r, p, { bands: [{ from: p.start, to: p.stop, cls: "pulse" }], threshold: true }, width));
   const end = p.t.length ? p.t[p.t.length - 1] : p.stop;
   const steps: [number, number][] = [
     [0, 0],
@@ -96,8 +100,8 @@ export function renderPulse(r: Characterisation): HTMLElement {
   const current = el("div", "ch-charts");
   current.append(
     drawChart({
-      width: W,
-      height: 80,
+      width,
+      height: tall(80, width),
       xLabel: "t (ms)",
       yLabel: withUnit(r.current.name, unit),
       lines: [{ points: steps, cls: "current" }],
@@ -108,7 +112,7 @@ export function renderPulse(r: Characterisation): HTMLElement {
   return s;
 }
 
-export function renderFiCurve(r: Characterisation): HTMLElement {
+export function renderFiCurve(r: Characterisation, width = DEFAULT_WIDTH): HTMLElement {
   const s = section("f-I curve");
   const fi = r.fi;
   if (!fi || !r.current) {
@@ -121,8 +125,8 @@ export function renderFiCurve(r: Characterisation): HTMLElement {
   const box = el("div", "ch-charts");
   box.append(
     drawChart({
-      width: W,
-      height: 150,
+      width,
+      height: tall(150, width),
       xLabel: withUnit("current", r.current.unit),
       yLabel: "rate (Hz)",
       lines: [{ points: fi.currents.map((c, i) => [c, fi.rates[i]] as [number, number]), cls: "main" }],
@@ -134,8 +138,8 @@ export function renderFiCurve(r: Characterisation): HTMLElement {
   return s;
 }
 
-/** The whole result, or the reason there is none. */
-export function renderResult(r: Characterisation): HTMLElement[] {
+/** The whole result, drawn for a panel *width* pixels wide, or the reason there is none. */
+export function renderResult(r: Characterisation, width = DEFAULT_WIDTH): HTMLElement[] {
   if (r.verdict !== "ok") {
     const box = el("div", "ch-problem");
     const why: Record<string, string> = {
@@ -150,7 +154,7 @@ export function renderResult(r: Characterisation): HTMLElement[] {
       box.append(el("p", "ch-detail", f.message));
     return [box];
   }
-  const out = [renderSynapticResponse(r), renderPulse(r), renderFiCurve(r)];
+  const out = [renderSynapticResponse(r, width), renderPulse(r, width), renderFiCurve(r, width)];
   for (const note of r.notes ?? []) out.push(el("p", "ch-note", note));
   return out;
 }

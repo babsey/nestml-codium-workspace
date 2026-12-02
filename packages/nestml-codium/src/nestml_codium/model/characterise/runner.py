@@ -7,7 +7,6 @@ process itself could not finish.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import subprocess
@@ -17,6 +16,7 @@ import time
 from collections import OrderedDict
 
 from nestml_codium.model.characterise.options import parse_options
+from nestml_codium.model.characterise.store import ResultStore, result_key
 from nestml_codium.model.validate.checker import ensure_checkable
 from nestml_codium.model.validate.generation import GenerationChecker
 
@@ -30,7 +30,14 @@ def _failure(verdict: str, message: str) -> dict:
 
 
 class Characteriser:
-    def __init__(self, python: str | None = None, timeout: float = TIMEOUT_S, cache_size: int = CACHE_SIZE) -> None:
+    def __init__(
+        self,
+        python: str | None = None,
+        timeout: float = TIMEOUT_S,
+        cache_size: int = CACHE_SIZE,
+        store: ResultStore | None = None,
+    ) -> None:
+        self._store = store  # finished results as files: they outlive the server and the cache below
         self._python = python or os.environ.get("NESTML_PYTHON") or sys.executable
         self._timeout = timeout
         self._cache_size = cache_size
@@ -38,11 +45,17 @@ class Characteriser:
         self._cache_lock = threading.Lock()
         self._run_lock = threading.Lock()  # one at a time: each keeps a CPU busy for seconds
 
+    def stored(self, code: str, options: object = None) -> dict | None:
+        """The result of an earlier run of this text with these settings, or None. It never starts a run."""
+        ensure_checkable(code)
+        key = result_key(code, parse_options(options))
+        return self._cached(key) or self._from_store(key)
+
     def run(self, code: str, options: object = None) -> dict:
         ensure_checkable(code)
         effective = parse_options(options)  # raises ValueError for a bad setting, before any process starts
-        key = hashlib.sha256((code + "\0" + json.dumps(effective, sort_keys=True)).encode("utf-8")).hexdigest()
-        hit = self._cached(key)
+        key = result_key(code, effective)
+        hit = self._cached(key) or self._from_store(key)
         if hit is not None:
             return hit
         with self._run_lock:
@@ -50,12 +63,26 @@ class Characteriser:
             if hit is not None:
                 return hit
             report = self._run(code, effective)
-        if report["verdict"] in DETERMINISTIC and self._cache_size > 0:
-            with self._cache_lock:
-                self._cache[key] = report
-                while len(self._cache) > self._cache_size:
-                    self._cache.popitem(last=False)
+        if report["verdict"] in DETERMINISTIC:
+            if self._cache_size > 0:
+                with self._cache_lock:
+                    self._cache[key] = report
+                    while len(self._cache) > self._cache_size:
+                        self._cache.popitem(last=False)
+            if self._store is not None:
+                self._store.put(key, report)
         return report
+
+    def _from_store(self, key: str) -> dict | None:
+        """A result from a file, which also goes into the memory cache so the next look does not read the file."""
+        found = self._store.get(key) if self._store is not None else None
+        if found is None or found.get("verdict") not in DETERMINISTIC:
+            return None
+        with self._cache_lock:
+            self._cache[key] = found
+            while len(self._cache) > self._cache_size:
+                self._cache.popitem(last=False)
+        return {**found, "cached": True}
 
     def _cached(self, key: str) -> dict | None:
         with self._cache_lock:

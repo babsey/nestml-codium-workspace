@@ -248,6 +248,12 @@ function showTitle(): void {
   document.title = `${modelTitle()} · NESTML Codium`;
 }
 
+const characterisation = new CharacterisationPanel($("characterisation"), {
+  text: () => docs.text(),
+  model: () => docs.current?.id ?? "",
+  run: (code, options) => backend.characterisation(code, options),
+  stored: (code, options) => backend.characterisationStored(code, options),
+});
 const docs: Documents = new Documents({
   backend,
   view,
@@ -262,6 +268,7 @@ const docs: Documents = new Documents({
   after: async (): Promise<void> => {
     await versionBar.refresh();
     showTitle();
+    if (sideTabs.shown === "characterisation") void characterisation.restore(); // the charts follow the model
   },
 });
 const libraryLoad = (kind: string, name: string) =>
@@ -326,14 +333,13 @@ const diagram = new DiagramView($("diagram"), (line) => {
   });
   view.focus();
 });
-const characterisation = new CharacterisationPanel($("characterisation"), {
-  text: () => docs.text(),
-  run: (code, options) => backend.characterisation(code, options),
-});
 const sideTabs = new SideTabs(main, (tab) => {
   parameters.refresh();
   main.classList.toggle("diagram-open", tab === "diagram" || tab === "characterisation"); // both want room
-  if (tab === "characterisation") characterisation.markStale();
+  if (tab === "characterisation") {
+    characterisation.markStale();
+    void characterisation.restore();
+  }
   if (tab === "diagram") diagram.update(docs.text(), docs.current?.id ?? "");
 });
 let diagramTimer: ReturnType<typeof setTimeout> | undefined;

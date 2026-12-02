@@ -276,3 +276,27 @@ def test_a_bad_setting_over_http_is_a_400_not_a_crash(tmp_path):
     client = TestClient(create_app(parts.core, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}")
     response = client.post("/api/characterisation", headers=H, json={"code": "model m:\n", "options": {"step": -1}})
     assert response.status_code == 400 and response.json()["kind"] == "invalid"
+
+
+def test_stored_characterisation_over_http_is_a_look_that_never_runs(tmp_path, monkeypatch):
+    parts = build_parts(tmp_path)
+    client = TestClient(create_app(parts.core, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}")
+    monkeypatch.setattr(parts.core.characterise, "_run", lambda *a, **k: pytest.fail("a look must not run anything"))
+    body = {"code": "model m:\n", "options": {"step": 0.2}}
+    response = client.post("/api/characterisation/stored", headers=H, json=body)
+    assert response.status_code == 200 and response.json() == {"ok": True, "data": None}  # nothing stored: null
+    assert client.post("/api/characterisation/stored", headers={"Host": H["Host"]}, json=body).status_code == 401
+    bad_origin = {**H, "Origin": "http://evil.com"}
+    assert client.post("/api/characterisation/stored", headers=bad_origin, json=body).status_code == 403
+    assert (
+        client.post("/api/characterisation/stored", headers=H, json={"code": "x", "options": {"step": -1}}).status_code
+        == 400
+    )
+    assert client.get("/api/characterisation/stored", headers=H).status_code in (404, 405)
+
+
+def test_the_files_of_the_results_are_in_the_workspace_and_do_not_show_up_as_models(tmp_path):
+    parts = build_parts(tmp_path)
+    parts.core.characterise._store.put("0" * 64, {"verdict": "ok"})
+    assert (parts.core.workspace.root / ".characterisation" / ("0" * 64 + ".json")).is_file()
+    assert parts.core.models() == []
