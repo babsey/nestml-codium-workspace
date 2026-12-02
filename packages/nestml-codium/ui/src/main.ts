@@ -227,8 +227,10 @@ const view = new EditorView({
   }),
 });
 
-function status(msg: string) {
-  $("status").textContent = msg;
+function status(msg: string, model = "") {
+  const line = $("status");
+  line.textContent = msg;
+  line.dataset.model = model; // what the message is about (a model and version): for tests, not shown
 }
 
 /** The model's name and version: the title of the parameters and of the page. */

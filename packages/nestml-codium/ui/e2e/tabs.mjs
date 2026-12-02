@@ -18,7 +18,7 @@ export async function tabs({ browser, server }) {
   const path = () => page.evaluate(() => location.pathname);
   const labels = () => page.locator("#tabstrip .tab .label").allInnerTexts();
   const selected = () => page.locator('#tabstrip .tab[aria-selected="true"] .label').innerText();
-  const status = (text) => page.waitForFunction((t) => document.getElementById("status").textContent === t, text);
+  const status = (text) => page.waitForFunction((t) => document.getElementById("status").dataset.model === t, text);
 
   // -- the router --------------------------------------------------------------------------------
   await page.goto(pageUrl(server, "ta"));

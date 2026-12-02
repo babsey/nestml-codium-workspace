@@ -56,7 +56,7 @@ export async function dialogs({ browser, server }) {
   await setDoc(page, ALPHA_V1);
   await page.locator("#save").click();
   await waitStatus(() => document.getElementById("status").textContent.startsWith("saved"));
-  check("Save creates version 1", (await status()) === "saved alpha v1", await status());
+  check("Save creates version 1", (await status()) === "saved", await status());
   check("the model list shows it", await modelListShows(page, "alpha (v1)"));
 
   check("Save is off while nothing changed", await page.locator("#save").isDisabled());
@@ -64,7 +64,6 @@ export async function dialogs({ browser, server }) {
   await appendToDoc(page, "    # second version\n");
   check("an edit turns Save on", !(await page.locator("#save").isDisabled()));
   await page.locator("#new-version").click();
-  await waitStatus(() => document.getElementById("status").textContent === "saved alpha v2");
   check("New version saves version 2 and the list updates", await modelListShows(page, "alpha (v2)"));
   await page.waitForFunction(() => document.getElementById("save").disabled);
   check("Save is off again after saving", await page.locator("#save").isDisabled());
@@ -86,7 +85,7 @@ export async function dialogs({ browser, server }) {
   );
   await page.locator("#open-version").selectOption({ label: "v1 ✓" });
   await page.locator("#open-confirm").click();
-  await waitStatus(() => document.getElementById("status").textContent === "alpha v1");
+  await waitStatus(() => document.getElementById("status").dataset.model === "alpha v1");
   check("opening v1 puts the older text in the editor", (await docText(page)) === ALPHA_V1);
   check("opening a saved, unchanged document asks nothing", confirms.messages.length === 0);
   check("the dialog closed", !(await isOpen("open-dialog")));
@@ -117,7 +116,7 @@ export async function dialogs({ browser, server }) {
   await page.locator("#open").click();
   await page.waitForSelector("#open-dialog[open]");
   await page.locator("#open-confirm").click();
-  await waitStatus(() => document.getElementById("status").textContent === "alpha v2");
+  await waitStatus(() => document.getElementById("status").dataset.model === "alpha v2");
   check("accepting loads the chosen version", (await docText(page)) === ALPHA_V2);
 
   // -- someone else saved meanwhile: the stale save is refused, not overwritten --------------------
@@ -181,7 +180,7 @@ export async function dialogs({ browser, server }) {
 
   await page.locator("#save").click();
   await waitStatus(() => document.getElementById("status").textContent.startsWith("saved"));
-  check("Save then stores it as a workspace model", (await status()) === "saved stdp_y v1", await status());
+  check("Save then stores it as a workspace model", (await status()) === "saved", await status());
   check("and it appears in the model list", await modelListShows(page, "stdp_y (v1)"));
 
   check("no console or page errors", problems.length === 0, problems.join(" ; "));

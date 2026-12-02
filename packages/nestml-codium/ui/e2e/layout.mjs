@@ -11,7 +11,7 @@ export async function layout({ browser, server }) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const problems = trackProblems(page);
   await page.goto(pageUrl(server, "beta"));
-  await page.waitForFunction(() => document.getElementById("status").textContent === "beta v2");
+  await page.waitForFunction(() => document.getElementById("status").dataset.model === "beta v2");
   const width = (sel) => page.locator(sel).evaluate((n) => Math.round(n.getBoundingClientRect().width));
   const visible = (sel) => page.locator(sel).isVisible();
 
@@ -61,7 +61,7 @@ export async function layout({ browser, server }) {
     items.join("|"),
   );
   await page.locator('#menu-versions [data-value="1"]').click();
-  await page.waitForFunction(() => document.getElementById("status").textContent === "beta v1");
+  await page.waitForFunction(() => document.getElementById("status").dataset.model === "beta v1");
   check("an old version is read-only", (await page.locator("#save").isDisabled()) && (await docText(page)) === V1);
   await page.locator("#edit-old").click();
   check(

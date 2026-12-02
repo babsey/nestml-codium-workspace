@@ -20,7 +20,8 @@ export interface DocumentsDeps {
   backend: Backend;
   view: EditorView;
   nav: PathNavigation;
-  status: (message: string) => void;
+  /** The line under the editor; *model* is for tests and tools (`data-model`), what the line is about, not shown. */
+  status: (message: string, model?: string) => void;
   modelId: HTMLInputElement;
   tabStrip: HTMLElement;
   modelList: HTMLElement;
@@ -137,9 +138,7 @@ export class Documents {
       this.setText(draft ?? doc.code);
       this.d.modelId.value = doc.id;
       this.d.nav.replace({ id: doc.id, version: pinned ? doc.version : null });
-      this.d.status(
-        draft === null ? `${doc.id} v${doc.version}` : `${doc.id} v${doc.version} (unsaved changes restored)`,
-      );
+      this.d.status(draft === null ? "opened" : "opened (unsaved changes restored)", `${doc.id} v${doc.version}`);
       forceLinting(this.d.view);
       await this.d.after();
       await this.drawModels(models);
@@ -197,7 +196,7 @@ export class Documents {
       this.tabs.saved(saved.id, saved.version);
       this.unfold(saved.id);
       this.d.nav.replace({ id: saved.id, version: null });
-      this.d.status(`saved ${saved.id} v${saved.version}`);
+      this.d.status("saved", `${saved.id} v${saved.version}`);
       await this.refreshModels();
       await this.d.after();
       this.lastDirty = false;
@@ -271,7 +270,7 @@ export class Documents {
     const left = models.find((m) => m.id === id) ?? null;
     if (!left) this.unfolded.delete(id);
     const next = this.tabs.deleted(id, left ? version : null, left?.latest ?? null);
-    this.d.status(`deleted ${what}`);
+    this.d.status("deleted", what);
     if (!shown) {
       await this.refreshModels();
       this.tabs.render();

@@ -26,4 +26,4 @@ Engine, HTTP API and browser editor. The root `CLAUDE.md` has the commands and w
 - A layout rule change needs the tests that encode it updated (`test/diagram-layout.test.ts`, `e2e/diagram.mjs` counts and dark-theme row counts) and `THINGS_TO_KNOW.md`.
 - Prettier reformats lines: re-read the current text before a scripted edit.
 - e2e: Playwright `innerText` applies CSS `text-transform` (an uppercase heading reads "PARAMETERS"); compare with `textContent`. Run one scenario with `pnpm e2e <name>` while iterating.
-- The status text and the check summaries (`#status`, `#findings-pill`, `#generation-pill`) live in the status bar under the editor (`#statusbar`), not in the header. e2e waits on the exact `saved <id> v<N>` text.
+- The status text and the check summaries (`#status`, `#findings-pill`, `#generation-pill`) live in the status bar under the editor (`#statusbar`), not in the header. The line never shows a model name or version; `#status[data-model]` holds "<id> v<N>" (or the deleted file) for e2e to wait on.

@@ -66,7 +66,7 @@ export class VersionBar {
     const c = this.d.current();
     if (!c || !this.readOnly) return;
     this.d.setCurrent({ id: c.id, version: this.latest, hash: null }); // builds on the newest version, as a new one
-    this.d.status(`editing v${c.version} as a new version: Save creates v${this.latest + 1}`);
+    this.d.status("editing an old version as a new one: Save creates the next version");
     void this.refresh(false);
   }
 

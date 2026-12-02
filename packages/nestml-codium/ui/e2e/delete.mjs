@@ -16,7 +16,7 @@ export async function deleting({ browser, server }) {
   const file = (id, v) => page.locator(`#models button.label[data-id="${id}"][data-version="${v}"]`);
   const bin = (label) => page.locator(`#models button.remove[aria-label="${label}"]`);
   const path = () => page.evaluate(() => location.pathname);
-  const status = (text) => page.waitForFunction((t) => document.getElementById("status").textContent === t, text);
+  const status = (text) => page.waitForFunction((t) => document.getElementById("status").dataset.model === t, text);
   const versionsOf = async (id) => (await api(server, `/api/history/${id}`)).data.map((v) => v.version);
 
   await page.goto(pageUrl(server, "da"));
@@ -37,7 +37,7 @@ export async function deleting({ browser, server }) {
   // -- a version that is not on the screen -------------------------------------------------------
   confirms.accept = true;
   await bin("Delete da_v1.nestml").click({ force: true });
-  await status("deleted da_v1.nestml");
+  await status("da_v1.nestml");
   check("the file is gone from the server", (await versionsOf("da")).join() === "2");
   await page.waitForFunction(() => !document.querySelector('#models button.label[data-id="da"][data-version="1"]'));
   check(
