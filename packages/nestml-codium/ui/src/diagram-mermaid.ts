@@ -6,11 +6,13 @@ import type { DNode, Diagram, NodeKind } from "./diagram-model";
 const FILL: Record<NodeKind, [string, string]> = {
   input: ["#e8eef9", "#9db4de"],
   output: ["#e8eef9", "#9db4de"],
+  kernel: ["#f8e6f2", "#d9a3cc"],
   eq: ["#efe6fb", "#bda3ea"],
   update: ["#dcecfb", "#98c1ea"],
-  emit: ["#dcecfb", "#98c1ea"],
+  emit: ["#d9efe3", "#7cc3a0"],
   params: ["#fdf0cf", "#dcb957"],
   state: ["#dcf3ec", "#7fc4ae"],
+  group: ["none", "#6b7280"],
 };
 
 const MAX_LINE = 48;
@@ -42,16 +44,33 @@ function shape(n: DNode, id: string): string {
 }
 
 export function toMermaid(d: Diagram, direction: "TB" | "LR" = "TB"): string {
-  const ids = new Map(d.nodes.map((n, i) => [n.id, `n${i}`]));
+  const ids = new Map(d.nodes.map((n, i) => [n.id, n.kind === "group" ? `g${i}` : `n${i}`]));
+  const known = new Set(d.nodes.map((n) => n.id));
+  const children = new Map<string | undefined, DNode[]>();
+  for (const n of d.nodes) {
+    const parent = n.parent && known.has(n.parent) ? n.parent : undefined;
+    children.set(parent, [...(children.get(parent) ?? []), n]);
+  }
   const lines = [`flowchart ${direction}`];
-  for (const n of d.nodes) lines.push(`    ${shape(n, ids.get(n.id)!)}`);
+  /** A box, or a group as a subgraph with what is in it (an if with its statements, the update block). */
+  const emit = (n: DNode, indent: string): void => {
+    if (n.kind !== "group") return void lines.push(`${indent}${shape(n, ids.get(n.id)!)}`);
+    lines.push(`${indent}subgraph ${ids.get(n.id)}["${escapeLabel(n.title) || " "}"]`);
+    for (const c of children.get(n.id) ?? []) emit(c, `${indent}    `);
+    lines.push(`${indent}end`);
+  };
+  for (const n of children.get(undefined) ?? []) emit(n, "    ");
   for (const e of d.edges) {
     const from = ids.get(e.from);
     const to = ids.get(e.to);
     if (!from || !to) continue;
     lines.push(e.label ? `    ${from} -->|"${escapeLabel(e.label)}"| ${to}` : `    ${from} --> ${to}`);
   }
+  for (const n of d.nodes.filter((x) => x.kind === "group")) {
+    lines.push(`    style ${ids.get(n.id)} fill:none,stroke:#6b7280,stroke-dasharray:5 4`);
+  }
   for (const kind of Object.keys(FILL) as NodeKind[]) {
+    if (kind === "group") continue;
     const members = d.nodes.filter((n) => n.kind === kind).map((n) => ids.get(n.id)!);
     if (!members.length) continue;
     lines.push(`    classDef ${kind} fill:${FILL[kind][0]},stroke:${FILL[kind][1]},color:#1f2328`);

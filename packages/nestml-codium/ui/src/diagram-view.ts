@@ -5,7 +5,7 @@
 import { Diagram, buildDiagram } from "./diagram-model";
 import { Direction, Layout, layoutDiagram, measure } from "./diagram-layout";
 import { toMermaid } from "./diagram-mermaid";
-import { Drawn, drawDiagram, placeNode, updateEdges } from "./diagram-svg";
+import { Drawn, drawDiagram, placeGroups, placeNode, updateEdges } from "./diagram-svg";
 import { View, fitView, panBy, wheelFactor, zoomAt } from "./diagram-viewport";
 
 export { cut } from "./diagram-svg";
@@ -190,7 +190,7 @@ export class DiagramView {
   private refit(): void {
     const { clientWidth: w, clientHeight: h } = this.stage;
     if (!this.layout || !w || !h) return;
-    this.apply(fitView(w, h, this.layout.width, this.layout.height), false);
+    this.apply(fitView(w, h, this.layout.width, this.layout.height, this.layout.originX, this.layout.originY), false);
   }
 
   private setFit(): void {
@@ -330,6 +330,7 @@ export class DiagramView {
       layout,
       layout.edges.map((e) => e.edge),
     );
+    placeGroups(this.drawn, layout.nodes);
     updateEdges(this.drawn, layout.edges);
     this.resetButton.hidden = false;
   }

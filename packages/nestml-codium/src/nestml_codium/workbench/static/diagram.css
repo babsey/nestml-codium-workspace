@@ -120,6 +120,10 @@ main.dock-bottom.diagram-open {
   --dg-fill: #e8eef9;
   --dg-stroke: #9db4de;
 }
+.dg-node.kernel rect {
+  --dg-fill: #f8e6f2;
+  --dg-stroke: #d9a3cc;
+}
 .dg-node.eq rect {
   --dg-fill: #efe6fb;
   --dg-stroke: #bda3ea;
@@ -127,6 +131,10 @@ main.dock-bottom.diagram-open {
 .dg-node.update rect {
   --dg-fill: #dcecfb;
   --dg-stroke: #98c1ea;
+}
+.dg-node.emit rect {
+  --dg-fill: #d9efe3;
+  --dg-stroke: #7cc3a0;
 }
 .dg-node.params rect {
   --dg-fill: #fdf0cf;
@@ -157,6 +165,10 @@ main.dock-bottom.diagram-open {
     --dg-fill: #1c2740;
     --dg-stroke: #41598d;
   }
+  .dg-node.kernel rect {
+    --dg-fill: #3b2138;
+    --dg-stroke: #a05a8f;
+  }
   .dg-node.eq rect {
     --dg-fill: #2a2142;
     --dg-stroke: #6d57a3;
@@ -164,6 +176,10 @@ main.dock-bottom.diagram-open {
   .dg-node.update rect {
     --dg-fill: #16304a;
     --dg-stroke: #3f78a8;
+  }
+  .dg-node.emit rect {
+    --dg-fill: #153b2c;
+    --dg-stroke: #3f9a73;
   }
   .dg-node.params rect {
     --dg-fill: #3a3014;
@@ -185,4 +201,29 @@ main.dock-bottom.diagram-open {
 }
 .dg-stage.dragging .dg-node {
   cursor: grabbing;
+}
+
+/* Groups: the update block, an if with its body, an onCondition block. A frame around what belongs together. */
+.dg-group rect {
+  fill: color-mix(in srgb, var(--fg) 4%, transparent);
+  stroke: var(--muted);
+  stroke-width: 1.2;
+  stroke-dasharray: 6 4;
+  rx: 12;
+}
+.dg-group .dg-group-title {
+  font:
+    600 12px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  fill: var(--muted);
+}
+.dg-group.titled .dg-group-title {
+  cursor: pointer;
+}
+.dg-group.titled .dg-group-title:hover,
+.dg-group.titled .dg-group-title:focus-visible {
+  fill: var(--accent);
+  outline: none;
 }

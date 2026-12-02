@@ -13,10 +13,10 @@ const FIT_MAX_K = 1.25; // a small diagram is not blown up to the whole panel
 
 export const clampK = (k: number): number => Math.min(MAX_K, Math.max(MIN_K, k));
 
-/** The view that shows a drawing of *lw* x *lh* whole, centred, in a stage of *w* x *h*. */
-export function fitView(w: number, h: number, lw: number, lh: number): View {
+/** The view that shows a drawing of *lw* x *lh* (starting at (ox, oy)) whole, centred, in a stage of *w* x *h*. */
+export function fitView(w: number, h: number, lw: number, lh: number, ox = 0, oy = 0): View {
   const k = clampK(Math.min(FIT_MAX_K, (w - 2 * FIT_MARGIN) / lw, (h - 2 * FIT_MARGIN) / lh));
-  return { k, tx: (w - lw * k) / 2, ty: (h - lh * k) / 2 };
+  return { k, tx: (w - lw * k) / 2 - ox * k, ty: (h - lh * k) / 2 - oy * k }; // (ox, oy): where the drawing starts
 }
 
 /** Zoom by *factor* keeping the world point under the screen point (cx, cy) where it is. */

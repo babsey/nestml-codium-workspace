@@ -37,7 +37,7 @@ export async function diagram({ browser, server }) {
   const before = await sideWidth();
   await page.locator("#tab-diagram").click();
   await page.waitForSelector("#diagram .dg-node");
-  check("the Diagram tab draws a box per part of the model", (await nodes()) === 8, String(await nodes()));
+  check("the Diagram tab draws a box per part of the model", (await nodes()) === 9, String(await nodes()));
   const found = await titles();
   check(
     "inputs, equation, update steps, output, state and parameters are there",
@@ -64,18 +64,86 @@ export async function diagram({ browser, server }) {
     (await page.locator("#diagram .dg-node title").first().textContent()).length > 0,
   );
 
+  // -- groups: the update block, and an if with its statements -------------------------------------------
+  check(
+    "the update block is a frame, and so is the if with its statements",
+    (await page.locator("#diagram .dg-group").count()) === 2,
+  );
+  const placeOf = (selector, sizeOf) =>
+    page.locator(selector).evaluate((el, sizeOf) => {
+      const g = el.closest("g[transform]");
+      const m = /translate\(([-\d.e]+) ([-\d.e]+)\)/.exec(g.getAttribute("transform"));
+      const r = g.querySelector("rect");
+      return {
+        x: Number(m[1]),
+        y: Number(m[2]),
+        w: Number(r.getAttribute("width")),
+        h: Number(r.getAttribute("height")),
+      };
+    }, sizeOf);
+  const frame = (id) => placeOf(`#diagram .dg-group[data-id="${id}"] rect`);
+  const boxOf = (id) => placeOf(`#diagram .dg-node[data-id="${id}"] rect`);
+  const holds = (outer, a) =>
+    a.x >= outer.x - 1 &&
+    a.y >= outer.y - 1 &&
+    a.x + a.w <= outer.x + outer.w + 1 &&
+    a.y + a.h <= outer.y + outer.h + 1;
+  const updateFrame = await frame("grp:update");
+  const ifFrame = await frame("grp:1");
+  check(
+    "the if and the step before it are inside the update frame",
+    holds(updateFrame, ifFrame) && holds(updateFrame, await boxOf("up:0")),
+  );
+  check(
+    "the statements of the if are inside the frame of the if",
+    holds(ifFrame, await boxOf("st:1:0")) && holds(ifFrame, await boxOf("emit:1")),
+  );
+  check("and the equations are outside the frames", !holds(updateFrame, await boxOf("eq:V_m'")));
+  check(
+    "the update frame has its title",
+    (await page.locator('#diagram .dg-group[data-id="grp:update"] .dg-group-title').textContent()) === "update:",
+  );
+  await page.locator('#diagram .dg-group[data-id="grp:update"] .dg-group-title').click();
+  check(
+    "a click on the title of a frame goes to the block in the text",
+    await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent.includes("update:")),
+  );
+  const readable = (selector) =>
+    page.locator(selector).evaluate((g) => {
+      const lum = (css) => {
+        const [r, gr, b] = css
+          .match(/[\d.]+/g)
+          .slice(0, 3)
+          .map((v) => {
+            v = Number(v) / 255;
+            return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+          });
+        return 0.2126 * r + 0.7152 * gr + 0.0722 * b;
+      };
+      const [hi, lo] = [
+        lum(getComputedStyle(g.querySelector("rect")).fill),
+        lum(getComputedStyle(g.querySelector(".dg-title")).fill),
+      ].sort((a, b) => b - a);
+      return (hi + 0.05) / (lo + 0.05);
+    });
+  check(
+    "emit_spike() is readable: its text has enough contrast with its fill",
+    (await readable("#diagram .dg-node.emit")) >= 4.5,
+    String(await readable("#diagram .dg-node.emit")),
+  );
+
   // -- emit_spike() is linked to the spike output -----------------------------------------------------
   const arrows = await page.locator("#diagram .dg-edge title").allTextContents();
   check(
-    "the if leads to emit_spike(), which leads to the spike output",
-    arrows.some((a) => a.startsWith("up:1 → emit:1")) && arrows.some((a) => a.startsWith("emit:1 → out")),
+    "the statements of the if lead to emit_spike(), which leads to the spike output",
+    arrows.some((a) => a.startsWith("st:1:0 → emit:1")) && arrows.some((a) => a.startsWith("emit:1 → out")),
     arrows.join("|"),
   );
   check("and the if does not link to the output itself", !arrows.some((a) => a.startsWith("up:1 → out")));
 
   // -- one box per variable (split) -----------------------------------------------------------------
   await page.locator(".dg-btn", { hasText: "Split" }).click();
-  check("Split draws a box per state variable and parameter", (await nodes()) === 12, String(await nodes()));
+  check("Split draws a box per state variable and parameter", (await nodes()) === 13, String(await nodes()));
   check(
     "and the grouped boxes are gone",
     (await page.locator("#diagram .dg-title", { hasText: /^parameters$/ }).count()) === 0 &&
@@ -93,15 +161,15 @@ export async function diagram({ browser, server }) {
   );
   await page.reload();
   const remembered = await page
-    .waitForFunction(() => document.querySelectorAll("#diagram .dg-node").length === 12, null, { timeout: 8000 })
+    .waitForFunction(() => document.querySelectorAll("#diagram .dg-node").length === 13, null, { timeout: 8000 })
     .then(
       () => true,
       () => false,
     );
   check("the choice is remembered", remembered);
   await page.locator(".dg-btn", { hasText: "Split" }).click();
-  await page.waitForFunction(() => document.querySelectorAll("#diagram .dg-node").length === 8);
-  check("Split again goes back to the grouped boxes", (await nodes()) === 8);
+  await page.waitForFunction(() => document.querySelectorAll("#diagram .dg-node").length === 9);
+  check("Split again goes back to the grouped boxes", (await nodes()) === 9);
 
   // -- a click goes to the line ------------------------------------------------------------------
   await page.locator("#diagram .dg-node.params").click();
@@ -137,6 +205,28 @@ export async function diagram({ browser, server }) {
   check(
     "a model without blocks says there is nothing to draw",
     (await page.locator(".dg-note").innerText()).includes("Nothing to draw"),
+  );
+  await setDoc(
+    page,
+    "model k:\n    parameters:\n        tau ms = 2 ms\n    input:\n        s <- spike\n    equations:\n        kernel K = exp(-t / tau)\n        inline I pA = convolve(K, s)\n",
+  );
+  await page.waitForFunction(() => document.querySelector("#diagram .dg-node.kernel") !== null, null, {
+    timeout: 5000,
+  });
+  const kernelTitles = await titles();
+  check(
+    "a kernel is a box of its own, and so is the inline that convolves with it",
+    kernelTitles.includes("kernel K") &&
+      kernelTitles.includes("I") &&
+      (await page.locator("#diagram .dg-node.kernel").count()) === 1,
+    kernelTitles.join("|"),
+  );
+  const kernelArrows = await page.locator("#diagram .dg-edge title").allTextContents();
+  check(
+    "joined by an arrow, with the time constant going into the kernel",
+    kernelArrows.some((a) => a.startsWith("kernel:K → eq:I")) &&
+      kernelArrows.some((a) => a.startsWith("params → kernel:K")),
+    kernelArrows.join("|"),
   );
   await setDoc(page, MODEL.replace("V_th mV = -55 mV", "V_th mV = -55 mV\n        V_extra mV = 1 mV"));
   await page.waitForFunction(
@@ -343,7 +433,7 @@ export async function diagram({ browser, server }) {
     mermaid.startsWith("flowchart TB\n") && mermaid.includes("-->"),
     mermaid.slice(0, 60),
   );
-  check("with a box for every box of the diagram", (mermaid.match(/^ {4}n\d+[[(]/gm) ?? []).length === (await nodes()));
+  check("with a box for every box of the diagram", (mermaid.match(/^ +n\d+[[(]/gm) ?? []).length === (await nodes()));
   check(
     "and the button goes back to its name",
     await page
@@ -366,4 +456,42 @@ export async function diagram({ browser, server }) {
   );
   check("no console or page errors", problems.length === 0, problems.join("; "));
   await page.close();
+
+  // -- every kind of box is readable in the dark theme too ----------------------------------------------
+  const dark = await browser.newPage({ viewport: { width: 1400, height: 800 }, colorScheme: "dark" });
+  await dark.goto(pageUrl(server, "wf"));
+  await dark.locator("#tab-diagram").click();
+  await dark.waitForSelector("#diagram .dg-node");
+  const contrasts = await dark.locator("#diagram .dg-node").evaluateAll((gs) => {
+    const channel = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const lum = (css) => {
+      const [r, g, b] = css
+        .match(/[\d.]+/g)
+        .slice(0, 3)
+        .map(Number)
+        .map(channel);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    return gs.map((g) => {
+      const fill = lum(getComputedStyle(g.querySelector("rect")).fill);
+      const ratios = [...g.querySelectorAll("text")].map((t) => {
+        const [hi, lo] = [fill, lum(getComputedStyle(t).fill)].sort((a, b) => b - a);
+        return (hi + 0.05) / (lo + 0.05);
+      });
+      return { kind: g.getAttribute("class").replace("dg-node", "").trim(), worst: Math.min(...ratios) };
+    });
+  });
+  const kinds = new Set(contrasts.map((c) => c.kind));
+  check(
+    "the dark theme draws every kind of box: input, eq, update, emit, output, state, params",
+    ["input", "eq", "update", "emit", "output", "state", "params"].every((k) => kinds.has(k)),
+    [...kinds].join(","),
+  );
+  const weak = contrasts.filter((c) => c.worst < 4.5);
+  check(
+    "and every box's text is readable on its fill (4.5:1)",
+    weak.length === 0,
+    weak.map((c) => `${c.kind} ${c.worst.toFixed(1)}`).join(", "),
+  );
+  await dark.close();
 }

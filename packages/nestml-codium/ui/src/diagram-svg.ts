@@ -26,6 +26,7 @@ export interface Drawn {
   root: SVGSVGElement;
   world: SVGGElement;
   nodes: Map<string, SVGGElement>;
+  groups: Map<string, { g: SVGGElement; rect: SVGRectElement }>; // the frames
   edges: { path: SVGPathElement; label: SVGTextElement | null }[]; // in the order of Layout.edges
 }
 
@@ -65,14 +66,54 @@ export function drawDiagram(layout: Layout, activate: (line: number) => void): D
     world.append(g);
     return { path, label };
   });
+  const groups = new Map<string, { g: SVGGElement; rect: SVGRectElement }>();
+  const byId = new Map(layout.nodes.map((p) => [p.node.id, p]));
+  const depth = (p: Placed): number => {
+    let d = 0;
+    for (let q = p; q.node.parent && byId.has(q.node.parent); q = byId.get(q.node.parent)!) d += 1;
+    return d;
+  };
+  // frames first, the outer ones before the ones inside them, so that they are behind everything else
+  const frames = layout.nodes.filter((p) => p.node.kind === "group").sort((a, b) => depth(a) - depth(b));
+  for (const p of [...frames].reverse()) {
+    const frame = group(p, activate);
+    groups.set(p.node.id, frame);
+    world.prepend(frame.g); // going backwards, so the outer frame ends up first
+  }
   const nodes = new Map<string, SVGGElement>();
-  for (const p of layout.nodes) {
+  for (const p of layout.nodes.filter((q) => q.node.kind !== "group")) {
     const g = node(p, activate);
     nodes.set(p.node.id, g);
     world.append(g);
   }
   root.append(defs, world);
-  return { root, world, nodes, edges };
+  return { root, world, nodes, groups, edges };
+}
+
+function group(p: Placed, activate: (line: number) => void): { g: SVGGElement; rect: SVGRectElement } {
+  const { node } = p;
+  const g = svg("g", {
+    class: `dg-group${node.title ? " titled" : ""}`,
+    "data-id": node.id,
+    transform: `translate(${p.x} ${p.y})`,
+  });
+  const rect = svg("rect", { x: 0, y: 0, width: p.w, height: p.h });
+  g.append(rect);
+  if (node.title) {
+    const title = svg("text", { x: 14, y: 18, class: "dg-group-title" }, node.title);
+    if (node.line !== null) {
+      title.setAttribute("tabindex", "0");
+      title.setAttribute("role", "button");
+      title.setAttribute("aria-label", `${node.title} line ${node.line + 1}`);
+      title.addEventListener("click", () => activate(node.line!));
+      title.addEventListener(
+        "keydown",
+        (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), activate(node.line!)),
+      );
+    }
+    g.append(title);
+  }
+  return { g, rect };
 }
 
 function node(p: Placed, activate: (line: number) => void): SVGGElement {
@@ -120,4 +161,15 @@ export function updateEdges(drawn: Drawn, edges: readonly DrawnEdge[]): void {
     el.label?.setAttribute("x", String(e.label.x));
     el.label?.setAttribute("y", String(e.label.y + 4));
   });
+}
+
+/** The frames at the places and sizes they have now (after a box inside them moved). */
+export function placeGroups(drawn: Drawn, nodes: readonly Placed[]): void {
+  for (const p of nodes) {
+    const frame = drawn.groups.get(p.node.id);
+    if (!frame) continue;
+    frame.g.setAttribute("transform", `translate(${p.x} ${p.y})`);
+    frame.rect.setAttribute("width", String(p.w));
+    frame.rect.setAttribute("height", String(p.h));
+  }
 }

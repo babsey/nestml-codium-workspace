@@ -159,26 +159,47 @@ Facts that cost time to find out. Read before changing the validator, the API or
 - **Diagram tab.** The third tab of the right panel draws the workflow of the model: input ports -> equations
   (inlines, then the ODEs that read them) -> update steps -> output, with the state and the parameters next to what
   reads them. Built from the text only: `model-structure.ts` (blocks, equations, update steps), `diagram-model.ts` (the
-  graph: an arrow wherever a box uses a name another one defines, e.g. an inline into the ODE, `integrate_odes()` fed by
+  graph: every kernel, inline expression and ODE is a box of its own, and an arrow runs wherever a box uses a name another
+  one defines, e.g. a kernel into the inline that convolves with it (`convolve`), an inline into the ODE, `integrate_odes()` fed by
   the ODEs and writing their variables into the state, assignments written back to the state, `onCondition`/`onReceive`
-  blocks reading state and parameters, `emit_spike()` into the output). `emit_spike()` nested in an `if` or a block is a
-  box of its own: `if ...` -> `emit_spike()` -> the output. The **Split** button draws one small box per variable of the
-  state and of the parameters (kept in localStorage) instead of the two grouped boxes, with an arrow from each variable to
+  blocks reading state and parameters, `emit_spike()` into the output). **Groups:** the `update` block is a frame; each
+  `if`/`else` with a body is a frame inside it, holding a box for its condition and a box for each statement of its
+  body (twenty at most, then "… n more lines"), and each `onCondition`/`onReceive` is a frame of its own the same way.
+  **Every line of the update block is a box of its own, stacked in one column in the order of the code** (a plain statement,
+  an `integrate_odes()`, the header and the statements of an `if`, one under the other): `Diagram.constraints` chains them
+  with a heavy order constraint for dagre, and `alignColumns` puts them on one exact line afterwards (dagre keeps a chain
+  straight only to within a few pixels; `align: "UL"` makes it use one alignment instead of the mean of four). The
+  arrows at the boxes it moved are routed again, geometrically. In a left-to-right drawing the column is a row.
+  `emit_spike()` among the statements is a green box of its own that leads to the output. What a group as a whole reads
+  and writes (the parameters used anywhere in it, the state its condition reads, the state its statements assign) hangs
+  on its header box, so the statements inside only show the flow; `integrate_odes()` keeps its own arrows (the ODEs in, the
+  variables it moves into the state). The layout is told, without an arrow being drawn, that the end of one step comes
+  before the start of the next (`Diagram.constraints`), so the groups of the update block stack in the order of the code.
+  Frames are fitted round their members after every layout and after every move (`fitGroups`); the drawing's extent
+  includes the arrows that run outside the boxes (`originX/originY`). Clicking the title of a frame (`update:`) goes to
+  its block. The **Split** button draws one small box per variable of the state and of the parameters (kept in localStorage) instead of the two grouped boxes, with an arrow from each variable to
   what uses or writes it. A click or Enter on a box goes to its line. The panel widens while the tab is shown
   (`diagram.css`, `diagram-open` on main) and the drawing refreshes 250 ms after an edit. The drawing is on a stage
   that can be **dragged and zoomed** (`diagram-viewport.ts`): drag to move, wheel or two-finger pinch to zoom around the
   pointer, `+` `-` `0` and Shift+arrows with the stage focused, `-`/`+`/Fit/100% buttons, a double click on the background
   fits. It opens fitted; once the user moves or zooms, edits keep that view until Fit.
-- **Layout (dagre) and Mermaid.** `diagram-layout.ts` hands the graph to dagre (`@dagrejs/dagre`, the layered layout
-  engine Mermaid's flowcharts use): it ranks the boxes along the data flow, orders each rank to cross few arrows, and
-  routes every arrow around the boxes in between (`smooth` turns its points into a curve). Top-down is the default; the
-  **Left-right** button turns it sideways (kept in localStorage). An arrow that writes back into the state is given to the
-  engine reversed (state -> step) with a low weight, so the state is always above what writes it and the arrow runs
-  upwards (`acyclicer: "greedy"` weighs the arrows). **Copy Mermaid** puts the diagram on the clipboard as Mermaid
-  flowchart text (`diagram-mermaid.ts`; labels are escaped so they cannot break out of their quotes). Mermaid itself is
-  not used to draw: it is large and its SVG is not interactive; dagre costs about 45 kB of the bundle.
+- **Layout (dagre) and Mermaid.** `diagram-layout.ts` hands the **flow** (inputs, kernels, equations, update steps,
+  the output) to dagre (`@dagrejs/dagre`, the layered layout engine Mermaid's flowcharts use): it ranks the boxes along the
+  data flow, orders each rank to cross few arrows, and routes every arrow around the boxes in between (`smooth` turns its
+  points into a curve). Top-down is the default; the **Left-right** button turns it sideways (kept in localStorage).
+  **The rule: inputs first (left or top), outputs last.** Two invisible boxes see to it (`anchorEnds`): a start with a
+  heavy tie to each input, an end with a heavy tie from each output, and light ties to the boxes of the flow that have
+  nothing before or after them (only those: a tie to every box makes long edges, and every long edge makes room for
+  itself in each rank it crosses). **The state and the parameters are free of that rule and of the flow order**: they are
+  not in the layered layout at all. Each is put afterwards in the free spot nearest to the user of it that is nearest the
+  middle of all its users, beside it (`placeFree`; a spot is free when no box and no frame is in the way, beside is
+  nearer than above), and its arrows are short sideways curves (`route`). (dagre cannot put a box in the rank of the box
+  it feeds: `minlen: 0` crashes it.) **Copy Mermaid** puts the diagram on the clipboard as Mermaid flowchart text
+  (`diagram-mermaid.ts`; labels are escaped so they cannot break out of their quotes). Mermaid itself is not used to
+  draw: it is large and its SVG is not interactive; dagre costs about 45 kB of the bundle.
 - **Moving boxes.** A drag that starts on a box moves it and its arrows follow (`routeEdges` in `diagram-routes.ts`
-  routes the arrows at a moved box again, geometrically; the others keep the path dagre found). Alt+arrow moves the
+  routes the arrows at a moved box again, geometrically, as it does for the state and the parameters; the others keep
+  the path dagre found). Alt+arrow moves the
   focused box (Shift: four steps); "Reset layout" puts every box back. Moved boxes are remembered while the same model is
   open (edits keep them; another model, or a change of direction, clears them) and are not saved anywhere.
 - **Model name, state and titles.** The model-name input (`#model-id`) is at the top of the Parameters tab, not in the

@@ -3,9 +3,9 @@
 // declarations.ts); it draws what is written, it never evaluates anything.
 
 import { declarations } from "./declarations";
-import { Equation, blocksOf, equationsOf, identifiers, stepsOf } from "./model-structure";
+import { Equation, SourceLine, blocksOf, equationsOf, identifiers, stepsOf } from "./model-structure";
 
-export type NodeKind = "input" | "output" | "eq" | "update" | "emit" | "params" | "state";
+export type NodeKind = "input" | "output" | "kernel" | "eq" | "update" | "emit" | "params" | "state" | "group";
 
 export interface DNode {
   id: string;
@@ -13,6 +13,7 @@ export interface DNode {
   title: string;
   desc: string[];
   line: number | null; // 0-based; where a click goes in the text
+  parent?: string; // the group (frame) the box is in
   small?: boolean; // one variable of the state or the parameters, drawn as a small box (split mode)
 }
 
@@ -25,6 +26,8 @@ export interface DEdge {
 export interface Diagram {
   nodes: DNode[];
   edges: DEdge[];
+  /** Order the layout must keep but nothing is drawn for: the end of one step comes before the start of the next. */
+  constraints: { from: string; to: string }[];
 }
 
 const MAX_LABEL_NAMES = 3;
@@ -76,52 +79,85 @@ export function buildDiagram(text: string, options: DiagramOptions = {}): Diagra
   const equations = equationsOf(blocks);
   const kernels = new Map(equations.filter((e) => e.kind === "kernel").map((e) => [e.name, e]));
   const eqNodes: Equation[] = equations.filter((e) => e.kind !== "kernel");
+  // a kernel, an inline expression and an ODE are boxes of their own
+  for (const k of kernels.values())
+    nodes.push({ id: `kernel:${k.name}`, kind: "kernel", title: `kernel ${k.name}`, desc: [k.expr], line: k.line });
   for (const e of eqNodes) {
-    const used = [...identifiers(e.expr)].filter((n) => kernels.has(n));
     nodes.push({
       id: `eq:${e.name}`,
       kind: "eq",
       title: e.kind === "ode" ? `${e.name} =` : e.name,
-      desc: [e.expr, ...used.map((k) => `kernel ${k} = ${kernels.get(k)!.expr}`)].slice(0, 4),
+      desc: [e.expr],
       line: e.line,
     });
   }
 
   const update = blocks.find((b) => b.name === "update");
   const steps = update ? stepsOf(update.body) : [];
-  // `emit_spike()` inside an if/else or a block is a box of its own, so that the spike is seen leaving the model
   const EMIT = /^emit_spike\s*\(/;
-  const emits = new Map<string, string>(); // the id of the box that holds it -> the id of the emit_spike() box
-  const emitBox = (source: string, lines: string[], line: number): void => {
-    const call = lines.find((l) => EMIT.test(l));
-    if (call === undefined) return;
-    emits.set(source, `emit:${source.replace(/^[a-z]+:/, "")}`);
-    nodes.push({ id: emits.get(source)!, kind: "emit", title: call, desc: ["sends a spike"], line });
+  const MAX_BODY = 20;
+  type Body = { id: string; text: string; line: number };
+  /** The statements nested under an if/else or in a block: a box each, in the frame of what they belong to. */
+  const bodyBoxes = (prefix: string, lines: readonly SourceLine[], parent: string): Body[] => {
+    const out: Body[] = [];
+    let emits = 0;
+    lines.slice(0, MAX_BODY).forEach((l, j) => {
+      const emit = EMIT.test(l.text);
+      const id = emit ? (emits++ === 0 ? `emit:${prefix}` : `emit:${prefix}:${j}`) : `st:${prefix}:${j}`;
+      nodes.push({ id, kind: emit ? "emit" : "update", title: l.text, desc: [], line: l.n, parent });
+      out.push({ id, text: l.text, line: l.n });
+    });
+    if (lines.length > MAX_BODY) {
+      const id = `st:${prefix}:more`;
+      nodes.push({
+        id,
+        kind: "update",
+        title: `… ${lines.length - MAX_BODY} more lines`,
+        desc: [],
+        line: lines[MAX_BODY].n,
+        parent,
+      });
+      out.push({ id, text: "", line: lines[MAX_BODY].n });
+    }
+    return out;
   };
-  const emitAfter: (() => void)[] = []; // the emit boxes are added after the boxes they belong to
+
+  // the update block is a group; an if/else with a body is a group inside it, and so is each onCondition/onReceive
+  if (update && steps.length)
+    nodes.push({ id: "grp:update", kind: "group", title: "update:", desc: [], line: update.line });
+  const bodies = new Map<number, Body[]>();
+  const updateLeaves: { id: string; line: number }[] = []; // every box of the update block, to be stacked in the order of the code
   steps.forEach((s, i) => {
+    const grouped = s.header && s.body.length > 0;
+    if (grouped) nodes.push({ id: `grp:${i}`, kind: "group", title: "", desc: [], line: s.line, parent: "grp:update" });
     nodes.push({
       id: `up:${i}`,
       kind: "update",
       title: s.title,
-      desc: s.desc.filter((l) => !EMIT.test(l)),
+      desc: grouped ? [] : s.desc,
       line: s.line,
+      parent: grouped ? `grp:${i}` : "grp:update",
     });
-    emitAfter.push(() => emitBox(`up:${i}`, s.desc, s.line));
+    updateLeaves.push({ id: `up:${i}`, line: s.line });
+    if (grouped) {
+      bodies.set(i, bodyBoxes(String(i), s.body, `grp:${i}`));
+      for (const b of bodies.get(i)!) updateLeaves.push({ id: b.id, line: b.line });
+    }
   });
   const receives = blocks.filter((b) => b.name === "onReceive" || b.name === "onCondition");
+  const rxBodies = new Map<number, Body[]>();
   receives.forEach((b, i) => {
-    const lines = b.body.map((l) => l.text);
+    nodes.push({ id: `grp:rx${i}`, kind: "group", title: "", desc: [], line: b.line });
     nodes.push({
       id: `rx:${i}`,
       kind: "update",
       title: `${b.name}(${b.args})`,
-      desc: lines.filter((l) => !EMIT.test(l)).slice(0, 3),
+      desc: [],
       line: b.line,
+      parent: `grp:rx${i}`,
     });
-    emitAfter.push(() => emitBox(`rx:${i}`, lines, b.line));
+    rxBodies.set(i, bodyBoxes(`rx${i}`, b.body, `grp:rx${i}`));
   });
-  emitAfter.forEach((add) => add());
 
   const output = blocks.find((b) => b.name === "output");
   if (output)
@@ -207,9 +243,11 @@ export function buildDiagram(text: string, options: DiagramOptions = {}): Diagra
       target,
     );
   };
+  // what a kernel uses (the time constants), and what an inline or an ODE convolves with and reads
+  for (const k of kernels.values()) feed(`kernel:${k.name}`, identifiers(k.expr), { inputs: false, state: false });
   for (const e of eqNodes) {
     const used = identifiers(e.expr);
-    for (const k of kernels.keys()) if (used.has(k)) for (const n of identifiers(kernels.get(k)!.expr)) used.add(n); // tau_syn of a kernel
+    for (const k of kernels.keys()) if (used.has(k)) edge(`kernel:${k}`, `eq:${e.name}`, "convolve");
     feed(`eq:${e.name}`, used, { inputs: true, state: true });
   }
 
@@ -222,13 +260,18 @@ export function buildDiagram(text: string, options: DiagramOptions = {}): Diagra
 
   const odes = eqNodes.filter((e) => e.kind === "ode");
 
-  /**
-   * What a box of the update block (a step, onReceive, onCondition) reads and does: the names it uses, integrate_odes(),
-   * the state it assigns, and the spike it emits.
-   */
-  const wire = (id: string, text: string, title: string, readsState: boolean): void => {
+  /** The state and the parameters a piece of text uses, and the state it assigns. */
+  const reads = (id: string, text: string, readsState: boolean): void =>
+    feed(id, identifiers(text), { inputs: false, state: readsState });
+  const writes = (id: string, text: string): void => {
+    const written = [...text.matchAll(/^\s*([A-Za-z_]\w*)\s*(?:[-+*/]?=)(?!=)/gm)]
+      .map((m) => m[1])
+      .filter((n) => stateNames.has(n));
+    to("state", id, [...new Set(written)]);
+  };
+  /** integrate_odes() takes the ODEs in and moves their variables in the state; emit_spike() leaves by the output. */
+  const calls = (id: string, text: string): void => {
     const used = identifiers(text);
-    feed(id, used, { inputs: false, state: readsState });
     if (used.has("integrate_odes")) {
       for (const o of odes) edge(`eq:${o.name}`, id, "d/dt");
       to(
@@ -237,29 +280,70 @@ export function buildDiagram(text: string, options: DiagramOptions = {}): Diagra
         odes.map((o) => o.name.replace(/'+$/, "")).filter((n) => !split || stateNames.has(n)),
       );
     }
-    const written = [...text.matchAll(/^\s*([A-Za-z_]\w*)\s*(?:[-+*/]?=)(?!=)/gm)]
-      .map((m) => m[1])
-      .filter((n) => stateNames.has(n));
-    to("state", id, [...new Set(written)]);
-    const emit = emits.get(id);
-    if (emit) edge(id, emit, /^if\b/.test(title) ? "yes" : "");
-    else if (used.has("emit_spike") && output) edge(id, "out", "spike"); // `emit_spike()` as a step of its own
+    if (used.has("emit_spike") && output && !id.startsWith("emit:")) edge(id, "out", "spike"); // an emit_spike() among other statements
   };
 
+  /**
+   * A group (an if/else with a body, an onCondition block): what the group as a whole reads and writes hangs on its
+   * header, so that the statements inside it only show the flow. *condition* is what the header itself reads.
+   */
+  const group = (
+    head: string,
+    body: Body[],
+    lines: readonly string[],
+    condition: string,
+    readsState: boolean,
+    first: string,
+  ): void => {
+    reads(head, lines.join("\n"), false); // the parameters used anywhere in the group
+    if (readsState) reads(head, condition, true);
+    writes(head, lines.join("\n"));
+    let previous = head;
+    body.forEach((b, j) => {
+      edge(previous, b.id, j === 0 ? first : "");
+      calls(b.id, b.text);
+      previous = b.id;
+    });
+  };
+
+  const constraints: Diagram["constraints"] = [];
   steps.forEach((s, i) => {
-    const id = `up:${i}`;
-    if (i > 0) edge(`up:${i - 1}`, id, /^(else|elif)\b/.test(s.title) ? "no" : "");
-    wire(id, s.text, s.title, false);
-  });
-  if (output) for (const id of emits.values()) edge(id, "out", "spike");
-  receives.forEach((b, i) => {
-    const id = `rx:${i}`;
-    for (const arg of b.args.split(",").map((a) => a.trim())) {
-      if (inputNames.has(arg)) edge(inputNames.get(arg)!, id, "spikes");
+    const head = `up:${i}`;
+    if (i > 0) edge(`up:${i - 1}`, head, /^(else|elif)\b/.test(s.title) ? "no" : "");
+    const body = bodies.get(i);
+    if (body) {
+      const condition = /^(if|elif|while)\b/.test(s.title);
+      group(
+        head,
+        body,
+        [s.title, ...s.body.map((l) => l.text)],
+        s.title,
+        condition,
+        /^(if|elif)\b/.test(s.title) ? "yes" : "",
+      );
+    } else {
+      reads(head, s.text, false);
+      writes(head, s.text);
+      calls(head, s.text);
     }
-    // the condition of onCondition and the body both use state and parameters
-    wire(id, `${b.args}\n${b.body.map((l) => l.text).join("\n")}`, "", true);
+  });
+  // Every box of the update block comes below the one before it, in the order of the code (a column, one box a line); so does
+  // each onCondition/onReceive block. Nothing is drawn for this: it is an order the layout keeps.
+  const stack = (leaves: { id: string; line: number }[]): void => {
+    const sorted = [...leaves].sort((a, b) => a.line - b.line);
+    for (let k = 1; k < sorted.length; k++) constraints.push({ from: sorted[k - 1].id, to: sorted[k].id });
+  };
+  stack(updateLeaves);
+  for (const n of nodes) if (n.kind === "emit" && output) edge(n.id, "out", "spike");
+  receives.forEach((b, i) => {
+    const head = `rx:${i}`;
+    for (const arg of b.args.split(",").map((a) => a.trim())) {
+      if (inputNames.has(arg)) edge(inputNames.get(arg)!, head, "spikes");
+    }
+    // the condition of onCondition uses state and parameters
+    group(head, rxBodies.get(i) ?? [], [b.args, ...b.body.map((l) => l.text)], b.args, true, "");
+    stack([{ id: head, line: b.line }, ...(rxBodies.get(i) ?? [])]);
   });
 
-  return { nodes, edges: [...merged.values()] };
+  return { nodes, edges: [...merged.values()], constraints };
 }
