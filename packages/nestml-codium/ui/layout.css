@@ -230,3 +230,47 @@ aside {
 #editor .cm-deletedChunk {
   background: color-mix(in srgb, var(--err) 12%, transparent);
 }
+/* The state of a model in the list. */
+#models li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#models li.version {
+  padding-left: 24px;
+  font-size: 13px;
+  color: var(--muted);
+}
+#models li[aria-current="true"].version {
+  color: var(--accent);
+}
+#models .state {
+  display: inline-flex;
+  flex: none;
+}
+#models .state .icon {
+  width: 14px;
+  height: 14px;
+}
+#models .state.validated {
+  color: var(--tok-unit);
+}
+#models .state.draft {
+  color: var(--warn);
+}
+#models .state.sealed {
+  color: var(--muted);
+}
+button.icon-btn[aria-busy] {
+  animation: pulse 1s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button.icon-btn[aria-busy] {
+    animation: none;
+  }
+}

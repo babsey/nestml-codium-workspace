@@ -53,8 +53,22 @@ def test_save_read_history_roundtrip(client):
     r = client.post("/api/save", headers=H, json={"id": "iaf", "code": "model a:\n"})
     assert r.json() == {"ok": True, "data": {"id": "iaf", "version": 1}}
     assert client.get("/api/models/iaf", headers=H).json()["data"]["code"] == "model a:\n"
-    assert client.get("/api/models", headers=H).json()["data"] == [{"id": "iaf", "latest": 1}]
+    assert client.get("/api/models", headers=H).json()["data"] == [{"id": "iaf", "latest": 1, "validated": True}]
     assert client.get("/api/history/iaf", headers=H).json()["data"][0]["version"] == 1
+
+
+def test_the_model_list_says_whether_the_latest_version_passed_the_check(client):
+    def listed():
+        return {m["id"]: m for m in client.get("/api/models", headers=H).json()["data"]}
+
+    client.post("/api/save", headers=H, json={"id": "good", "code": "model good:\n"})
+    client.post("/api/save", headers=H, json={"id": "bad", "code": "bad"})
+    assert listed()["good"] == {"id": "good", "latest": 1, "validated": True}
+    assert listed()["bad"]["validated"] is False
+    client.post("/api/save", headers=H, json={"id": "good", "code": "bad", "base_version": 1})
+    assert listed()["good"]["validated"] is False  # the newest version is the one that counts
+    history = client.get("/api/history/good", headers=H).json()["data"]
+    assert [(v["version"], v["validated"]) for v in history] == [(1, True), (2, False)]
 
 
 def test_conflict_is_409_with_diff(client):

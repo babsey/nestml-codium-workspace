@@ -373,3 +373,27 @@ main.dock-bottom.panel-closed .tabs button[aria-selected="true"] {
     monospace;
   color: var(--muted);
 }
+.model-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.model-name input {
+  font:
+    13px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  padding: 4px 8px;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.model-name input[aria-invalid] {
+  border-color: var(--err);
+}

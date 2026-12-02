@@ -51,6 +51,7 @@ export async function dialogs({ browser, server }) {
   );
 
   // -- Save ----------------------------------------------------------------------------------------
+  await page.locator("#tab-parameters").click(); // the model name is in the Parameters tab
   await page.locator("#model-id").fill("alpha");
   await setDoc(page, ALPHA_V1);
   await page.locator("#save").click();
@@ -73,8 +74,12 @@ export async function dialogs({ browser, server }) {
     models.includes("alpha") && (await page.locator("#open-model").inputValue()) === "alpha",
     models.join(","),
   );
-  check("versions are listed newest first", versions.join(",") === "v2,v1", versions.join(","));
-  await page.locator("#open-version").selectOption({ label: "v1" });
+  check(
+    "versions are listed newest first, each marked as having passed the check (Save checks it)",
+    versions.join(",") === "v2 ✓,v1 ✓",
+    versions.join(","),
+  );
+  await page.locator("#open-version").selectOption({ label: "v1 ✓" });
   await page.locator("#open-confirm").click();
   await waitStatus(() => document.getElementById("status").textContent === "alpha v1");
   check("opening v1 puts the older text in the editor", (await docText(page)) === ALPHA_V1);

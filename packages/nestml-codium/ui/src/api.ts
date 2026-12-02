@@ -8,6 +8,7 @@ export interface Finding {
 export interface ModelInfo {
   id: string;
   latest: number;
+  validated: boolean; // the latest version passed the check when it was saved
 }
 export interface ModelDoc {
   id: string;

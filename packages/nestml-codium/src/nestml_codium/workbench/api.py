@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hmac
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -87,7 +88,12 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
 
     async def save(request: Request) -> Response:
         data = await body(request)
-        return _ok(core.save(data.get("id", ""), data.get("code", ""), _opt_int(data.get("base_version"))))
+        saved = core.save(data.get("id", ""), data.get("code", ""), _opt_int(data.get("base_version")))
+        # the model list shows whether this version passed the check; the save has succeeded either way, so a
+        # validator that is down only leaves the version a draft
+        with contextlib.suppress(Exception):
+            await run_in_threadpool(core.validate, saved["id"], saved["version"])
+        return _ok(saved)
 
     async def generation(request: Request) -> Response:
         data = await body(request)

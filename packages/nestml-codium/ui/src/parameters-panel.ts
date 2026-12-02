@@ -9,7 +9,7 @@ import { ParameterRow, formatNumber, sliderRange, withValue } from "./parameters
 
 export interface ParametersHost {
   text(): string;
-  modelName(): string;
+  modelName(): string; // the name and version, as the title of the section
   replaceLine(line: number, text: string): void;
   readOnly(): boolean;
 }

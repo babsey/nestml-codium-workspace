@@ -73,7 +73,8 @@ export interface GenerationElements {
   pill: HTMLButtonElement; // the header pill that keeps the last result in view and reopens the dialog
 }
 
-const TRIGGER_TEXT = "Check generation";
+const TRIGGER_LABEL = "Check generation";
+const TRIGGER_TITLE = "Ask NESTML to generate code for this model (a few seconds)";
 
 /** The dialog that shows one code-generation check. main.ts starts it and hands over the result. */
 export class GenerationDialog {
@@ -103,7 +104,7 @@ export class GenerationDialog {
     this.running = true;
     this.els.pill.hidden = true;
     this.els.trigger.disabled = true;
-    this.els.trigger.textContent = "Checking generation…";
+    this.setTrigger("Checking generation…", true);
     this.render(
       "running",
       "Asking NESTML to generate code…",
@@ -129,10 +130,18 @@ export class GenerationDialog {
     this.finish("failed", "! The check could not run", message, []);
   }
 
+  /** The trigger is an icon button: its name and tooltip say what it does, and it shows when it is busy. */
+  private setTrigger(label: string, busy: boolean): void {
+    const { trigger } = this.els;
+    trigger.setAttribute("aria-label", label);
+    trigger.title = busy ? label : TRIGGER_TITLE;
+    trigger.toggleAttribute("aria-busy", busy);
+  }
+
   private finish(tone: Tone, headline: string, explanation: string, findings: readonly Finding[]): void {
     this.running = false;
     this.els.trigger.disabled = false;
-    this.els.trigger.textContent = TRIGGER_TEXT;
+    this.setTrigger(TRIGGER_LABEL, false);
     this.render(tone, headline, explanation, findings);
     if (!this.els.dialog.open) this.notify(`code generation: ${headline}`);
   }

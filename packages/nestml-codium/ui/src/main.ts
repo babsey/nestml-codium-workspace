@@ -229,6 +229,17 @@ function status(msg: string) {
   $("status").textContent = msg;
 }
 
+/** The model's name and version: the title of the parameters and of the page. */
+function modelTitle(): string {
+  const name = $<HTMLInputElement>("model-id").value.trim() || "model";
+  const open = docs.current;
+  return open && open.id === name ? `${name} v${open.version}` : `${name} (not saved)`;
+}
+
+function showTitle(): void {
+  document.title = `${modelTitle()} · NESTML Codium`;
+}
+
 const docs: Documents = new Documents({
   backend,
   view,
@@ -237,7 +248,10 @@ const docs: Documents = new Documents({
   modelId: $<HTMLInputElement>("model-id"),
   tabStrip: $("tabstrip"),
   modelList: $("models"),
-  after: (): Promise<void> => versionBar.refresh(),
+  after: async (): Promise<void> => {
+    await versionBar.refresh();
+    showTitle();
+  },
 });
 const libraryLoad = (kind: string, name: string) =>
   docs.loadFromLibrary(kind, name).catch((e: Error) => status(`library failed: ${e.message}`));
@@ -278,7 +292,7 @@ const parameters = new ParametersPanel(
   $("parameters"),
   {
     text: () => view.state.doc.toString(),
-    modelName: () => $<HTMLInputElement>("model-id").value.trim() || "model",
+    modelName: modelTitle,
     readOnly: () => versionBar.readOnly,
     replaceLine: (n, text) => {
       const line = view.state.doc.line(n + 1);
@@ -288,6 +302,11 @@ const parameters = new ParametersPanel(
   parameterRows,
 );
 new SideTabs(main, () => parameters.refresh());
+$("model-id").addEventListener("input", () => {
+  $("model-id").removeAttribute("aria-invalid");
+  parameters.refresh(); // its title is the name
+  showTitle();
+});
 applyIcons();
 $("generation").onclick = () => void runGeneration();
 void docs.start();

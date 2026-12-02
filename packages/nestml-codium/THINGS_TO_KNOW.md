@@ -147,6 +147,14 @@ Facts that cost time to find out. Read before changing the validator, the API or
   parameter editor: a number written plainly (`-70 mV`, `3`) is a number input with its unit and, while the row has
   focus and the panel is wider than 450 px, a slider; each change rewrites that one line in the editor (unit, `@`
   decorator and comment stay). An expression, a boolean or a line that declares several names is only shown.
+- **Model name, state and titles.** The model-name input (`#model-id`) is at the top of the Parameters tab, not in the
+  header; Save refuses a name the server would refuse (`model-state.ts` `MODEL_ID`). The title of the Parameters section
+  and of the browser tab is `<name> v<N>` (`<name> (not saved)` for a model that has no version yet). The model list
+  shows the state of each model's newest version as an icon (`model-state.ts`): **validated** (it passed the check
+  when saved), **draft** (errors, or never checked), and for the open model its versions are listed under it, older
+  ones **sealed** (read-only history). `POST /api/save` runs the check after saving and `/api/models` carries
+  `validated`; the flag lives in server memory, so after a restart every newest version is a draft until saved again.
+  "Check generation" is an icon button (`#generation`, named by `aria-label`; it pulses while a check runs).
 - **Router and tabs (as in nest-codium).** The URL path is the route: `/<model>/` is the latest version,
   `/<model>/<version>/` an older one (read-only), `/` no model; `?t=<token>` stays. The server answers those paths with
   the page itself (`static_files.py`: one or two segments without a dot; anything file-like stays a 404). Old

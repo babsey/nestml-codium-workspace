@@ -57,7 +57,11 @@ export async function generation({ browser, server }) {
   );
   check("at the ODE's line and column", (await errorRows.first().locator(".where").innerText()) === "7:9");
   check("explaining the units", (await errorRows.first().locator(".msg").innerText()).includes("inconsistent units"));
-  check("and the button is usable again", (await page.locator("#generation").innerText()) === "Check generation");
+  check(
+    "and the button is usable again",
+    (await page.locator("#generation").getAttribute("aria-label")) === "Check generation" &&
+      (await page.locator("#generation").isEnabled()),
+  );
 
   const pill = page.locator("#generation-pill");
   check(

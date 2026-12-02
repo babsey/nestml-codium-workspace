@@ -137,14 +137,13 @@
           <button
             id="generation"
             type="button"
-            class="secondary"
+            class="icon-btn"
+            data-icon="generate"
             title="Ask NESTML to generate code for this model (a few seconds)"
-          >
-            Check generation
-          </button>
+            aria-label="Check generation"
+          ></button>
         </span>
       </div>
-      <input id="model-id" value="my_neuron" aria-label="Model id" spellcheck="false" />
       <span id="status" role="status"></span>
       <button id="generation-pill" type="button" class="pill idle" hidden></button>
       <button id="findings-pill" type="button" class="pill idle" aria-label="Findings summary">Not checked</button>
@@ -209,6 +208,10 @@
             <ul id="findings" aria-label="Findings"></ul>
           </section>
           <section id="panel-parameters" role="tabpanel" aria-labelledby="tab-parameters" hidden>
+            <label class="model-name" for="model-id"
+              >Model name
+              <input id="model-id" value="my_neuron" aria-label="Model name" spellcheck="false" maxlength="64" />
+            </label>
             <div id="parameters" class="parameters" aria-label="Parameters"></div>
           </section>
         </div>

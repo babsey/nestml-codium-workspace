@@ -69,7 +69,7 @@ describe("describeReport", () => {
 });
 
 const PAGE = `
-  <button id="trigger">Check generation</button><button id="pill" hidden></button>
+  <button id="trigger" aria-label="Check generation"><svg></svg></button><button id="pill" hidden></button>
   <dialog id="dialog">
     <p id="headline"></p><p id="explanation"></p><ul id="list"></ul>
     <button id="close">Close</button>
@@ -122,7 +122,9 @@ describe("GenerationDialog", () => {
     expect(q("explanation").textContent).toContain("close this window");
     expect(q("list").textContent).not.toContain("No findings"); // nothing is known yet: do not claim "none"
     expect((q("trigger") as HTMLButtonElement).disabled).toBe(true);
-    expect(q("trigger").textContent).toBe("Checking generation…");
+    expect(q("trigger").getAttribute("aria-label")).toBe("Checking generation…");
+    expect(q("trigger").hasAttribute("aria-busy")).toBe(true);
+    expect(q("trigger").querySelector("svg")).not.toBeNull(); // the icon stays
   });
 
   it("shows a generated model and gives the button back", () => {
@@ -132,7 +134,8 @@ describe("GenerationDialog", () => {
     expect(q("headline").dataset.tone).toBe("ok");
     expect(q("headline").textContent).toContain("generated code");
     expect((q("trigger") as HTMLButtonElement).disabled).toBe(false);
-    expect(q("trigger").textContent).toBe("Check generation");
+    expect(q("trigger").getAttribute("aria-label")).toBe("Check generation");
+    expect(q("trigger").hasAttribute("aria-busy")).toBe(false);
     expect(q("list").textContent).toContain("No findings");
     expect(notify).not.toHaveBeenCalled(); // the dialog is open: the user sees it
   });

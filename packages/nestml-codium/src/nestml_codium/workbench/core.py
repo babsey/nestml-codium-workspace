@@ -48,7 +48,10 @@ class WorkbenchCore:
 
     # -- reads -----------------------------------------------------------
     def models(self) -> list[dict]:
-        return self.workspace.list_models()
+        """The workspace's models; ``validated`` says whether their latest version passed the check when saved."""
+        return [
+            {**m, "validated": self._validated.get((m["id"], m["latest"]), False)} for m in self.workspace.list_models()
+        ]
 
     def model(self, model_id: str, version: int | None = None) -> dict:
         n, code = self.workspace.read(model_id, version)

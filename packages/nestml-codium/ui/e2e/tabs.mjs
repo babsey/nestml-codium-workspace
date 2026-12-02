@@ -8,6 +8,10 @@ export async function tabs({ browser, server }) {
   await api(server, "/api/save", { id: "ta", code: code("ta") });
   await api(server, "/api/save", { id: "ta", code: code("ta", "    # v2\n"), base_version: 1 });
   await api(server, "/api/save", { id: "tb", code: code("tb") });
+  await api(server, "/api/save", {
+    id: "tc",
+    code: "model tc:\n    state:\n        V_m mV = -70 mV\n    update:\n        V_m = zzz\n",
+  }); // has an error
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const confirms = trackConfirms(page);
   const problems = trackProblems(page);
@@ -21,6 +25,11 @@ export async function tabs({ browser, server }) {
   await status("ta v2");
   check("an old query link becomes the model's path", (await path()) === "/ta/", await path());
   check("the token stays in the address", page.url().includes("?t="));
+  check(
+    "the page title is the model and its version",
+    (await page.title()) === "ta v2 · NESTML Codium",
+    await page.title(),
+  );
   check("the model has a tab", (await labels()).join() === "ta_v2.nestml");
   await page.goto(`${server.base}/tb/?t=${server.token}`);
   await status("tb v1");
@@ -29,6 +38,40 @@ export async function tabs({ browser, server }) {
   await status("ta v1");
   check("a path with a version opens that version, read-only", await page.locator("#save").isDisabled());
   check("its tab says which version", (await selected()) === "ta_v1.nestml", await selected());
+
+  // -- the state of each model in the list --------------------------------------------------------
+  const stateOf = (text) =>
+    page.locator("#models li", { hasText: text }).first().locator(".state").getAttribute("class");
+  await page.goto(`${server.base}/ta/?t=${server.token}`);
+  await status("ta v2");
+  await page.waitForSelector("#models li.version");
+  check("a model whose newest version passed the check is validated", (await stateOf("ta (v2)")).includes("validated"));
+  check("a model whose newest version has errors is a draft", (await stateOf("tc (v1)")).includes("draft"));
+  check("the open model lists its versions: the newest as the model", (await stateOf("v2")).includes("validated"));
+  check("and an older version as sealed", (await page.locator("#models li.version .state.sealed").count()) === 1);
+  check(
+    "the icons are named by their title",
+    (await page.locator("#models .state.draft").first().getAttribute("title")).startsWith("Draft"),
+  );
+  await page.locator("#models li.version", { hasText: "v1" }).click();
+  await status("ta v1");
+  check("clicking a version opens it", (await path()) === "/ta/1/", await path());
+  await page.goto(pageUrl(server, "ta"));
+  await status("ta v2");
+  await page.locator("#tab-parameters").click();
+  check(
+    "the model name is in the Parameters tab",
+    (await page.locator("#parameters-name, #model-id").first().inputValue()) === "ta",
+  );
+  await page.locator("#generation").hover();
+  check(
+    "the generation check is an icon button with a name",
+    (await page.locator("#generation svg.icon").count()) === 1 &&
+      (await page.locator("#generation").getAttribute("aria-label")) === "Check generation",
+  );
+  await page.locator("#tab-findings").click();
+  await page.goto(`${server.base}/ta/1/?t=${server.token}`);
+  await status("ta v1");
 
   // -- switching and the back button ------------------------------------------------------------
   await page.locator("#models li", { hasText: "tb (v1)" }).click();

@@ -5,7 +5,9 @@
 
 import { forceLinting } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
-import { ApiError, Backend, ModelInfo } from "./api";
+import { ApiError, Backend, ModelInfo, VersionInfo } from "./api";
+import { icon } from "./icons";
+import { MODEL_ID, STATE_TITLE, ModelState, versionState } from "./model-state";
 import { PathNavigation, Route } from "./navigation";
 import { TabController } from "./tab-controller";
 import type { Current } from "./version-bar";
@@ -109,7 +111,7 @@ export class Documents {
       );
       forceLinting(this.d.view);
       await this.d.after();
-      this.drawModels(models);
+      await this.drawModels(models);
       this.lastDirty = this.isDirty();
       this.tabs.render();
     } catch (e) {
@@ -119,6 +121,11 @@ export class Documents {
 
   async save(): Promise<void> {
     const id = this.d.modelId.value.trim();
+    this.d.modelId.toggleAttribute("aria-invalid", !MODEL_ID.test(id));
+    if (!MODEL_ID.test(id)) {
+      this.d.status("invalid model name: start with a letter, then letters, digits and _ (up to 64)");
+      return;
+    }
     try {
       const base = this.current && this.current.id === id ? this.current.version : undefined;
       const saved = await this.d.backend.save(id, this.text(), base);
@@ -177,18 +184,49 @@ export class Documents {
   async refreshModels(): Promise<void> {
     const models = await this.d.backend.models();
     this.tabs.prune(models.map((m) => m.id));
-    this.drawModels(models);
+    await this.drawModels(models);
   }
 
-  private drawModels(models: ModelInfo[]): void {
-    this.d.modelList.replaceChildren(
-      ...models.map((m) => {
-        const li = document.createElement("li");
-        li.textContent = `${m.id} (v${m.latest})`;
-        if (this.current?.id === m.id) li.setAttribute("aria-current", "true");
-        li.onclick = () => this.request(m.id);
-        return li;
-      }),
-    );
+  /** The models, each with the state of its newest version; the open model also lists its versions. */
+  private async drawModels(models: ModelInfo[]): Promise<void> {
+    const open = this.current;
+    const history = open && models.some((m) => m.id === open.id) ? await this.versionsOf(open.id) : [];
+    const rows: HTMLElement[] = [];
+    for (const m of models) {
+      const li = this.row(`${m.id} (v${m.latest})`, versionState(m.latest, m.latest, m.validated));
+      if (open?.id === m.id) li.setAttribute("aria-current", "true");
+      li.onclick = () => this.request(m.id);
+      rows.push(li);
+      if (open?.id !== m.id) continue;
+      for (const v of [...history].reverse()) {
+        const row = this.row(`v${v.version}`, versionState(v.version, m.latest, v.validated), "version");
+        if (v.version === open.version) row.setAttribute("aria-current", "true");
+        row.onclick = () => this.request(m.id, v.version === m.latest ? null : v.version);
+        rows.push(row);
+      }
+    }
+    this.d.modelList.replaceChildren(...rows);
+  }
+
+  private async versionsOf(id: string): Promise<VersionInfo[]> {
+    try {
+      return await this.d.backend.history(id);
+    } catch {
+      return []; // the list is a courtesy: the models still show
+    }
+  }
+
+  /** A row of the list: the state as an icon (named by its title; the text stays the model's), then the text. */
+  private row(text: string, state: ModelState, className = ""): HTMLElement {
+    const li = document.createElement("li");
+    li.className = className;
+    const mark = document.createElement("span");
+    mark.className = `state ${state}`;
+    mark.setAttribute("role", "img");
+    mark.title = STATE_TITLE[state];
+    mark.setAttribute("aria-label", state);
+    mark.append(icon(`state-${state}`));
+    li.append(mark, text);
+    return li;
   }
 }
