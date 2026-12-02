@@ -16,6 +16,7 @@ const f = (severity: Finding["severity"], line: number, column: number, message:
   column,
 });
 
+const SOURCE = ["model m:", "    state:", "        V_m = zzz mV", "", "    x = 1"];
 let onSelect: ReturnType<typeof vi.fn>;
 let panel: FindingsPanel;
 const q = (id: string) => document.getElementById(id) as HTMLElement;
@@ -24,7 +25,11 @@ const cards = () => [...q("list").querySelectorAll("li[data-severity]")] as HTML
 beforeEach(() => {
   document.body.innerHTML = PAGE;
   onSelect = vi.fn();
-  panel = new FindingsPanel({ summary: q("summary"), list: q("list"), pill: q("pill") as HTMLButtonElement }, onSelect);
+  panel = new FindingsPanel(
+    { summary: q("summary"), list: q("list"), pill: q("pill") as HTMLButtonElement },
+    onSelect,
+    (line) => SOURCE[line - 1],
+  );
 });
 
 describe("before any check", () => {
@@ -45,12 +50,13 @@ describe("with findings", () => {
   ];
   beforeEach(() => panel.setFindings(items));
 
-  it("makes a card per finding in document order: code, position (column + 1) and message", () => {
+  it("makes a card per finding in document order: code and message, the position (column + 1) at the top right", () => {
     expect(cards().map((c) => c.querySelector("button")?.textContent)).toEqual([
-      "CODE · line 1:1 — first error",
-      "CODE · line 3:10 — second error",
-      "CODE · line 5:2 — later warning",
+      "CODE — first error",
+      "CODE — second error",
+      "CODE — later warning",
     ]);
+    expect(cards().map((c) => c.querySelector(".where")?.textContent)).toEqual(["line 1:1", "line 3:10", "line 5:2"]);
     expect(cards().map((c) => c.dataset.severity)).toEqual(["error", "error", "warning"]);
   });
 
@@ -70,6 +76,25 @@ describe("with findings", () => {
   it("moves focus to the first finding when the header pill is clicked", () => {
     q("pill").click();
     expect(document.activeElement).toBe(cards()[0].querySelector("button"));
+  });
+});
+
+describe("the source line", () => {
+  it("shows the line of a finding, dedented, with the flagged word marked", () => {
+    panel.setFindings([f("error", 3, 14, "unknown name")]);
+    const source = cards()[0].querySelector(".source") as HTMLElement;
+    expect(source.textContent).toBe("V_m = zzz mV");
+    expect(source.querySelector("mark")?.textContent).toBe("zzz");
+  });
+  it("shows nothing for a finding without a line or for an empty line", () => {
+    panel.setFindings([{ severity: "error", code: "C", message: "m" }, f("warning", 4, 0, "blank")]);
+    expect(q("list").querySelector(".source")).toBeNull();
+  });
+  it("sets the text with textContent only", () => {
+    SOURCE[2] = "<img src=x onerror=alert(1)> y";
+    panel.setFindings([f("error", 3, 0, "m")]);
+    expect(q("list").querySelector("img")).toBeNull();
+    expect(q("list").querySelector(".source")?.textContent).toContain("<img");
   });
 });
 

@@ -83,6 +83,7 @@ const panel = new FindingsPanel(
     pill: $<HTMLButtonElement>("findings-pill"),
   },
   jumpTo,
+  (line) => (line >= 1 && line <= view.state.doc.lines ? view.state.doc.line(line).text : undefined),
 );
 
 const generation = new GenerationDialog(

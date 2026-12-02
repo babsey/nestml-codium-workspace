@@ -336,3 +336,40 @@ main.dock-bottom.panel-closed .tabs button[aria-selected="true"] {
     display: none; /* no room for a slider: the row is the input and the unit */
   }
 }
+#findings .source {
+  display: block;
+  margin-top: 4px;
+  padding: 2px 6px;
+  font:
+    12px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  background: var(--bg);
+  border-radius: 4px;
+}
+#findings .source mark {
+  background: color-mix(in srgb, var(--err) 25%, transparent);
+  color: var(--fg);
+  border-radius: 2px;
+}
+#findings li[data-severity="warning"] .source mark {
+  background: color-mix(in srgb, var(--warn) 30%, transparent);
+}
+#findings li[data-severity] {
+  position: relative;
+}
+#findings .where {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font:
+    12px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  color: var(--muted);
+}

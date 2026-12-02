@@ -20,6 +20,20 @@ export async function findings({ browser, server }) {
   await page.waitForSelector("#findings li[data-severity] button", { timeout: 60_000 });
   check("the panel lists both errors after loading", (await rows()) === 2, await pill());
   check("the summary line counts them", (await state()) === "2 errors", await state());
+  const source = await page.locator("#findings .source").first().innerText();
+  check("each finding shows the line it comes from", source.includes("zzz"), source);
+  check(
+    "and its position in the top right of the card",
+    await page
+      .locator("#findings li[data-severity]")
+      .first()
+      .evaluate((li) => {
+        const card = li.getBoundingClientRect();
+        const where = li.querySelector(".where").getBoundingClientRect();
+        return where.right > card.right - 16 && where.top < card.top + 16;
+      }),
+  );
+  check("with the flagged word marked", (await page.locator("#findings .source mark").first().innerText()) === "zzz");
   check("the header pill summarises them", (await pill()).includes("2 errors"));
   check("the gutter shows a marker", (await page.locator(".cm-lint-marker-error").count()) > 0);
 

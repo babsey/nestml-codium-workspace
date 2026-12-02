@@ -1,6 +1,6 @@
 import type { Finding } from "./api";
 import { ICON, el } from "./dom";
-import { Counts, displayPosition, sortFindings, summarize, summaryText } from "./findings-model";
+import { Counts, displayPosition, sortFindings, summarize, summaryText, wordRange } from "./findings-model";
 
 export interface PanelElements {
   summary: HTMLElement; // "1 error · 2 warnings", or what the check is doing (a status region)
@@ -19,6 +19,7 @@ export class FindingsPanel {
   constructor(
     private readonly els: PanelElements,
     private readonly onSelect: (f: Finding) => void,
+    private readonly sourceLine: (line: number) => string | undefined = () => undefined, // the text of a line (1-based)
   ) {
     els.pill.addEventListener("click", () => this.focusFirst());
     this.render();
@@ -84,15 +85,35 @@ export class FindingsPanel {
   private card(f: Finding): HTMLElement {
     const li = el("li");
     li.dataset.severity = f.severity;
-    const button = el(
-      "button",
-      "finding-link",
-      `${f.code} · ${f.line === undefined ? "model" : `line ${displayPosition(f)}`} — ${f.message}`,
-    );
+    const button = el("button", "finding-link", `${f.code} — ${f.message}`);
     button.type = "button";
     button.addEventListener("click", () => this.onSelect(f));
+    if (f.line !== undefined) {
+      const where = el("span", "where", `line ${displayPosition(f)}`);
+      where.title = "Where the finding is";
+      li.append(where); // top right of the card
+    }
     li.append(button);
+    const source = this.source(f);
+    if (source) li.append(source);
     return li;
+  }
+
+  /** The line the finding comes from, indented as little as possible, with the flagged word marked. */
+  private source(f: Finding): HTMLElement | null {
+    const raw = f.line === undefined ? undefined : this.sourceLine(f.line);
+    if (!raw?.trim()) return null;
+    const lead = raw.length - raw.trimStart().length;
+    const text = raw.trim().slice(0, 200);
+    const code = el("code", "source");
+    code.title = `Line ${f.line}`;
+    if (f.column === undefined) {
+      code.textContent = text;
+      return code;
+    }
+    const [from, to] = wordRange(raw, f.column).map((n) => Math.min(Math.max(n - lead, 0), text.length));
+    code.append(text.slice(0, from), el("mark", "", text.slice(from, to)), text.slice(to));
+    return code;
   }
 
   private renderPill(counts: Counts): void {
