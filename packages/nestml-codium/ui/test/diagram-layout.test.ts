@@ -285,7 +285,6 @@ describe("the inputs come first and the outputs last", () => {
       constraints: [],
     };
     const l = layoutDiagram(d);
-    expect(at("params", l).y + at("params", l).h).toBeLessThanOrEqual(at("eq:z", l).y); // above what uses it (top-down)
     expect(gap(at("params", l), at("eq:z", l))).toBeLessThan(FREE_NEAR); // beside, close
     expect(apart(at("params", l), at("eq:z", l))).toBe(true);
     const order = ["in:a", "eq:x", "eq:y", "eq:z", "out"]; // and the flow is where it was without them
@@ -341,16 +340,56 @@ describe("split mode", () => {
     const params = split.nodes.filter((n) => n.node.kind === "params");
     expect(params.some((p) => Math.abs(p.x + p.w / 2 - (first.x + first.w / 2)) > 1)).toBe(true);
   });
-  it("puts a parameter above a box that needs it in a top-down flow, and left of it when the flow runs sideways", () => {
+  it("puts a parameter close to a box that needs it, bound to no side, and in a left-to-right flow the state below its box", () => {
     for (const direction of ["TB", "LR"] as const) {
       const l = layoutDiagram(splitDiagram, { direction });
-      for (const p of l.nodes.filter((n) => n.node.kind === "params")) {
-        const users = splitDiagram.edges
-          .filter((e) => e.from === p.node.id)
-          .map((e) => at(owner(splitDiagram, e.to), l));
-        const before = (u: Placed) => (direction === "TB" ? p.y + p.h <= u.y : p.x + p.w <= u.x);
-        expect(users.some(before), `${p.node.id} ${direction}`).toBe(true);
+      const users = (id: string) =>
+        splitDiagram.edges
+          .filter((e) => e.from === id || e.to === id)
+          .map((e) => at(owner(splitDiagram, e.from === id ? e.to : e.from), l));
+      for (const p of l.nodes.filter((n) => n.node.kind === "params"))
+        expect(Math.min(...users(p.node.id).map((u) => gap(p, u))), `${p.node.id} ${direction}`).toBeLessThanOrEqual(
+          NEAR,
+        );
+      if (direction === "LR")
+        for (const p of l.nodes.filter((n) => n.node.kind === "state"))
+          expect(
+            users(p.node.id).some((u) => p.y >= u.y + u.h),
+            p.node.id,
+          ).toBe(true);
+    }
+  });
+  it("left to right, attaches a parameter to the left port of its box if there is room, else to the top or the bottom", () => {
+    const l = layoutDiagram(splitDiagram, { direction: "LR" });
+    const params = l.nodes.filter((n) => n.node.kind === "params");
+    let left = 0;
+    for (const p of params) {
+      const e = l.edges.find((x) => x.edge.from === p.node.id)!;
+      const u = at(owner(splitDiagram, e.edge.to), l);
+      const [x, y] = first(e.d);
+      if (p.x + p.w <= u.x) {
+        left++;
+        expect(x, `${p.node.id} leaves by its right side`).toBe(p.x + p.w);
+        expect(last(e.d)[0], `${p.node.id} enters by the left side of its box`).toBe(u.x);
+      } else {
+        expect(y === p.y || y === p.y + p.h, `${p.node.id} leaves by its top or bottom`).toBe(true);
       }
+    }
+    expect(left).toBeGreaterThan(0); // there is room at the left of some box
+  });
+  it("attaches the arrows of the state by the top or the bottom in a left-to-right flow, those of a parameter by the face that looks at its box", () => {
+    const l = layoutDiagram(splitDiagram, { direction: "LR" });
+    const s = l.edges.find((x) => x.edge.from === "state:V_m" && x.edge.to === "eq:V_m'")!;
+    const state = at("state:V_m", l);
+    const target = at("eq:V_m'", l);
+    expect(first(s.d)[1] === state.y || first(s.d)[1] === state.y + state.h).toBe(true);
+    expect(last(s.d)[1] === target.y || last(s.d)[1] === target.y + target.h).toBe(true);
+    // a parameter's arrow starts on the face of the parameter that looks at the box: never inside the parameter
+    for (const e of l.edges.filter((x) => x.edge.from.startsWith("param:"))) {
+      const p = at(e.edge.from, l);
+      const [x, y] = first(e.d);
+      const onFace = [p.x, p.x + p.w].includes(x) || [p.y, p.y + p.h].includes(y);
+      expect(onFace, e.edge.from).toBe(true);
     }
   });
   it("ends the arrow of a variable at the line that uses it", () => {

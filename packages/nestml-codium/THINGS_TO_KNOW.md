@@ -179,15 +179,21 @@ Facts that cost time to find out. Read before changing the validator, the API or
   column takes no room; blocks in a column keep the order of the text; the arrows are curves from the right side of
   one block to the left side of another (this is also why Left-right has no effect with Split off). **Split on:** the
   layers of the flow with dagre (top-down or left-right, inputs first and outputs last, equations before the update
-  block by `Diagram.constraints`); there the parameters go ABOVE the box that needs them in a top-down flow (an arrow comes in by the top) and LEFT of it in
-  a left-to-right flow, and the state next to what uses it (`placeFree`). A box of a single line of code (Split on) takes
+  block by `Diagram.constraints`); there the **parameters are bound to no port rule**: each goes to the nearest free spot to the box that needs it
+  (a box with lines, the update block or a handler, is preferred as that box), also beside a single-line box, and its
+  arrows leave by the face that looks at that box (`loose()`/`facing()` in `diagram-routes.ts`). **Left to right:** a parameter is first attached to the LEFT port of its box when there is room there (a column of parameters,
+  one under the other: its arrow leaves by its right side and enters by the left side of the box); when there is no room,
+  to the top or bottom port of the box (`attach()` in `placeFree`, the faces in `diagram-routes.ts`). In a left-to-right flow
+  the state hangs BELOW the box it belongs to and its arrows leave and enter by the top or bottom of the variable and of
+  the box (`attached()`; a line of a block keeps its side); top-down, the state
+  goes next to what uses it (`placeFree`). A box of a single line of code (Split on) takes
   its ports from the direction: top-down, in by the top and out by the bottom; left-to-right, in by the left side and
   out by the right side (`Layout.direction`, `port()`); a block always uses the sides. The output is a block `output:`
   (Split off) or a code box. The **Details** button (localStorage) shows the inputs, state and parameters with their
   types and values, or only their names (`DiagramOptions.details`). Clicking a title or row goes to its line.
   The **Split** button (kept in localStorage) draws one box per input, kernel, inline, ODE, state variable and parameter
   instead (each is a **code-style box**: its line as written, in the code font, as wide as the line, cut at 60 characters,
-  the whole line in the tooltip: `DNode.code`; this goes for inputs, kernels, inlines, ODEs, state variables and parameters), with an arrow from each variable to what uses or writes it (never labelled with names). Inputs sit to the
+  a click goes to the whole line; the diagram has no tooltips: `DNode.code`; this goes for inputs, kernels, inlines, ODEs, state variables and parameters), with an arrow from each variable to what uses or writes it (never labelled with names). Inputs sit to the
   left, outputs to the right. Copy Mermaid exports blocks as subgraphs. Blocks are dragged and nudged (Alt+arrow with
   the title focused). Edges outside the boxes count towards the drawing's extent (`originX/originY`).
   A click or Enter on a box goes to its line. The panel widens while the tab is shown
@@ -215,8 +221,9 @@ Facts that cost time to find out. Read before changing the validator, the API or
   focused box (Shift: four steps); "Reset layout" puts every box back. Moved boxes are remembered while the same model is
   open (edits keep them; another model, or a change of direction, clears them) and are not saved anywhere.
 - **Model name, state and titles.** The model-name input (`#model-id`) is at the top of the Parameters tab, not in the
-  header; Save refuses a name the server would refuse (`model-state.ts` `MODEL_ID`). The title of the Parameters section
-  and of the browser tab is `<name> v<N>` (`<name> (not saved)` for a model that has no version yet). The model list
+  header; Save refuses a name the server would refuse (`model-state.ts` `MODEL_ID`). The Parameters tab has a section "Parameters" and one
+  "State" (the initial values of the `state` block, edited the same way: `stateRows`), and no title with the name and
+  version; the browser tab title is `<name> v<N>` (`<name> (not saved)` for a model that has no version yet). The model list
   is a tree like nest-codium's script list (`model-list.ts`): a folder per model (chevron, name, `vN`, state icon of its
   newest version) that opens to its versions as files `<id>_v<N>.nestml`. A folder only opens and closes; a file opens
   that version. Up/Down/Left/Right move around. The states: **validated** (it passed the check when saved), **draft**

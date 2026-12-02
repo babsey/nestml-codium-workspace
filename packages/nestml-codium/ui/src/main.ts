@@ -21,7 +21,7 @@ import { DiagramView } from "./diagram-view";
 import { Dock } from "./dock";
 import { ActivityBar, Resizer } from "./layout";
 import { LibraryPanel } from "./library-panel";
-import { parameterRows } from "./parameters-model";
+import { parameterRows, stateRows } from "./parameters-model";
 import { ParametersPanel } from "./parameters-panel";
 import { SideTabs } from "./side-tabs";
 import { VersionBar } from "./version-bar";
@@ -301,14 +301,16 @@ const parameters = new ParametersPanel(
   $("parameters"),
   {
     text: () => view.state.doc.toString(),
-    modelName: modelTitle,
     readOnly: () => versionBar.readOnly,
     replaceLine: (n, text) => {
       const line = view.state.doc.line(n + 1);
       view.dispatch({ changes: { from: line.from, to: line.to, insert: text } });
     },
   },
-  parameterRows,
+  (text) => [
+    { title: "Parameters", rows: parameterRows(text) },
+    { title: "State", rows: stateRows(text) },
+  ],
 );
 const diagram = new DiagramView($("diagram"), (line) => {
   const doc = view.state.doc;

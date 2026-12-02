@@ -19,4 +19,4 @@ export const blockHeight = (n: DNode): number => rowsTop(n) + (n.rows?.length ??
 
 export const CODE_CHAR_W = 7.3; // a character of the code font (12 px monospace)
 export const CODE_PAD = 12; // from the edge of a box with code in it to the code
-export const CODE_MAX_CHARS = 60; // a longer line is cut in the box (the whole line is in the tooltip)
+export const CODE_MAX_CHARS = 60; // a longer line is cut in the box (a click goes to the whole line in the editor)

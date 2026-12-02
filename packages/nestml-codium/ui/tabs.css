@@ -115,3 +115,39 @@
   width: 14px;
   height: 14px;
 }
+
+/* The status line under the editor: what the last action did (saved, deleted, failed ...) on the left, the error summary
+   of the check and of the generation on the right. */
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 26px;
+  padding: 2px 12px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.statusbar #status {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The summaries in the bar are plain text, not badges: the colour says ok, warning or error. */
+.statusbar .pill {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-weight: 400;
+  cursor: pointer;
+}
+.statusbar .pill:hover,
+.statusbar .pill:focus-visible {
+  text-decoration: underline;
+}

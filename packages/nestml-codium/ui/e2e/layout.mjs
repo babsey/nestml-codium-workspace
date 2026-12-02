@@ -90,7 +90,25 @@ export async function layout({ browser, server }) {
   check("Findings is the first tab", await visible("#findings"));
   await page.locator("#tab-parameters").click();
   check("the Parameters tab replaces the findings", (await visible("#parameters")) && !(await visible("#findings")));
-  check("its section is titled with the model", (await page.locator("#parameters h3").innerText()).includes("beta"));
+  check(
+    "its heading says what the rows are, not the model name and version",
+    (await page.locator("#parameters h3").allTextContents()).join("|") === "Parameters",
+  );
+  await setDoc(
+    page,
+    "model beta:\n    state:\n        V_m mV = -70 mV\n    parameters:\n        tau ms = 10 ms  # time\n        E_th mV = E_L + 5 mV\n",
+  );
+  check(
+    "the state is a second section, with its initial values",
+    (await page.locator("#parameters h3").allTextContents()).join("|") === "Parameters|State" &&
+      (await page.locator('#parameters section:nth-of-type(2) input[type="number"]').inputValue()) === "-70",
+  );
+  await page.locator('#parameters section:nth-of-type(2) input[type="number"]').fill("-65");
+  check(
+    "and editing it changes the text of the state line",
+    await page.evaluate(() => document.querySelector(".cm-content").textContent.includes("V_m mV = -65 mV")),
+  );
+  await setDoc(page, "model beta:\n    parameters:\n        tau ms = 10 ms  # time\n        E_th mV = E_L + 5 mV\n");
   const field = page.locator('#parameters input[type="number"]');
   check("a number is a number input, its unit beside it", (await field.inputValue()) === "10");
   check("the unit is shown", (await page.locator("#parameters .unit").first().innerText()) === "ms");

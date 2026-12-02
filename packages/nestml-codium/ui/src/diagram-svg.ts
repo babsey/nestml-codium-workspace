@@ -49,12 +49,21 @@ export function drawDiagram(layout: Layout, activate: (line: number) => void): D
     markerUnits: "userSpaceOnUse",
   });
   marker.append(svg("path", { d: "M0 0 L8 4 L0 8 Z", class: "dg-head" }));
+  const hot = svg("marker", {
+    id: "dg-head-hot",
+    orient: "auto",
+    markerWidth: 8,
+    markerHeight: 8,
+    refX: 7,
+    refY: 4,
+    markerUnits: "userSpaceOnUse",
+  });
+  hot.append(svg("path", { d: "M0 0 L8 4 L0 8 Z", class: "dg-head hot" }));
   const defs = svg("defs");
-  defs.append(marker);
+  defs.append(marker, hot);
   const world = svg("g", { class: "dg-world" });
   const edges: Drawn["edges"] = layout.edges.map((e) => {
-    const g = svg("g", { class: "dg-edge" });
-    g.append(svg("title", {}, `${e.edge.from} → ${e.edge.to}${e.edge.label ? `: ${e.edge.label}` : ""}`));
+    const g = svg("g", { class: "dg-edge", "data-from": e.edge.from, "data-to": e.edge.to });
     const path = svg("path", { d: e.d, "marker-end": "url(#dg-head)" });
     g.append(path);
     let label: SVGTextElement | null = null;
@@ -97,7 +106,6 @@ function node(p: Placed, activate: (line: number) => void): SVGGElement {
     role: "button",
     "aria-label": `${node.title}${node.line === null ? "" : `, line ${node.line + 1}`}`,
   });
-  g.append(svg("title", {}, [node.title, ...node.desc, ...(node.code === undefined ? [] : [node.code])].join("\n")));
   g.append(svg("rect", { x: 0, y: 0, width: p.w, height: p.h, rx: 10 }));
   if (node.code !== undefined) {
     g.append(svg("text", { x: CODE_PAD, y: p.h / 2 + 4, class: "dg-code" }, cut(node.code, CODE_MAX_CHARS)));
@@ -146,9 +154,6 @@ function block(p: Placed, activate: (line: number) => void): SVGGElement {
     "data-id": node.id,
     transform: `translate(${p.x} ${p.y})`,
   });
-  g.append(
-    svg("title", {}, [node.title, ...(node.rows ?? []).map((r) => `${"  ".repeat(r.depth)}${r.text}`)].join("\n")),
-  );
   g.append(svg("rect", { class: "dg-block-frame", x: 0, y: 0, width: BLOCK_W, height: p.h, rx: 10 }));
   if (node.title) {
     const title = svg("text", { x: 14, y: 19, class: "dg-block-title" }, node.title);
@@ -179,13 +184,26 @@ function rowElement(node: DNode, row: DRow, k: number, activate: (line: number) 
   g.append(
     svg("text", { x, y: ROW_H / 2 + 4, class: "dg-row-text" }, cut(row.text, Math.floor(ROW_CHARS - row.depth * 2.3))),
   );
-  g.append(svg("title", {}, row.text));
   activateOn(g, row.line, activate);
   return g;
 }
 
 export function placeNode(drawn: Drawn, id: string, x: number, y: number): void {
   drawn.nodes.get(id)?.setAttribute("transform", `translate(${x} ${y})`);
+}
+
+/**
+ * Light up the arrows of what is under the pointer: the ones that leave it (`out`) and the ones that enter it (`in`).
+ * *ends* is the ids that count as "it": a row, or every row of a box and the box. Nothing in *ends* clears it.
+ */
+export function highlightEdges(root: Element, ends: ReadonlySet<string>): void {
+  for (const g of root.querySelectorAll<SVGGElement>(".dg-edge")) {
+    const out = ends.has(g.dataset.from ?? "");
+    const into = ends.has(g.dataset.to ?? "");
+    g.classList.toggle("out", out);
+    g.classList.toggle("in", into && !out);
+    g.querySelector("path")?.setAttribute("marker-end", out || into ? "url(#dg-head-hot)" : "url(#dg-head)");
+  }
 }
 
 /** Point the drawn arrows at new paths (the same arrows, in the same order). */

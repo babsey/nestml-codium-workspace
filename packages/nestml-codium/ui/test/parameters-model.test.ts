@@ -3,6 +3,7 @@ import {
   formatNumber,
   invalidValue,
   parameterRows,
+  stateRows,
   parseNumeric,
   sliderRange,
   withValue,
@@ -33,6 +34,15 @@ describe("parseNumeric", () => {
     expect(parseNumeric("10 ms * 2")).toBeNull();
     expect(parseNumeric("true")).toBeNull();
     expect(parseNumeric("")).toBeNull();
+  });
+});
+
+describe("stateRows", () => {
+  it("lists only the state block, edited like the parameters", () => {
+    const rows = stateRows(MODEL);
+    expect(rows.map((r) => r.name)).toEqual(["V_m"]);
+    expect(rows[0]).toMatchObject({ type: "mV", number: -70, unit: "mV", editable: true, line: 2 });
+    expect(stateRows("model m:\n    parameters:\n        a real = 1\n")).toEqual([]);
   });
 });
 

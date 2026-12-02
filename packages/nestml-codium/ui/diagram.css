@@ -95,6 +95,22 @@ main.dock-bottom.diagram-open {
 .dg-head {
   fill: var(--muted);
 }
+.dg-head.hot {
+  fill: var(--accent);
+}
+.dg-edge.out path {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.dg-edge.in path {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 3;
+}
+.dg-edge.out .dg-label,
+.dg-edge.in .dg-label {
+  fill: var(--accent);
+}
 .dg-edge:hover path {
   stroke: var(--accent);
   stroke-width: 2.5;

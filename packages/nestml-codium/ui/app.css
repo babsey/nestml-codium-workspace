@@ -230,9 +230,7 @@ aside li:has(> .finding) {
 .pill.busy {
   opacity: 0.6;
 }
-header #status {
-  margin-left: auto;
-}
+
 #editor {
   min-width: 0;
   overflow: hidden;

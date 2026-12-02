@@ -16,3 +16,12 @@ Engine, HTTP API and browser editor. The root `CLAUDE.md` has the commands and w
 - Generation verdicts: `generated`, `model_errors` (a logged ERROR), `inconclusive` (target crash, never reported as a model error), `timeout`, `internal`.
 - Tests: `tests/` for Python; add a unit test in `ui/test/` and a check in `ui/e2e/` for UI behaviour. Run `pnpm e2e` after UI changes.
 - Update `LIMITATIONS.md` when a limit changes, and `PLAN.md` / `THINGS_TO_KNOW.md` when design or usage changes.
+
+## Diagram tab (`ui/src/diagram-*.ts`)
+- Split off uses fixed columns (`diagram-columns.ts`, `Diagram.columns`): inputs+params | equations | state | handlers+update | output. Split on uses dagre plus `placeFree`. Dagre edge paths are not used: every arrow is routed in `diagram-routes.ts`.
+- Block rows keep the ids the boxes have in Split mode (`in:X`, `eq:X`, `up:k`, `param:X`, ...). Edges end at row ids, so use `owners()` to find the box.
+- Test for a block with `node.rows`, not `kind === "block"`: input, state, params and output blocks have their own kinds. `.dg-node rect` sets `--dg-fill` per rect, so set block frame colours directly.
+- Keep `diagram-view.ts` under 400 lines. In e2e, dragging a box beyond the drawing's bounds makes Fit re-fit mid-drag: drag inside the bounds.
+- Keep the toolbar's height constant: it once wrapped when "Reset layout" appeared and moved the stage by 17 px mid-drag.
+- A layout rule change needs the tests that encode it updated (`test/diagram-layout.test.ts`, `e2e/diagram.mjs` counts and dark-theme row counts) and `THINGS_TO_KNOW.md`.
+- Prettier reformats lines: re-read the current text before a scripted edit.

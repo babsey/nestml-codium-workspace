@@ -30,9 +30,9 @@ export function parseNumeric(value: string): { number: number; unit: string } | 
   return { number: Number(m[1]), unit };
 }
 
-/** The variables of every `parameters` block, in the order of the text. */
-export function parameterRows(text: string): ParameterRow[] {
-  const decls = declarations(text).filter((d) => d.block === "parameters" && d.kind === "variable");
+/** The variables of every block of that name (`parameters`, `state`), in the order of the text. */
+function variableRows(text: string, block: string): ParameterRow[] {
+  const decls = declarations(text).filter((d) => d.block === block && d.kind === "variable");
   const perLine = new Map<number, number>();
   for (const d of decls) perLine.set(d.line, (perLine.get(d.line) ?? 0) + 1);
   return decls.map((d) => {
@@ -52,6 +52,12 @@ export function parameterRows(text: string): ParameterRow[] {
     };
   });
 }
+
+/** The variables of every `parameters` block, in the order of the text. */
+export const parameterRows = (text: string): ParameterRow[] => variableRows(text, "parameters");
+
+/** The variables of every `state` block: their initial values, edited the same way. */
+export const stateRows = (text: string): ParameterRow[] => variableRows(text, "state");
 
 /** The text of a number as it goes into the script: an integer stays an integer, a float keeps its point. */
 export function formatNumber(value: number, integer: boolean, hadPoint: boolean): string {

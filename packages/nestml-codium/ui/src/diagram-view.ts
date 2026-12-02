@@ -2,10 +2,10 @@
 // dragged and zoomed (diagram-viewport.ts): drag to move, wheel or pinch to zoom, + - 0 and Shift+arrows from the keyboard,
 // "Fit" shows it whole. A click, or Enter, on a box goes to its line in the editor. Every name and expression is model text: set with textContent only (SVG text nodes, <title>).
 
-import { Diagram, buildDiagram } from "./diagram-model";
+import { Diagram, buildDiagram, owners } from "./diagram-model";
 import { Direction, Layout, layoutDiagram, measure } from "./diagram-layout";
 import { toMermaid } from "./diagram-mermaid";
-import { Drawn, drawDiagram, placeNode, updateEdges } from "./diagram-svg";
+import { Drawn, drawDiagram, highlightEdges, placeNode, updateEdges } from "./diagram-svg";
 import { View, fitView, panBy, wheelFactor, zoomAt } from "./diagram-viewport";
 
 export { cut } from "./diagram-svg";
@@ -250,6 +250,19 @@ export class DiagramView {
       (e) => (e.preventDefault(), this.zoom(wheelFactor(e.deltaY, e.deltaMode), local(e))),
       { passive: false },
     );
+    // hovering a box or a line lights up its arrows: those that leave it strongly, those that enter it lightly
+    const light = (e: PointerEvent) => {
+      if (this.grab || !this.diagram) return highlightEdges(stage, new Set());
+      const target = e.target as Element;
+      const row = target.closest<SVGGElement>(".dg-row")?.dataset.id;
+      const box = target.closest<SVGGElement>(".dg-node")?.dataset.id;
+      const ends = new Set<string>();
+      if (row) ends.add(row);
+      else if (box) for (const [id, owner] of owners(this.diagram)) if (owner === box) ends.add(id);
+      highlightEdges(stage, ends);
+    };
+    stage.addEventListener("pointerover", light);
+    stage.addEventListener("pointerout", () => highlightEdges(stage, new Set()));
     stage.addEventListener("dblclick", (e) => !(e.target as Element).closest(".dg-node") && this.setFit());
     stage.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;

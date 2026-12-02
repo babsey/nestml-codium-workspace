@@ -9,31 +9,38 @@ import { ParameterRow, formatNumber, sliderRange, withValue } from "./parameters
 
 export interface ParametersHost {
   text(): string;
-  modelName(): string; // the name and version, as the title of the section
   replaceLine(line: number, text: string): void;
   readOnly(): boolean;
+}
+
+/** A group of rows with a heading: the parameters, the state. */
+export interface ParameterSection {
+  title: string;
+  rows: ParameterRow[];
 }
 
 export class ParametersPanel {
   constructor(
     private readonly root: HTMLElement,
     private readonly host: ParametersHost,
-    private readonly rowsOf: (text: string) => ParameterRow[],
+    private readonly sectionsOf: (text: string) => ParameterSection[],
   ) {}
 
   /** Redraw from the editor's text; a row that has the focus is left alone so typing is not interrupted. */
   refresh(): void {
     if (this.root.contains(document.activeElement)) return;
-    const rows = this.rowsOf(this.host.text());
-    if (!rows.length) {
-      this.root.replaceChildren(el("p", "empty", "This model has no parameters block."));
+    const sections = this.sectionsOf(this.host.text()).filter((s) => s.rows.length);
+    if (!sections.length) {
+      this.root.replaceChildren(el("p", "empty", "This model has no parameters or state block."));
       return;
     }
-    const title = el("h3", "", this.host.modelName());
-    title.append(el("span", "sub", "parameters"));
-    const section = el("section");
-    section.append(title, ...rows.map((r) => this.row(r)));
-    this.root.replaceChildren(section);
+    this.root.replaceChildren(
+      ...sections.map((s) => {
+        const section = el("section");
+        section.append(el("h3", "", s.title), ...s.rows.map((r) => this.row(r)));
+        return section;
+      }),
+    );
   }
 
   private row(r: ParameterRow): HTMLElement {

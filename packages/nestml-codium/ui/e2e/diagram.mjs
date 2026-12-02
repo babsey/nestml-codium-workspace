@@ -29,6 +29,14 @@ export async function diagram({ browser, server }) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 800 } });
   const problems = trackProblems(page);
   const nodes = () => page.locator("#diagram .dg-node").count();
+  /** The arrows as "from → to: label", read from their data attributes (there are no tooltips). */
+  const edgeTexts = () =>
+    page.locator("#diagram .dg-edge").evaluateAll((gs) =>
+      gs.map((g) => {
+        const label = g.querySelector(".dg-label")?.textContent;
+        return `${g.dataset.from} → ${g.dataset.to}${label ? `: ${label}` : ""}`;
+      }),
+    );
   const titles = () => page.locator("#diagram .dg-node .dg-title").evaluateAll((els) => els.map((e) => e.textContent));
   const sideWidth = () => page.locator("#findings-panel").evaluate((n) => Math.round(n.getBoundingClientRect().width));
 
@@ -51,10 +59,7 @@ export async function diagram({ browser, server }) {
     "an input that no equation uses gets no arrow",
     (await page.locator("#diagram .dg-label", { hasText: "spikes" }).count()) === 0, // wf's equation does not use exc_spikes
   );
-  check(
-    "a box has a tooltip with its whole text",
-    (await page.locator("#diagram .dg-node title").first().textContent()).length > 0,
-  );
+  check("there are no tooltips on the diagram", (await page.locator("#diagram title").count()) === 0);
 
   // -- the update block is one box with a row for each line --------------------------------------------
   check("the update block is one box", (await page.locator("#diagram .dg-node.block.update").count()) === 1);
@@ -119,7 +124,7 @@ export async function diagram({ browser, server }) {
   // an arrow ends at the row it is about: the ODE at integrate_odes(), the spike leaves from emit_spike()
   const pathEnd = (title, end) =>
     page
-      .locator("#diagram .dg-edge", { has: page.locator("title", { hasText: title }) })
+      .locator(`#diagram .dg-edge[data-from="${title.split(" → ")[0]}"][data-to="${title.split(" → ")[1]}"]`)
       .first()
       .locator("path")
       .evaluate((p, end) => {
@@ -169,7 +174,7 @@ export async function diagram({ browser, server }) {
   );
 
   // -- emit_spike() is linked to the spike output -----------------------------------------------------
-  const arrows = await page.locator("#diagram .dg-edge title").allTextContents();
+  const arrows = await edgeTexts();
   check(
     "the emit_spike() row leads to the spike output",
     arrows.some((a) => a.startsWith("up:3 → out: spike")),
@@ -237,6 +242,25 @@ export async function diagram({ browser, server }) {
     (await rowTexts("params-block")).some((t) => t.includes("-55 mV")),
   );
 
+  // -- hovering lights up the arrows ---------------------------------------------------------------------
+  await page.locator('#diagram .dg-row[data-id="up:3"]').hover();
+  check(
+    "hovering a line lights up the arrow that leaves it",
+    (await page.locator("#diagram .dg-edge.out").count()) >= 1 &&
+      (await page.locator("#diagram .dg-edge.out").first().getAttribute("data-from")) === "up:3",
+  );
+  await page.locator("#diagram .dg-node.block.update .dg-block-title").hover();
+  check(
+    "hovering a block lights up the arrows of all its lines, leaving and entering",
+    (await page.locator("#diagram .dg-edge.out").count()) >= 2 &&
+      (await page.locator("#diagram .dg-edge.in").count()) >= 1,
+  );
+  await page.mouse.move(2, 2);
+  check(
+    "and moving away clears them",
+    (await page.locator("#diagram .dg-edge.out, #diagram .dg-edge.in").count()) === 0,
+  );
+
   // -- one box per variable (split) -----------------------------------------------------------------
   await page.locator(".dg-btn", { hasText: "Split" }).click();
   check("Split draws a box per state variable and parameter", (await nodes()) === 10, String(await nodes()));
@@ -251,7 +275,8 @@ export async function diagram({ browser, server }) {
   );
   check(
     "the arrows from it reach only what uses it: V_th goes to the threshold check",
-    (await page.locator("#diagram .dg-edge title", { hasText: "param:V_th →" }).allTextContents())
+    (await edgeTexts())
+      .filter((a) => a.startsWith("param:V_th →"))
       .join()
       .includes("up:1"),
   );
@@ -326,7 +351,7 @@ export async function diagram({ browser, server }) {
       (await page.locator("#diagram .dg-node.kernel").count()) === 1,
     kernelTitles.join("|"),
   );
-  const kernelArrows = await page.locator("#diagram .dg-edge title").allTextContents();
+  const kernelArrows = await edgeTexts();
   check(
     "joined by an arrow, with the time constant going into the kernel",
     kernelArrows.some((a) => a.startsWith("kernel:K → eq:I")) &&

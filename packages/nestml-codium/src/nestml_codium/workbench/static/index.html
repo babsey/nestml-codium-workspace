@@ -156,9 +156,6 @@
           ></button>
         </span>
       </div>
-      <span id="status" role="status"></span>
-      <button id="generation-pill" type="button" class="pill idle" hidden></button>
-      <button id="findings-pill" type="button" class="pill idle" aria-label="Findings summary">Not checked</button>
     </header>
     <p id="environment-banner" role="status" hidden></p>
     <main id="main">
@@ -205,6 +202,11 @@
       <section id="editor" aria-label="Editor">
         <div id="tabstrip" class="tabstrip" hidden></div>
         <div id="editor-body"></div>
+        <div id="statusbar" class="statusbar">
+          <span id="status" role="status"></span>
+          <button id="generation-pill" type="button" class="pill idle" hidden></button>
+          <button id="findings-pill" type="button" class="pill idle" aria-label="Findings summary">Not checked</button>
+        </div>
       </section>
       <div
         id="splitter"

@@ -248,19 +248,6 @@ main.dock-bottom.panel-closed .tabs button[aria-selected="true"] {
 #parameters section {
   margin: 0 0 14px;
 }
-#parameters h3 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-  margin: 0 0 6px;
-  font-size: 14px;
-}
-#parameters h3 .sub {
-  color: var(--muted);
-  font-weight: 400;
-  font-size: 12px;
-}
 #parameters .row {
   display: grid;
   grid-template-columns: minmax(70px, 28%) 1fr;
@@ -396,4 +383,13 @@ main.dock-bottom.panel-closed .tabs button[aria-selected="true"] {
 }
 .model-name input[aria-invalid] {
   border-color: var(--err);
+}
+
+#parameters h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }

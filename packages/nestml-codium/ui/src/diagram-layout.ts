@@ -212,7 +212,9 @@ function placeFree(
       .map((other) => byId.get(owner.get(other) ?? other))
       .filter((p): p is Placed => p !== undefined && !isFree(p.node));
   const wanted = free.map((node) => {
-    const users = joined(node);
+    const all = joined(node);
+    // a parameter prefers the box with lines (the update block, a handler): its arrow ends at a row, so the route there is the one to shorten
+    const users = node.kind === "params" && all.some((u) => u.node.rows) ? all.filter((u) => u.node.rows) : all;
     const w = widthOf(node);
     const h = heightOf(node);
     // beside the user that is nearest the middle of all its users: a spot between users far apart is near none of them
@@ -229,12 +231,13 @@ function placeFree(
     );
     const cx = anchor ? anchor.x + anchor.w / 2 : MARGIN + w / 2;
     const cy = anchor ? anchor.y + anchor.h / 2 : MARGIN + h / 2;
-    // a parameter (Split on) goes before the box that needs it, the way the arrow comes in: ABOVE it when the flow runs
-    // top-down (in by the top), LEFT of it when it runs left to right (in by the left side)
-    const before = node.kind === "params" && anchor !== undefined ? direction : undefined;
-    const x = before === "LR" ? anchor!.x - FREE_GAP - w : cx - w / 2;
-    const y = before === "TB" ? anchor!.y - FREE_GAP - h : cy - h / 2;
-    return { node, w, h, x, y, before };
+    // Split on: a parameter is bound to no port rule, it goes to the nearest free spot, beside a single line or a block;
+    // in a left-to-right flow the state hangs below the box it belongs to (its arrows go out and in by the bottom)
+    const side: "below" | undefined =
+      anchor !== undefined && node.kind === "state" && direction === "LR" ? "below" : undefined;
+    const x = cx - w / 2;
+    const y = side === "below" ? anchor!.y + anchor!.h + FREE_GAP : cy - h / 2;
+    return { node, w, h, x, y, side, anchor, sideways: node.kind === "params" && direction === "LR" };
   });
   wanted.sort((a, b) => a.y - b.y || a.x - b.x); // the same every time
   const hits = (x: number, y: number, w: number, h: number): boolean =>
@@ -246,11 +249,39 @@ function placeFree(
         y < p.y + p.h + FREE_GAP &&
         y + h + FREE_GAP > p.y,
     );
+  /** The candidates `(i, j)` steps along and across, the nearest first. */
+  const grid = (along: number, across: number) =>
+    Array.from({ length: 2 * along + 1 }, (_, a) => a - along)
+      .flatMap((i) => Array.from({ length: 2 * across + 1 }, (_, b) => ({ i, j: b - across })))
+      .sort((p, q) => Math.abs(p.i) + Math.abs(p.j) - (Math.abs(q.i) + Math.abs(q.j)) || p.i - q.i || p.j - q.j);
+  /**
+   * Left to right, a parameter is attached to the left port of the box that needs it if there is room there (a column of
+   * parameters, one under the other), else to its top or its bottom port.
+   */
+  const attach = (item: (typeof wanted)[number]): { x: number; y: number } | undefined => {
+    const a = item.anchor;
+    if (!a) return undefined;
+    const left = grid(8, 12)
+      .filter((c) => c.i >= 0)
+      .map((c) => ({ x: a.x - FREE_GAP - item.w - c.i * FREE_STEP, y: a.y + a.h / 2 - item.h / 2 + c.j * FREE_STEP }));
+    const across = (above: boolean) =>
+      grid(8, 12)
+        .filter((c) => c.j >= 0)
+        .map((c) => ({
+          x: a.x + a.w / 2 - item.w / 2 + c.i * FREE_STEP,
+          y: above ? a.y - FREE_GAP - item.h - c.j * FREE_STEP : a.y + a.h + FREE_GAP + c.j * FREE_STEP,
+        }));
+    return [...left, ...across(true), ...across(false)].find((c) => !hits(c.x, c.y, item.w, item.h));
+  };
   for (const item of wanted) {
+    const at = item.sideways ? attach(item) : undefined;
+    if (at) {
+      placed.push({ node: item.node, x: at.x, y: at.y, w: item.w, h: item.h });
+      continue;
+    }
     const spot = SPOTS.find(
       (s) =>
-        (item.before !== "LR" || s.dx <= 0) && // further left, never closer to the box
-        (item.before !== "TB" || s.dy <= 0) && // further up, never closer to the box
+        (item.side !== "below" || s.dy >= 0) && // further down, never closer to the box
         !hits(item.x + s.dx, item.y + s.dy, item.w, item.h),
     ) ?? {
       dx: 0,

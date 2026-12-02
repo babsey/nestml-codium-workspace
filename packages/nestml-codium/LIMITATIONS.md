@@ -174,5 +174,5 @@ Things that do not work, or work only partly, as of the first version. Each is v
   built dynamically are not seen. `onReceive`/`onCondition` blocks are boxes of their own, not part of the update
   sequence. The steps of the update block are its top-level `if`/`else`/loops and statements; what is nested inside
   is a box each inside the group of its `if`/`else` (twenty at most; a nested `if` inside a body is one box, not a group). Arrows are laid out by dagre and may still cross each other in a crowded model, and an arrow
-  that was routed before a box was moved by hand is not routed round the new place; use 100% and the tooltip of a box for
-  the whole text. Boxes can be dragged, but their places are only kept while the model stays open (not saved).
+  that was routed before a box was moved by hand is not routed round the new place; use 100% and click a box or a line
+  to see the whole text in the editor (the diagram has no tooltips). Boxes can be dragged, but their places are only kept while the model stays open (not saved).
