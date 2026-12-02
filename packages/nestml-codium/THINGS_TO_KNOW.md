@@ -388,7 +388,7 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   starts to fire is known (`rheobase`), `fi_fine_before` currents (default 10) below it, the current itself and `fi_fine_after`
   (default 10) above it, `fi_fine_step` apart (default 1 pA), are added (never below 0), and the even currents inside that
   stretch are left out: the rate jumps there (0 Hz at 375 pA, 16 Hz at 376 pA for the example) and the even steps cannot show it. The result has the whole curve (`currents`, `rates`) and
-  the segment on its own (`fine`); the tab draws the whole curve and a zoom on the segment. Both numbers 0 turn it off. The defaults for the pulse (1.5x) and the top of the curve (2x) come
+  the segment on its own (`fine`); the tab draws the whole curve and a zoom on the segment, whose axis runs from the smallest to the largest current of it. Both numbers 0 turn it off. The defaults for the pulse (1.5x) and the top of the curve (2x) come
   from the current at which a leaky neuron starts to fire, `(V_th - E_L) * C_m / tau_m` (`rheobase`), else 500 and 1000.
 - **Runs are kept in files.** A finished result (`ok`, `model_errors`, `cannot_simulate`) is written to
   `<workspace>/.characterisation/<sha256 of text + settings>.json` (`store.py`: written whole and moved into place, a file

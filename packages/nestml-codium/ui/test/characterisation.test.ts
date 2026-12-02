@@ -79,6 +79,30 @@ describe("drawChart", () => {
     expect(texts).toContain("V_th");
     expect(svg.getAttribute("aria-label")).toBe("V_m (mV) against t (ms)");
   });
+  it("draws the first and the last dot whole, on the edges of the plot, when the axis runs from the first to the last point", () => {
+    const svg = drawChart({
+      ...spec,
+      dots: true,
+      xDomain: [0, 20],
+      lines: [
+        {
+          points: [
+            [0, 1],
+            [10, 2],
+            [20, 3],
+          ] as [number, number][],
+          cls: "main",
+        },
+      ],
+    });
+    const frame = svg.querySelector("rect.ch-frame")!;
+    const left = Number(frame.getAttribute("x"));
+    const right = left + Number(frame.getAttribute("width"));
+    const cx = [...svg.querySelectorAll("circle.ch-dot")].map((c) => Number(c.getAttribute("cx")));
+    expect(cx[0]).toBeCloseTo(left);
+    expect(cx[2]).toBeCloseTo(right);
+    expect([...svg.querySelectorAll("circle.ch-dot")].every((c) => c.closest("g[clip-path]") === null)).toBe(true);
+  });
   it("draws a dot for each point when asked", () => {
     expect(drawChart({ ...spec, dots: true }).querySelectorAll("circle")).toHaveLength(3);
   });

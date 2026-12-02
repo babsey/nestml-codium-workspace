@@ -123,17 +123,19 @@ export function drawChart(spec: ChartSpec): SVGSVGElement {
     inside.append(
       el("line", { class: `ch-moment ${v.cls}`, x1: sx(v.x), x2: sx(v.x), y1: plot.y, y2: plot.y + plot.h }),
     );
+  const dots: SVGCircleElement[] = [];
   for (const line of spec.lines) {
     if (!line.points.length) continue;
     const d = line.points.map(([x, y], i) => `${i ? "L" : "M"}${sx(x).toFixed(1)} ${sy(y).toFixed(1)}`).join(" ");
     inside.append(el("path", { class: `ch-line ${line.cls}`, d }));
     if (spec.dots)
+      // outside the clip: a dot on the edge of the plot (the first and the last point) is a whole dot
       for (const [x, y] of line.points)
-        inside.append(el("circle", { class: `ch-dot ${line.cls}`, cx: sx(x), cy: sy(y), r: 3 }));
+        dots.push(el("circle", { class: `ch-dot ${line.cls}`, cx: sx(x), cy: sy(y), r: 3 }));
   }
   for (const t of spec.ticks ?? [])
     inside.append(el("line", { class: "ch-spike", x1: sx(t), x2: sx(t), y1: plot.y, y2: plot.y + 7 }));
-  svg.append(inside);
+  svg.append(inside, ...dots);
   for (const h of spec.hlines ?? []) {
     if (h.label)
       svg.append(

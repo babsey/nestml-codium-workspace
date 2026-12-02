@@ -158,7 +158,7 @@ export function renderFiCurve(r: Characterisation, width = DEFAULT_WIDTH): HTMLE
         lines: [{ points: fine.currents.map((c, k) => [c, fine.rates[k]] as [number, number]), cls: "main" }],
         dots: true,
         vlines: fine.onset === null ? [] : [{ x: fine.onset, cls: "arrival" }],
-        xDomain: [first - fine.step, last + fine.step],
+        xDomain: [first, last], // the axis runs from the smallest to the largest current
         yDomain: [0, Math.max(1, ...fine.rates) * 1.08],
       }),
     );

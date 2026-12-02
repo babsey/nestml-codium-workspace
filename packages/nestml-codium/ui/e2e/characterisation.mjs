@@ -96,6 +96,18 @@ export async function characterisation({ browser, server }) {
       ),
     await page.locator("#characterisation .ch-section:nth-of-type(3) .ch-note").nth(1).innerText(),
   );
+  const zoomEdges = await curveCharts.nth(1).evaluate((svg) => {
+    const frame = svg.querySelector("rect.ch-frame");
+    const left = Number(frame.getAttribute("x"));
+    const right = left + Number(frame.getAttribute("width"));
+    const cx = [...svg.querySelectorAll("circle.ch-dot")].map((c) => Number(c.getAttribute("cx")));
+    return { left, right, first: cx[0], last: cx[cx.length - 1] };
+  });
+  check(
+    "the axis of the zoom runs from the smallest to the largest current",
+    Math.abs(zoomEdges.first - zoomEdges.left) < 0.5 && Math.abs(zoomEdges.last - zoomEdges.right) < 0.5,
+    JSON.stringify(zoomEdges),
+  );
   const rates = await curveCharts
     .nth(0)
     .locator("circle.ch-dot")
