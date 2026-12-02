@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { GAP_X, NODE_W, VAR_W, layoutDiagram } from "../src/diagram-layout";
+import { GAP_X, GAP_Y, NODE_W, VAR_W, layoutDiagram, measure, stackNear } from "../src/diagram-layout";
+import { route } from "../src/diagram-routes";
 import { buildDiagram } from "../src/diagram-model";
 import { IAF } from "./iaf";
 
@@ -91,5 +92,114 @@ describe("layoutDiagram", () => {
     const empty = layoutDiagram({ nodes: [], edges: [] });
     expect(empty.nodes).toEqual([]);
     expect(empty.width).toBeGreaterThan(0);
+  });
+});
+
+describe("stackNear", () => {
+  it("keeps boxes where they want to be when they fit", () => {
+    expect(stackNear([0, 200, 400], [50, 50, 50], 10)).toEqual([0, 200, 400]);
+  });
+  it("pushes boxes that want the same place apart by the gap, around that place", () => {
+    const tops = stackNear([100, 100], [40, 40], 20);
+    expect(tops[1] - tops[0]).toBeCloseTo(60);
+    expect((tops[0] + tops[1]) / 2).toBeCloseTo(100); // centred on what they wanted (least squares)
+  });
+  it("keeps the order it is given, even when the wishes cross", () => {
+    const tops = stackNear([300, 100], [40, 40], 10);
+    expect(tops[1]).toBeGreaterThanOrEqual(tops[0] + 50);
+  });
+  it("handles nothing and one", () => {
+    expect(stackNear([], [], 10)).toEqual([]);
+    expect(stackNear([42], [10], 10)).toEqual([42]);
+  });
+});
+
+describe("the placement inside a column", () => {
+  const node = (id: string, kind: "input" | "eq") => ({ id, kind, title: id, desc: [], line: 0 });
+  const edge = (from: string, to: string) => ({ from, to, label: "" });
+  const centre = (l: ReturnType<typeof layoutDiagram>, id: string) => {
+    const p = l.nodes.find((n) => n.node.id === id)!;
+    return p.y + p.h / 2;
+  };
+
+  it("orders a column so that arrows do not cross", () => {
+    const l = layoutDiagram({
+      nodes: [node("in:a", "input"), node("in:b", "input"), node("eq:x", "eq"), node("eq:y", "eq")],
+      edges: [edge("in:a", "eq:y"), edge("in:b", "eq:x")], // written in the order that would cross
+    });
+    expect(Math.sign(centre(l, "in:a") - centre(l, "in:b"))).toBe(Math.sign(centre(l, "eq:y") - centre(l, "eq:x")));
+  });
+  it("puts a box level with the box it is joined to", () => {
+    const l = layoutDiagram({
+      nodes: [node("in:a", "input"), node("in:b", "input"), node("in:c", "input"), node("eq:x", "eq")],
+      edges: [edge("in:c", "eq:x")],
+    });
+    expect(Math.abs(centre(l, "eq:x") - centre(l, "in:c"))).toBeLessThan(1); // a straight arrow
+  });
+  it("never lets boxes of a column overlap, and keeps the update steps in the order of the code", () => {
+    const real = layoutDiagram(buildDiagram(IAF));
+    for (let col = 0; col < 6; col++) {
+      const column = real.nodes.filter((n) => n.col === col && !n.bottom).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < column.length; i++)
+        expect(column[i].y).toBeGreaterThanOrEqual(column[i - 1].y + column[i - 1].h + GAP_Y - 0.001);
+    }
+    const steps = real.nodes.filter((n) => n.node.id.startsWith("up:")).sort((a, b) => a.y - b.y);
+    expect(steps.map((n) => n.node.id)).toEqual(["up:0", "up:1", "up:2"]);
+    expect(Math.min(...real.nodes.map((n) => n.y))).toBeGreaterThanOrEqual(24); // nothing above the margin
+  });
+  it("is the same every time", () => {
+    expect(JSON.stringify(layoutDiagram(buildDiagram(IAF)))).toBe(JSON.stringify(layoutDiagram(buildDiagram(IAF))));
+  });
+});
+
+describe("a box moved by hand", () => {
+  const d = buildDiagram(IAF);
+  const moved = layoutDiagram(d, new Map([["eq:V_m'", { x: 1000, y: 600 }]]));
+  const base = layoutDiagram(d);
+  it("is where the user put it, and is remembered as moved", () => {
+    const p = moved.nodes.find((n) => n.node.id === "eq:V_m'")!;
+    expect([p.x, p.y]).toEqual([1000, 600]);
+    expect([...moved.manual]).toEqual(["eq:V_m'"]);
+    expect(base.manual.size).toBe(0);
+  });
+  it("has its arrows follow it", () => {
+    const into = (l: typeof moved) => l.edges.find((e) => e.edge.from === "eq:I_syn" && e.edge.to === "eq:V_m'")!.d;
+    expect(into(moved)).not.toBe(into(base));
+    expect(into(moved)).toMatch(/ 1000 \d+(\.\d+)?$/); // ends at the left side of the box
+  });
+  it("is measured again after a move", () => {
+    const m = measure(
+      moved.nodes,
+      moved.edges.map((e) => e.edge),
+      moved.manual,
+    );
+    expect(m.width).toBeGreaterThan(1000 + NODE_W);
+    expect(m.edges).toHaveLength(moved.edges.length);
+  });
+  it("does not make an arrow into the state loop under the bottom row once the box is moved", () => {
+    const writes = moved.edges.filter((e) => e.edge.to === "state" && e.edge.from === "up:1");
+    expect(writes).toHaveLength(1);
+    const lower = layoutDiagram(d, new Map([["up:1", { x: 400, y: 300 }]]));
+    expect(lower.edges.find((e) => e.edge.from === "up:1" && e.edge.to === "state")!.d).not.toContain(" Q ");
+  });
+});
+
+describe("route", () => {
+  const box = (x: number, y: number) => ({
+    node: { id: `${x},${y}`, kind: "eq" as const, title: "", desc: [], line: 0 },
+    x,
+    y,
+    w: 100,
+    h: 50,
+    col: 0,
+    bottom: false,
+  });
+  it("runs sideways between boxes side by side, from the right side of one to the left side of the other", () => {
+    expect(route(box(0, 0), box(300, 100)).d).toMatch(/^M 100 25 C .* 300 125$/);
+    expect(route(box(300, 100), box(0, 0)).d).toMatch(/^M 300 125 C .* 100 25$/);
+  });
+  it("runs vertically between boxes above each other", () => {
+    expect(route(box(0, 0), box(0, 200)).d).toBe("M 50 50 L 50 200");
+    expect(route(box(0, 200), box(10, 0)).d).toMatch(/^M 50 200 C .* 60 50$/);
   });
 });

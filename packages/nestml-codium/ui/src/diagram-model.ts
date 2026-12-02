@@ -89,33 +89,39 @@ export function buildDiagram(text: string, options: DiagramOptions = {}): Diagra
 
   const update = blocks.find((b) => b.name === "update");
   const steps = update ? stepsOf(update.body) : [];
-  // `emit_spike()` inside an if/else is a box of its own, so that the spike is seen leaving the model
-  const emits = new Map<number, string>();
+  // `emit_spike()` inside an if/else or a block is a box of its own, so that the spike is seen leaving the model
+  const EMIT = /^emit_spike\s*\(/;
+  const emits = new Map<string, string>(); // the id of the box that holds it -> the id of the emit_spike() box
+  const emitBox = (source: string, lines: string[], line: number): void => {
+    const call = lines.find((l) => EMIT.test(l));
+    if (call === undefined) return;
+    emits.set(source, `emit:${source.replace(/^[a-z]+:/, "")}`);
+    nodes.push({ id: emits.get(source)!, kind: "emit", title: call, desc: ["sends a spike"], line });
+  };
+  const emitAfter: (() => void)[] = []; // the emit boxes are added after the boxes they belong to
   steps.forEach((s, i) => {
-    const hoisted = s.desc.some((l) => /^emit_spike\s*\(/.test(l));
-    if (hoisted) emits.set(i, `emit:${i}`);
     nodes.push({
       id: `up:${i}`,
       kind: "update",
       title: s.title,
-      desc: s.desc.filter((l) => !/^emit_spike\s*\(/.test(l)),
+      desc: s.desc.filter((l) => !EMIT.test(l)),
       line: s.line,
     });
+    emitAfter.push(() => emitBox(`up:${i}`, s.desc, s.line));
   });
-  for (const [i, id] of emits) {
-    const call = steps[i].desc.find((l) => /^emit_spike\s*\(/.test(l))!;
-    nodes.push({ id, kind: "emit", title: call, desc: ["sends a spike"], line: steps[i].line });
-  }
   const receives = blocks.filter((b) => b.name === "onReceive" || b.name === "onCondition");
-  receives.forEach((b, i) =>
+  receives.forEach((b, i) => {
+    const lines = b.body.map((l) => l.text);
     nodes.push({
       id: `rx:${i}`,
       kind: "update",
       title: `${b.name}(${b.args})`,
-      desc: b.body.slice(0, 3).map((l) => l.text),
+      desc: lines.filter((l) => !EMIT.test(l)).slice(0, 3),
       line: b.line,
-    }),
-  );
+    });
+    emitAfter.push(() => emitBox(`rx:${i}`, lines, b.line));
+  });
+  emitAfter.forEach((add) => add());
 
   const output = blocks.find((b) => b.name === "output");
   if (output)
@@ -215,11 +221,14 @@ export function buildDiagram(text: string, options: DiagramOptions = {}): Diagra
   };
 
   const odes = eqNodes.filter((e) => e.kind === "ode");
-  steps.forEach((s, i) => {
-    const id = `up:${i}`;
-    const used = identifiers(s.text);
-    if (i > 0) edge(`up:${i - 1}`, id, /^(else|elif)\b/.test(s.title) ? "no" : "");
-    feed(id, used, { inputs: false, state: false });
+
+  /**
+   * What a box of the update block (a step, onReceive, onCondition) reads and does: the names it uses, integrate_odes(),
+   * the state it assigns, and the spike it emits.
+   */
+  const wire = (id: string, text: string, title: string, readsState: boolean): void => {
+    const used = identifiers(text);
+    feed(id, used, { inputs: false, state: readsState });
     if (used.has("integrate_odes")) {
       for (const o of odes) edge(`eq:${o.name}`, id, "d/dt");
       to(
@@ -228,20 +237,28 @@ export function buildDiagram(text: string, options: DiagramOptions = {}): Diagra
         odes.map((o) => o.name.replace(/'+$/, "")).filter((n) => !split || stateNames.has(n)),
       );
     }
-    const written = [...s.text.matchAll(/^\s*([A-Za-z_]\w*)\s*(?:[-+*/]?=)(?!=)/gm)]
+    const written = [...text.matchAll(/^\s*([A-Za-z_]\w*)\s*(?:[-+*/]?=)(?!=)/gm)]
       .map((m) => m[1])
       .filter((n) => stateNames.has(n));
     to("state", id, [...new Set(written)]);
-    const emit = emits.get(i);
-    if (emit) edge(id, emit, /^if\b/.test(s.title) ? "yes" : "");
+    const emit = emits.get(id);
+    if (emit) edge(id, emit, /^if\b/.test(title) ? "yes" : "");
     else if (used.has("emit_spike") && output) edge(id, "out", "spike"); // `emit_spike()` as a step of its own
+  };
+
+  steps.forEach((s, i) => {
+    const id = `up:${i}`;
+    if (i > 0) edge(`up:${i - 1}`, id, /^(else|elif)\b/.test(s.title) ? "no" : "");
+    wire(id, s.text, s.title, false);
   });
   if (output) for (const id of emits.values()) edge(id, "out", "spike");
   receives.forEach((b, i) => {
     const id = `rx:${i}`;
-    for (const arg of b.args.split(",").map((a) => a.trim()))
+    for (const arg of b.args.split(",").map((a) => a.trim())) {
       if (inputNames.has(arg)) edge(inputNames.get(arg)!, id, "spikes");
-    feed(id, identifiers(b.body.map((l) => l.text).join("\n")), { inputs: false, state: false });
+    }
+    // the condition of onCondition and the body both use state and parameters
+    wire(id, `${b.args}\n${b.body.map((l) => l.text).join("\n")}`, "", true);
   });
 
   return { nodes, edges: [...merged.values()] };

@@ -228,6 +228,76 @@ export async function diagram({ browser, server }) {
   await page.locator("#diagram .dg-stage").dblclick({ position: { x: 10, y: 10 } });
   check("a double click on the background fits it too", Math.abs((await scale()).k - fitted.k) < 0.05);
 
+  // -- boxes can be dragged ---------------------------------------------------------------------
+  await page.locator(".dg-btn", { hasText: "Fit" }).click();
+  const place = (sel) =>
+    page.locator(sel).evaluate((g) => {
+      const m = /translate\(([-\d.e]+) ([-\d.e]+)\)/.exec(g.getAttribute("transform"));
+      return { x: Number(m[1]), y: Number(m[2]) };
+    });
+  const edgePaths = () =>
+    page.locator("#diagram .dg-edge path").evaluateAll((ps) => ps.map((p) => p.getAttribute("d")));
+  const reset = page.locator(".dg-btn", { hasText: "Reset layout" });
+  if (await reset.isVisible()) await reset.click(); // the drag test above already moved a box
+  check(
+    "Reset layout is hidden until a box has been moved",
+    await page.locator(".dg-btn", { hasText: "Reset layout" }).isHidden(),
+  );
+  const pathsBefore = await edgePaths();
+  const k = (await scale()).k;
+  const viewBefore = await scale();
+  const target = ".dg-node.state";
+  const at = await place(target);
+  const rect = await page.locator(`${target} rect`).boundingBox();
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + rect.width / 2 + 90, rect.y + rect.height / 2 - 60, { steps: 8 });
+  await page.mouse.up();
+  const after = await place(target);
+  check(
+    "dragging a box moves it by what the mouse moved",
+    Math.abs(after.x - at.x - 90 / k) < 2 && Math.abs(after.y - at.y + 60 / k) < 2,
+    `${JSON.stringify(at)} -> ${JSON.stringify(after)}`,
+  );
+  const viewAfter = await scale();
+  check(
+    "and not the drawing",
+    viewAfter.tx === viewBefore.tx && viewAfter.ty === viewBefore.ty && viewAfter.k === viewBefore.k,
+  );
+  const pathsAfter = await edgePaths();
+  check(
+    "its arrows follow it",
+    pathsAfter.filter((d, i) => d !== pathsBefore[i]).length >= 2,
+    String(pathsAfter.filter((d, i) => d !== pathsBefore[i]).length),
+  );
+  check("and the other arrows stay", pathsAfter.filter((d, i) => d === pathsBefore[i]).length >= 3);
+  check("Reset layout is there now", await page.locator(".dg-btn", { hasText: "Reset layout" }).isVisible());
+  await page
+    .locator(`${target} rect`)
+    .focus()
+    .catch(() => {});
+  await page.locator(target).focus();
+  await page.keyboard.press("Alt+ArrowRight");
+  check(
+    "Alt+arrow moves the focused box by a step",
+    Math.abs((await place(target)).x - after.x - 16) < 0.01,
+    JSON.stringify(await place(target)),
+  );
+  await page.keyboard.press("Alt+Shift+ArrowDown");
+  check("and Shift makes it four times as far", Math.abs((await place(target)).y - after.y - 64) < 0.01);
+  await appendToDoc(page, "\n");
+  await page.waitForTimeout(500);
+  const stays = await place(target);
+  check("an edit of the text keeps the box where it was put", Math.abs(stays.x - after.x - 16) < 0.01);
+  await page.locator(".dg-btn", { hasText: "Reset layout" }).click();
+  const back = await place(target);
+  check(
+    "Reset layout puts it back",
+    Math.abs(back.x - at.x) < 0.01 && Math.abs(back.y - at.y) < 0.01,
+    JSON.stringify(back),
+  );
+  check("and hides the button", await page.locator(".dg-btn", { hasText: "Reset layout" }).isHidden());
+
   // -- the choice of tab is remembered, and the others still work -------------------------------------
   await page.reload();
   await page.waitForSelector("#diagram .dg-node");

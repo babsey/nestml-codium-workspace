@@ -3,30 +3,16 @@
 // "Fit" shows it whole. A click, or Enter, on a box goes to its line in the editor. Every name and expression is model text: set with textContent only (SVG text nodes, <title>).
 
 import { Diagram, buildDiagram } from "./diagram-model";
-import { Layout, Placed, layoutDiagram } from "./diagram-layout";
+import { Layout, layoutDiagram, measure } from "./diagram-layout";
+import { Drawn, drawDiagram, placeNode, updateEdges } from "./diagram-svg";
 import { View, fitView, panBy, wheelFactor, zoomAt } from "./diagram-viewport";
 
-const NS = "http://www.w3.org/2000/svg";
-const TITLE_CHARS = 26;
-const DESC_CHARS = 36;
-
-function svg<K extends keyof SVGElementTagNameMap>(
-  tag: K,
-  attrs: Record<string, string | number> = {},
-  text?: string,
-): SVGElementTagNameMap[K] {
-  const el = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
-  if (text !== undefined) el.textContent = text;
-  return el;
-}
-
-/** *text* cut to *max* characters, with an ellipsis; the box's tooltip has the whole text. */
-export const cut = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+export { cut } from "./diagram-svg";
 
 const SPLIT_KEY = "nestml-codium-diagram-split";
 const STEP = 1.25; // one press of + or -
 const PAN_STEP = 48; // one press of an arrow key
+const NUDGE = 16; // one press of Alt+arrow on a box
 const DRAG_PX = 4; // moved less than this: it was a click
 
 function readSplit(): boolean {
@@ -43,11 +29,15 @@ export class DiagramView {
   private split = readSplit(); // one box per variable of the state and the parameters
   private text = "";
   private fit = true; // follows the panel's size and the drawing's, until the user pans or zooms
-  private world: SVGGElement | null = null;
+  private drawn: Drawn | null = null;
+  private readonly manual = new Map<string, { x: number; y: number }>(); // boxes the user moved
+  private modelKey = "";
+  private grab: { id: string; x: number; y: number; px: number; py: number } | null = null; // a box being dragged
   private readonly stage: HTMLElement;
   private readonly note: HTMLElement;
   private readonly fitButton: HTMLButtonElement;
   private readonly splitButton: HTMLButtonElement;
+  private readonly resetButton: HTMLButtonElement;
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private dragged = false;
 
@@ -69,10 +59,14 @@ export class DiagramView {
       "One box for every variable of the state and of the parameters, instead of one box each",
       () => this.setSplit(!this.split),
     );
-    bar.append(this.splitButton);
+    this.resetButton = this.button("Reset layout", "Put the boxes back where the diagram puts them", () =>
+      this.resetLayout(),
+    );
+    this.resetButton.hidden = true;
+    bar.append(this.splitButton, this.resetButton);
     const hint = document.createElement("span");
     hint.className = "dg-hint";
-    hint.textContent = "Drag to move · scroll to zoom · click a box for its line";
+    hint.textContent = "Drag to move · drag a box · scroll to zoom";
     bar.append(hint);
     this.note = document.createElement("p");
     this.note.className = "dg-note";
@@ -88,10 +82,13 @@ export class DiagramView {
   }
 
   /** Redraw from the model's text; the view stays where the user left it, unless it follows the drawing (Fit). */
-  update(text: string): void {
+  update(text: string, modelKey = ""): void {
+    if (modelKey !== this.modelKey) this.manual.clear(); // another model: its boxes are somewhere else
+    this.modelKey = modelKey;
     this.text = text;
     const diagram = buildDiagram(text, { split: this.split });
-    this.layout = diagram.nodes.length ? layoutDiagram(diagram) : null;
+    this.layout = diagram.nodes.length ? layoutDiagram(diagram, this.manual) : null;
+    this.resetButton.hidden = this.manual.size === 0;
     this.note.hidden = this.layout !== null;
     this.note.textContent = "Nothing to draw yet: the model has no blocks (parameters, state, equations, update ...).";
     this.draw();
@@ -127,14 +124,14 @@ export class DiagramView {
       /* only the memory of the choice is lost */
     }
     this.syncButtons();
-    this.update(this.text);
+    this.update(this.text, this.modelKey);
   }
 
   // -- the view --------------------------------------------------------------------------------
   private apply(view: View, free = true): void {
     this.view = view;
     if (free) this.fit = false;
-    this.world?.setAttribute("transform", `translate(${view.tx} ${view.ty}) scale(${view.k})`);
+    this.drawn?.world.setAttribute("transform", `translate(${view.tx} ${view.ty}) scale(${view.k})`);
     this.syncButtons();
   }
 
@@ -176,8 +173,13 @@ export class DiagramView {
     stage.addEventListener("dblclick", (e) => !(e.target as Element).closest(".dg-node") && this.setFit());
     stage.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
-      this.pointers.set(e.pointerId, local(e));
+      const at = local(e);
+      this.pointers.set(e.pointerId, at);
       this.dragged = false;
+      // a drag that starts on a box moves that box; anywhere else it moves the whole drawing
+      const id = (e.target as Element).closest<SVGGElement>(".dg-node")?.dataset.id;
+      const placed = this.pointers.size === 1 ? this.layout?.nodes.find((p) => p.node.id === id) : undefined;
+      this.grab = placed ? { id: placed.node.id, x: placed.x, y: placed.y, px: at.x, py: at.y } : null;
     });
     stage.addEventListener("pointermove", (e) => {
       const before = this.pointers.get(e.pointerId);
@@ -191,16 +193,34 @@ export class DiagramView {
         stage.classList.add("dragging");
       }
       this.pointers.set(e.pointerId, now);
-      this.apply(panBy(this.view, now.x - before.x, now.y - before.y));
+      if (this.grab) {
+        const g = this.grab;
+        this.moveNode(g.id, g.x + (now.x - g.px) / this.view.k, g.y + (now.y - g.py) / this.view.k);
+      } else this.apply(panBy(this.view, now.x - before.x, now.y - before.y));
     });
     const end = (e: PointerEvent) => {
       this.pointers.delete(e.pointerId);
+      this.grab = null;
       stage.classList.remove("dragging");
       setTimeout(() => (this.dragged = false)); // after the click that ends a drag has been dealt with
     };
     stage.addEventListener("pointerup", end);
     stage.addEventListener("pointercancel", end);
     stage.addEventListener("keydown", (e) => {
+      const box = (e.target as Element).closest<SVGGElement>(".dg-node");
+      const step = (e.shiftKey ? 4 : 1) * NUDGE;
+      const nudge: Record<string, [number, number]> = {
+        ArrowLeft: [-step, 0],
+        ArrowRight: [step, 0],
+        ArrowUp: [0, -step],
+        ArrowDown: [0, step],
+      };
+      if (e.altKey && box && nudge[e.key]) {
+        // Alt+arrows move the box that has the focus
+        const placed = this.layout?.nodes.find((p) => p.node.id === box.dataset.id);
+        if (placed) this.moveNode(placed.node.id, placed.x + nudge[e.key][0], placed.y + nudge[e.key][1]);
+        return e.preventDefault();
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const pan: Record<string, [number, number]> = {
         ArrowLeft: [PAN_STEP, 0],
@@ -234,81 +254,41 @@ export class DiagramView {
   private draw(): void {
     const layout = this.layout;
     if (!layout) {
-      this.world = null;
+      this.drawn = null;
       return this.stage.replaceChildren();
     }
-    const root = svg("svg", {
-      role: "group",
-      "aria-label": "Workflow of the model: inputs, equations, update steps and output",
-    });
-    root.classList.add("dg");
-    const marker = svg("marker", {
-      id: "dg-head",
-      orient: "auto",
-      markerWidth: 8,
-      markerHeight: 8,
-      refX: 7,
-      refY: 4,
-      markerUnits: "userSpaceOnUse",
-    });
-    marker.append(svg("path", { d: "M0 0 L8 4 L0 8 Z", class: "dg-head" }));
-    const defs = svg("defs");
-    defs.append(marker);
-    const world = svg("g", { class: "dg-world" });
-    for (const e of layout.edges) {
-      const g = svg("g", { class: "dg-edge" });
-      g.append(svg("title", {}, `${e.edge.from} → ${e.edge.to}${e.edge.label ? `: ${e.edge.label}` : ""}`));
-      g.append(svg("path", { d: e.d, "marker-end": "url(#dg-head)" }));
-      if (e.edge.label)
-        g.append(
-          svg(
-            "text",
-            { x: e.label.x, y: e.label.y + 4, "text-anchor": "middle", class: "dg-label" },
-            cut(e.edge.label, 28),
-          ),
-        );
-      world.append(g);
-    }
-    for (const p of layout.nodes) world.append(this.node(p));
-    root.append(defs, world);
-    this.world = world;
-    this.stage.replaceChildren(root);
-    world.setAttribute("transform", `translate(${this.view.tx} ${this.view.ty}) scale(${this.view.k})`);
+    const drawn = drawDiagram(layout, (line) => !this.dragged && this.onJump(line));
+    this.drawn = drawn;
+    this.stage.replaceChildren(drawn.root);
+    drawn.world.setAttribute("transform", `translate(${this.view.tx} ${this.view.ty}) scale(${this.view.k})`);
   }
 
-  private node(p: Placed): SVGElement {
-    const { node } = p;
-    const g = svg("g", {
-      class: `dg-node ${node.kind}`,
-      tabindex: 0,
-      role: "button",
-      "aria-label": `${node.title}${node.line === null ? "" : `, line ${node.line + 1}`}`,
-    });
-    g.append(svg("title", {}, [node.title, ...node.desc].join("\n")));
-    g.append(svg("rect", { x: p.x, y: p.y, width: p.w, height: p.h, rx: 10 }));
-    g.append(
-      svg(
-        "text",
-        { x: p.x + p.w / 2, y: p.y + 24, "text-anchor": "middle", class: "dg-title" },
-        cut(node.title, TITLE_CHARS),
-      ),
+  // -- moving a box --------------------------------------------------------------------------------
+  /** Put a box at (x, y): its arrows follow, and the diagram remembers it until Reset. */
+  private moveNode(id: string, x: number, y: number): void {
+    const layout = this.layout;
+    const placed = layout?.nodes.find((p) => p.node.id === id);
+    if (!layout || !placed || !this.drawn) return;
+    placed.x = x;
+    placed.y = y;
+    this.manual.set(id, { x, y });
+    layout.manual.add(id);
+    placeNode(this.drawn, id, x, y);
+    const measured = measure(
+      layout.nodes,
+      layout.edges.map((e) => e.edge),
+      layout.manual,
     );
-    node.desc.forEach((line, i) =>
-      g.append(
-        svg(
-          "text",
-          { x: p.x + p.w / 2, y: p.y + 24 + 18 + i * 16, "text-anchor": "middle", class: "dg-desc" },
-          cut(line, DESC_CHARS),
-        ),
-      ),
-    );
-    if (node.line !== null) {
-      const go = () => !this.dragged && this.onJump(node.line!);
-      g.addEventListener("click", go);
-      g.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), go()));
-    } else g.classList.add("static");
-    return g;
+    layout.edges = measured.edges;
+    layout.width = measured.width;
+    layout.height = measured.height;
+    updateEdges(this.drawn, measured.edges);
+    this.resetButton.hidden = false;
+  }
+
+  private resetLayout(): void {
+    this.manual.clear();
+    this.update(this.text, this.modelKey);
+    if (this.fit) this.refit();
   }
 }
-
-export type { Diagram };

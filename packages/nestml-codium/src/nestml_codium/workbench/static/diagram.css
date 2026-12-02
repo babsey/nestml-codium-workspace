@@ -67,6 +67,7 @@ main.dock-bottom.diagram-open {
 }
 .dg {
   display: block;
+  user-select: none; /* dragging a box must not select its text */
   width: 100%;
   height: 100%;
   font-family: ui-sans-serif, system-ui, sans-serif;
@@ -178,4 +179,10 @@ main.dock-bottom.diagram-open {
   .dg-desc {
     fill: #b3bdc8;
   }
+}
+.dg-node {
+  cursor: grab;
+}
+.dg-stage.dragging .dg-node {
+  cursor: grabbing;
 }

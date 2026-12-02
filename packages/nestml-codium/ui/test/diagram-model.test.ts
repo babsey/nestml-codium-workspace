@@ -60,6 +60,71 @@ describe("stepsOf", () => {
   });
 });
 
+const ON_CONDITION = `model m:
+    state:
+        V_m mV = -70 mV
+        r ms = 0 ms
+    parameters:
+        V_th mV = -55 mV
+        V_reset mV = -70 mV
+        refr_T ms = 2 ms
+    equations:
+        V_m' = -V_m / 10 ms
+    output:
+        spike
+    update:
+        integrate_odes()
+    onCondition(V_m >= V_th):
+        V_m = V_reset
+        r = refr_T
+        emit_spike()
+`;
+
+describe("onCondition", () => {
+  const d = buildDiagram(ON_CONDITION);
+  it("is a box with its condition as the title, without the emit_spike() line", () => {
+    expect(d.nodes.find((n) => n.id === "rx:0")).toMatchObject({
+      kind: "update",
+      title: "onCondition(V_m >= V_th)",
+      desc: ["V_m = V_reset", "r = refr_T"],
+    });
+  });
+  it("reads the state and the parameters its condition and body use", () => {
+    expect(d.edges.find((e) => e.from === "state" && e.to === "rx:0")?.label).toBe("V_m, r"); // everything the block names
+    expect(d.edges.find((e) => e.from === "params" && e.to === "rx:0")?.label).toBe("V_th, V_reset, refr_T");
+  });
+  it("writes the state it assigns", () => {
+    expect(d.edges.find((e) => e.from === "rx:0" && e.to === "state")?.label).toBe("V_m, r");
+  });
+  it("sends the spike through an emit_spike() box to the output", () => {
+    expect(d.nodes.find((n) => n.id === "emit:0")).toMatchObject({ kind: "emit", title: "emit_spike()" });
+    expect(d.edges.find((e) => e.from === "rx:0" && e.to === "emit:0")).toBeTruthy();
+    expect(d.edges.find((e) => e.from === "emit:0" && e.to === "out")?.label).toBe("spike");
+  });
+  it("is linked per variable in split mode", () => {
+    const split = buildDiagram(ON_CONDITION, { split: true });
+    const into = split.edges
+      .filter((e) => e.to === "rx:0")
+      .map((e) => e.from)
+      .sort();
+    expect(into).toEqual(["param:V_reset", "param:V_th", "param:refr_T", "state:V_m", "state:r"].sort());
+    expect(
+      split.edges
+        .filter((e) => e.from === "rx:0" && e.to.startsWith("state:"))
+        .map((e) => e.to)
+        .sort(),
+    ).toEqual(["state:V_m", "state:r"]);
+  });
+  it("reads a condition with parentheses and an onReceive block's input port", () => {
+    const m = buildDiagram(
+      "model m:\n    state:\n        a real = 0\n    input:\n        s <- spike\n    onCondition((a + 1) > 2):\n        a = 0\n    onReceive(s):\n        a += 1\n",
+    );
+    expect(m.nodes.find((n) => n.id === "rx:0")?.title).toBe("onCondition((a + 1) > 2)");
+    expect(m.edges.find((e) => e.from === "in:s" && e.to === "rx:1")?.label).toBe("spikes");
+    expect(m.edges.find((e) => e.from === "state" && e.to === "rx:1")?.label).toBe("a");
+  });
+});
+
 describe("buildDiagram", () => {
   const d = buildDiagram(IAF);
   it("has a node per input, inline, ODE, update step, output, state and parameters", () => {

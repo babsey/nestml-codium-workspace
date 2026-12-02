@@ -14,7 +14,7 @@ export interface Block {
   body: SourceLine[];
 }
 
-const HEADER = /^(\s*)([A-Za-z_]\w*)\s*(?:\(([^)]*)\))?\s*:\s*(?:#.*)?$/;
+const HEADER = /^(\s*)([A-Za-z_]\w*)\s*(?:\((.*)\))?\s*:\s*(?:#.*)?$/; // the condition of onCondition may hold parentheses
 const BLOCKS = new Set([
   "parameters",
   "state",

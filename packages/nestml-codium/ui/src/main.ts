@@ -321,14 +321,14 @@ const diagram = new DiagramView($("diagram"), (line) => {
 const sideTabs = new SideTabs(main, (tab) => {
   parameters.refresh();
   main.classList.toggle("diagram-open", tab === "diagram"); // the diagram wants room
-  if (tab === "diagram") diagram.update(docs.text());
+  if (tab === "diagram") diagram.update(docs.text(), docs.current?.id ?? "");
 });
 let diagramTimer: ReturnType<typeof setTimeout> | undefined;
 /** The text changed: the diagram follows a moment later, but only while it is the tab on the screen. */
 function diagramSoon(): void {
   if (sideTabs.shown !== "diagram") return;
   clearTimeout(diagramTimer);
-  diagramTimer = setTimeout(() => diagram.update(docs.text()), 250);
+  diagramTimer = setTimeout(() => diagram.update(docs.text(), docs.current?.id ?? ""), 250);
 }
 $("model-id").addEventListener("input", () => {
   $("model-id").removeAttribute("aria-invalid");
