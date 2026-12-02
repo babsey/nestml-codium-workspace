@@ -248,6 +248,9 @@ const docs: Documents = new Documents({
   modelId: $<HTMLInputElement>("model-id"),
   tabStrip: $("tabstrip"),
   modelList: $("models"),
+  saveButton: $<HTMLButtonElement>("save"),
+  newVersionButton: $<HTMLButtonElement>("new-version"),
+  readOnly: () => versionBar.readOnly,
   after: async (): Promise<void> => {
     await versionBar.refresh();
     showTitle();
@@ -263,6 +266,7 @@ new Dialogs(
   libraryLoad,
 );
 $("save").onclick = () => void docs.save();
+$("new-version").onclick = () => void docs.save(true);
 $("new").onclick = () => docs.newModel();
 
 const versionBar: VersionBar = new VersionBar({
@@ -275,7 +279,10 @@ const versionBar: VersionBar = new VersionBar({
   setCurrent: (c) => (docs.current = c),
   openVersion: (id, version) => docs.request(id, version),
   status,
-  changed: () => parameters.refresh(),
+  changed: () => {
+    parameters.refresh();
+    docs.syncButtons(); // an older version is read-only
+  },
 });
 const libraryPanel = new LibraryPanel(backend, $("library-list"), $("library-note"), libraryLoad);
 const main = $("main");
@@ -306,6 +313,7 @@ $("model-id").addEventListener("input", () => {
   $("model-id").removeAttribute("aria-invalid");
   parameters.refresh(); // its title is the name
   showTitle();
+  docs.syncButtons(); // a new name can be saved
 });
 applyIcons();
 $("generation").onclick = () => void runGeneration();

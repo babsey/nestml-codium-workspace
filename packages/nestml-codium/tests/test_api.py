@@ -51,7 +51,7 @@ def test_rejects_bad_host_and_origin(client):
 
 def test_save_read_history_roundtrip(client):
     r = client.post("/api/save", headers=H, json={"id": "iaf", "code": "model a:\n"})
-    assert r.json() == {"ok": True, "data": {"id": "iaf", "version": 1}}
+    assert r.json()["data"]["id"] == "iaf" and r.json()["data"]["version"] == 1 and "hash" in r.json()["data"]
     assert client.get("/api/models/iaf", headers=H).json()["data"]["code"] == "model a:\n"
     assert client.get("/api/models", headers=H).json()["data"] == [{"id": "iaf", "latest": 1, "validated": True}]
     assert client.get("/api/history/iaf", headers=H).json()["data"][0]["version"] == 1
@@ -69,6 +69,65 @@ def test_the_model_list_says_whether_the_latest_version_passed_the_check(client)
     assert listed()["good"]["validated"] is False  # the newest version is the one that counts
     history = client.get("/api/history/good", headers=H).json()["data"]
     assert [(v["version"], v["validated"]) for v in history] == [(1, True), (2, False)]
+
+
+def test_delete_a_version_or_a_model_over_http(client):
+    for code in ("model a:\n", "model b:\n"):
+        client.post("/api/save", headers=H, json={"id": "gone", "code": code})
+    deleted = client.post("/api/delete", headers=H, json={"id": "gone", "version": 2}).json()
+    assert deleted["ok"] and deleted["data"]["version"] == 2
+    assert client.get("/api/models", headers=H).json()["data"][0]["latest"] == 1
+    assert client.post("/api/delete", headers=H, json={"id": "gone"}).json()["ok"]
+    assert client.get("/api/models", headers=H).json()["data"] == []
+
+
+def test_delete_is_guarded_and_validates_its_input(client):
+    assert client.post("/api/delete", headers={"Host": H["Host"]}, json={"id": "x"}).status_code == 401
+    assert client.post("/api/delete", headers=H, json={"id": "../x"}).status_code == 400
+    assert client.post("/api/delete", headers=H, json={"id": "nope"}).status_code == 400
+    assert client.post("/api/delete", headers=H, json={"id": "nope", "version": "x"}).status_code == 400
+
+
+def test_save_can_rewrite_the_latest_version_in_place(client):
+    first = client.post("/api/save", headers=H, json={"id": "inplace", "code": "model a:\n"}).json()["data"]
+    assert len(first["hash"]) == 64
+    shown = client.get("/api/models/inplace", headers=H).json()["data"]
+    assert shown["hash"] == first["hash"]
+    again = client.post(
+        "/api/save",
+        headers=H,
+        json={"id": "inplace", "code": "bad", "base_version": 1, "overwrite": True, "base_hash": shown["hash"]},
+    ).json()["data"]
+    assert again["version"] == 1 and again["hash"] != first["hash"]
+    assert [v["version"] for v in client.get("/api/history/inplace", headers=H).json()["data"]] == [1]
+    assert (
+        client.get("/api/models", headers=H).json()["data"][0]["validated"] is False
+    )  # checked again after the rewrite
+
+
+def test_an_overwriting_save_of_a_stale_text_is_refused_with_409_and_a_diff(client):
+    client.post("/api/save", headers=H, json={"id": "inplace", "code": "model a:\n"})
+    r = client.post(
+        "/api/save",
+        headers=H,
+        json={"id": "inplace", "code": "mine", "base_version": 1, "overwrite": True, "base_hash": "0" * 64},
+    )
+    assert r.status_code == 409 and "changed since you opened" in r.json()["message"] and "+mine" in r.json()["diff"]
+    assert client.get("/api/models/inplace", headers=H).json()["data"]["code"] == "model a:\n"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"overwrite": "yes", "base_version": 1},
+        {"overwrite": True},  # needs the version it was made from
+        {"overwrite": True, "base_version": 1, "base_hash": 5},
+    ],
+)
+def test_an_overwriting_save_validates_its_input(client, payload):
+    client.post("/api/save", headers=H, json={"id": "inplace", "code": "model a:\n"})
+    r = client.post("/api/save", headers=H, json={"id": "inplace", "code": "x", **payload})
+    assert r.status_code == 400
 
 
 def test_conflict_is_409_with_diff(client):

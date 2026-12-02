@@ -11,6 +11,8 @@ import { Menu } from "./menus";
 export interface Current {
   id: string;
   version: number;
+  /** Hash of the saved text this was loaded from; null when it is an old text being edited as a new version. */
+  hash: string | null;
 }
 
 export interface VersionBarDeps {
@@ -63,7 +65,7 @@ export class VersionBar {
   private editOld(): void {
     const c = this.d.current();
     if (!c || !this.readOnly) return;
-    this.d.setCurrent({ id: c.id, version: this.latest }); // Save now builds on the latest version
+    this.d.setCurrent({ id: c.id, version: this.latest, hash: null }); // builds on the newest version, as a new one
     this.d.status(`editing v${c.version} as a new version: Save creates v${this.latest + 1}`);
     void this.refresh(false);
   }
@@ -99,7 +101,6 @@ export class VersionBar {
     );
     $("versions").querySelector(".current")!.textContent = open === null ? "" : `v${open}`;
     ($("edit-old") as HTMLButtonElement).disabled = !ro;
-    ($("save") as HTMLButtonElement).disabled = ro;
     this.d.view.dispatch({ effects: this.d.readOnly.reconfigure(EditorState.readOnly.of(ro)) });
     this.d.changed?.();
     const base = (this.d.compare.base = keepBase(this.d.compare.base, this.versions, open));

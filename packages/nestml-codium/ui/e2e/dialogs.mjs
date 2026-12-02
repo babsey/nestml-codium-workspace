@@ -59,10 +59,15 @@ export async function dialogs({ browser, server }) {
   check("Save creates version 1", (await status()) === "saved alpha v1", await status());
   check("the model list shows it", await modelListShows(page, "alpha (v1)"));
 
+  check("Save is off while nothing changed", await page.locator("#save").isDisabled());
+  check("and New version is on", !(await page.locator("#new-version").isDisabled()));
   await appendToDoc(page, "    # second version\n");
-  await page.keyboard.press("ControlOrMeta+s");
+  check("an edit turns Save on", !(await page.locator("#save").isDisabled()));
+  await page.locator("#new-version").click();
   await waitStatus(() => document.getElementById("status").textContent === "saved alpha v2");
-  check("Ctrl+S saves version 2 and the list updates", await modelListShows(page, "alpha (v2)"));
+  check("New version saves version 2 and the list updates", await modelListShows(page, "alpha (v2)"));
+  await page.waitForFunction(() => document.getElementById("save").disabled);
+  check("Save is off again after saving", await page.locator("#save").isDisabled());
 
   // -- Open… ---------------------------------------------------------------------------------------
   await page.locator("#open").click();
@@ -122,9 +127,15 @@ export async function dialogs({ browser, server }) {
   await waitStatus(() => document.getElementById("status").textContent.startsWith("conflict"));
   check(
     "a stale save shows a conflict",
-    (await status()) === "conflict: base v2 is stale; latest is v3",
+    (await status()) ===
+      "conflict: Nothing saved: the latest version is v3, not v2. Use New version to keep your text.",
     await status(),
   );
+  await page.locator("#new-version").click();
+  await page.waitForFunction(
+    () => document.getElementById("status").textContent === "conflict: base v2 is stale; latest is v3",
+  );
+  check("so is New version, when its base is stale", true);
   const alpha = await api(server, "/api/models/alpha");
   check(
     "and the other writer's version is intact",

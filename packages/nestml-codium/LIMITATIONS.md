@@ -164,3 +164,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
 ## Model states
 - "Validated" is kept in the server's memory only: after a restart every model shows as a draft until it is saved
   (or validated with the MCP tool `validate_model`) again.
+
+## Save
+- The undo copies kept before an in-place Save (`<model>/.history/v<N>/`, ten per version) cannot be restored from the
+  UI; copy a file back by hand. The trash (`<workspace>/.trash/`) is never emptied by the program.

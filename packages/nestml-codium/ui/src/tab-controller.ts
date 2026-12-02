@@ -53,6 +53,17 @@ export class TabController {
     this.write();
   }
 
+  /** The model (or the version a tab showed) was deleted: its tab closes, or follows the newest version left. */
+  deleted(id: string, version: number | null, latest: number | null): string | null {
+    const tab = this.open.get(id);
+    if (!tab) return null;
+    let next: string | null = null;
+    if (version === null || latest === null) next = this.open.close(id);
+    else if (tab.version === version) this.open.ensure(id, latest, false);
+    this.write();
+    return next;
+  }
+
   render(): void {
     const shown = this.ctx.shown();
     renderTabs(

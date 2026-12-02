@@ -25,6 +25,8 @@ export interface ModelListHandlers {
   toggle(id: string): void;
   /** A file was chosen: *version* is null for the newest. */
   open(id: string, version: number | null): void;
+  /** The bin of a model (version null: with all its versions) or of one version was pressed: the host asks. */
+  remove(id: string, version: number | null): void;
 }
 
 const span = (className: string, text: string): HTMLElement => {
@@ -48,6 +50,16 @@ function button(className: string, label: string): HTMLButtonElement {
   b.type = "button";
   b.className = className;
   b.title = label;
+  return b;
+}
+
+/** The bin at the end of a row: it shows on hover and focus. */
+function bin(title: string, onClick: () => void): HTMLButtonElement {
+  const b = button("remove", title);
+  b.tabIndex = -1;
+  b.setAttribute("aria-label", title);
+  b.append(icon("bin"));
+  b.addEventListener("click", onClick);
   return b;
 }
 
@@ -82,7 +94,11 @@ function model(m: ModelRow, h: ModelListHandlers): HTMLElement {
   folder.classList.add("kind");
   label.append(folder, span("name", m.id), span("detail", `v${m.latest}`), stateMark(m.state));
   label.addEventListener("click", () => h.toggle(m.id)); // a folder only opens and closes
-  row.append(toggle, label);
+  row.append(
+    toggle,
+    label,
+    bin(`Delete the model ${m.id} with all its versions`, () => h.remove(m.id, null)),
+  );
   li.append(row);
   if (m.open) {
     const children = document.createElement("ul");
@@ -112,12 +128,16 @@ function version(m: ModelRow, v: VersionRow, h: ModelListHandlers): HTMLElement 
   file.classList.add("kind");
   b.append(file, span("name", name), stateMark(v.state));
   b.addEventListener("click", () => !v.selected && h.open(m.id, v.version === m.latest ? null : v.version));
-  r.append(spacer, b);
+  r.append(
+    spacer,
+    b,
+    bin(`Delete ${name}`, () => h.remove(m.id, v.version)),
+  );
   child.append(r);
   return child;
 }
 
-/** Up and Down move between the rows, Right opens a folder, Left closes it or goes from a file to its folder. */
+/** Up and Down move between the rows, Right opens a folder, Left closes it or goes from a file to its folder, Delete asks to delete. */
 export function listKey(
   tree: HTMLElement,
   event: KeyboardEvent,
@@ -132,6 +152,9 @@ export function listKey(
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
     rows[(at + (event.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length]?.focus();
+  } else if (event.key === "Delete") {
+    event.preventDefault();
+    h.remove(id, folder ? null : Number(rows[at].dataset.version));
   } else if (event.key === "ArrowRight" && folder && !isOpen(id)) {
     event.preventDefault();
     h.toggle(id);

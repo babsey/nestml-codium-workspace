@@ -13,7 +13,18 @@ def client(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "path", ["/", "/index.html", "/app.js", "/app.css", "/layout.css", "/side-panel.css", "/tabs.css", "/favicon.svg"]
+    "path",
+    [
+        "/",
+        "/index.html",
+        "/app.js",
+        "/app.css",
+        "/layout.css",
+        "/side-panel.css",
+        "/tabs.css",
+        "/model-list.css",
+        "/favicon.svg",
+    ],
 )
 def test_every_static_file_must_be_revalidated(client, path):
     response = client.get(path)

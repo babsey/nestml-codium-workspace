@@ -14,6 +14,7 @@ export interface ModelDoc {
   id: string;
   version: number;
   code: string;
+  hash: string; // of the text: an overwriting Save is based on it
   validated: boolean;
 }
 export interface LibraryItem {
@@ -71,7 +72,15 @@ export interface Backend {
   libraryModel(kind: string, name: string): Promise<LibraryDoc>;
   check(code: string): Promise<Finding[]>;
   generation(code: string): Promise<GenerationReport>;
-  save(id: string, code: string, baseVersion?: number): Promise<{ id: string; version: number }>;
+  /** Save as the next version; with *overwriteHash* rewrite the newest version (the file must still hash to it). */
+  save(
+    id: string,
+    code: string,
+    baseVersion?: number,
+    overwriteHash?: string,
+  ): Promise<{ id: string; version: number; hash: string }>;
+  /** Delete a version, or the model with all its versions when *version* is left out (moved to the trash). */
+  remove(id: string, version?: number): Promise<void>;
   environment(): Promise<NestmlEnvironment>;
   completions(prefix: string, types?: string[]): Promise<Completion[]>;
   hover(word: string): Promise<string | null>;
@@ -122,8 +131,16 @@ export class HttpBackend implements Backend {
   generation(code: string) {
     return this.call<GenerationReport>("/api/generation", { code });
   }
-  save(id: string, code: string, baseVersion?: number) {
-    return this.call<{ id: string; version: number }>("/api/save", { id, code, base_version: baseVersion });
+  save(id: string, code: string, baseVersion?: number, overwriteHash?: string) {
+    return this.call<{ id: string; version: number; hash: string }>("/api/save", {
+      id,
+      code,
+      base_version: baseVersion,
+      ...(overwriteHash === undefined ? {} : { overwrite: true, base_hash: overwriteHash }),
+    });
+  }
+  async remove(id: string, version?: number) {
+    await this.call("/api/delete", { id, version });
   }
   environment() {
     return this.call<NestmlEnvironment>("/api/environment");

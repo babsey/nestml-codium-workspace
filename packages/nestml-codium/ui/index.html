@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/layout.css" />
     <link rel="stylesheet" href="/side-panel.css" />
     <link rel="stylesheet" href="/tabs.css" />
+    <link rel="stylesheet" href="/model-list.css" />
   </head>
   <body>
     <header class="bar">
@@ -44,8 +45,18 @@
             type="button"
             class="icon-btn primary"
             data-icon="save"
-            title="Save (Ctrl+S): a new version"
+            title="Save (Ctrl+S): rewrites this version; off while nothing changed"
             aria-label="Save"
+            disabled
+          ></button>
+          <button
+            id="new-version"
+            type="button"
+            class="icon-btn"
+            data-icon="new-version"
+            title="New version: keep the version you have and save this text as the next one"
+            aria-label="New version"
+            disabled
           ></button>
         </span>
         <span class="group">

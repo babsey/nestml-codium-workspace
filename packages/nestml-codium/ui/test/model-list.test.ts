@@ -18,7 +18,7 @@ const rows = (open = true): ModelRow[] => [
 ];
 
 let tree: HTMLElement;
-const handlers = { toggle: vi.fn(), open: vi.fn() };
+const handlers = { toggle: vi.fn(), open: vi.fn(), remove: vi.fn() };
 const labels = () => [...tree.querySelectorAll<HTMLButtonElement>("button.label")];
 
 beforeEach(() => {
@@ -26,6 +26,7 @@ beforeEach(() => {
   tree = document.getElementById("tree")!;
   handlers.toggle.mockReset();
   handlers.open.mockReset();
+  handlers.remove.mockReset();
 });
 
 describe("renderModelList", () => {
@@ -62,6 +63,22 @@ describe("renderModelList", () => {
     expect(handlers.open).toHaveBeenCalledWith("alpha", 1);
     labels()[1].click(); // v2 is on the screen: nothing
     expect(handlers.open).toHaveBeenCalledTimes(1);
+  });
+
+  it("has a bin on every folder and every file, which asks to delete that one", () => {
+    renderModelList(tree, rows(), handlers);
+    const bins = [...tree.querySelectorAll<HTMLButtonElement>("button.remove")];
+    expect(bins.map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Delete the model alpha with all its versions",
+      "Delete alpha_v2.nestml",
+      "Delete alpha_v1.nestml",
+      "Delete the model beta with all its versions",
+    ]);
+    bins[0].click();
+    expect(handlers.remove).toHaveBeenLastCalledWith("alpha", null);
+    bins[2].click();
+    expect(handlers.remove).toHaveBeenLastCalledWith("alpha", 1);
+    expect(handlers.open).not.toHaveBeenCalled();
   });
 
   it("says Loading while the versions of an open folder are not known", () => {
@@ -101,6 +118,15 @@ describe("listKey", () => {
     handlers.toggle.mockReset();
     press("ArrowLeft", true);
     expect(handlers.toggle).toHaveBeenCalledWith("alpha");
+  });
+  it("Delete asks to delete the focused folder or file", () => {
+    renderModelList(tree, rows(), handlers);
+    labels()[0].focus();
+    press("Delete");
+    expect(handlers.remove).toHaveBeenLastCalledWith("alpha", null);
+    labels()[2].focus();
+    press("Delete");
+    expect(handlers.remove).toHaveBeenLastCalledWith("alpha", 1);
   });
   it("Left on a file goes to its folder", () => {
     renderModelList(tree, rows(), handlers);

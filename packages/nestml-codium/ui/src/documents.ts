@@ -6,10 +6,11 @@
 import { forceLinting } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
 import { ApiError, Backend, ModelInfo, VersionInfo } from "./api";
-import { ModelListHandlers, ModelRow, listKey, renderModelList } from "./model-list";
+import { ModelListHandlers, ModelRow, fileName, listKey, renderModelList } from "./model-list";
 import { MODEL_ID, versionState } from "./model-state";
-import { PathNavigation, Route } from "./navigation";
+import { PathNavigation, Route, sameRoute } from "./navigation";
 import { TabController } from "./tab-controller";
+import { saveState, savesInPlace } from "./save-state";
 import type { Current } from "./version-bar";
 
 export const TEMPLATE = "model my_neuron:\n    state:\n        V_m mV = -70 mV\n\n    update:\n        V_m += 1 mV\n";
@@ -25,6 +26,10 @@ export interface DocumentsDeps {
   modelList: HTMLElement;
   /** A model was loaded or saved: redraw what depends on its versions. */
   after: () => Promise<void>;
+  saveButton: HTMLButtonElement;
+  newVersionButton: HTMLButtonElement;
+  /** An older version is open (read-only). */
+  readOnly: () => boolean;
 }
 
 export class Documents {
@@ -60,6 +65,7 @@ export class Documents {
       void this.drawModels(this.models);
     },
     open: (id, version) => this.request(id, version),
+    remove: (id, version) => void this.remove(id, version),
   };
 
   text(): string {
@@ -72,6 +78,7 @@ export class Documents {
 
   /** The text changed: the dot of the tab follows. */
   noteEdit(): void {
+    this.syncButtons();
     if (this.isDirty() === this.lastDirty) return;
     this.lastDirty = this.isDirty();
     this.tabs.render();
@@ -89,6 +96,14 @@ export class Documents {
   request(id: string, version: number | null = null): void {
     if (this.isDirty() && (this.current === null || this.current.id === id) && !confirm(DISCARD)) return;
     this.go({ id, version });
+  }
+
+  /** Show a route, also when it is the one in the address (the text behind it changed: it is loaded again). */
+  private show(route: Route): void {
+    if (!sameRoute(route, this.d.nav.current())) return this.go(route);
+    this.asked = true;
+    void this.load(route); // reads `asked` before it waits for anything
+    this.asked = false;
   }
 
   private go(route: Route): void {
@@ -116,7 +131,7 @@ export class Documents {
       const latest = models.find((m) => m.id === doc.id)?.latest ?? doc.version;
       const pinned = doc.version < latest;
       const draft = this.tabs.arrive(doc.id, doc.version, pinned);
-      this.current = { id: doc.id, version: doc.version };
+      this.current = { id: doc.id, version: doc.version, hash: doc.hash };
       this.unfold(doc.id);
       this.baseline = doc.code;
       this.setText(draft ?? doc.code);
@@ -130,31 +145,64 @@ export class Documents {
       await this.drawModels(models);
       this.lastDirty = this.isDirty();
       this.tabs.render();
+      this.syncButtons();
     } catch (e) {
       this.d.status(`open failed: ${(e as Error).message}`);
     }
   }
 
-  async save(): Promise<void> {
+  private facts() {
+    const name = this.d.modelId.value.trim();
+    const here = this.current;
+    return {
+      saved: here !== null,
+      readOnly: this.d.readOnly(),
+      dirty: this.isDirty(),
+      renamed: here !== null && here.id !== name,
+    };
+  }
+
+  /** Save is on while there is something to save, New version while there is a version to build on (save-state.ts). */
+  syncButtons(): void {
+    const state = saveState(this.facts());
+    this.d.saveButton.disabled = !state.save;
+    this.d.newVersionButton.disabled = !state.newVersion;
+  }
+
+  /**
+   * Save: rewrite the open (newest) version in place, as nest-codium does; the server refuses when the file is not the
+   * text the page loaded or a newer version exists. *asNewVersion* (the New version button) makes the next version.
+   */
+  async save(asNewVersion = false): Promise<void> {
+    const state = saveState(this.facts());
+    if (!(asNewVersion ? state.newVersion : state.save)) return; // nothing to save, or a read-only version
     const id = this.d.modelId.value.trim();
     this.d.modelId.toggleAttribute("aria-invalid", !MODEL_ID.test(id));
     if (!MODEL_ID.test(id)) {
       this.d.status("invalid model name: start with a letter, then letters, digits and _ (up to 64)");
       return;
     }
+    const here = this.current;
+    const same = here !== null && here.id === id;
+    const inPlace = savesInPlace({ saved: here !== null, renamed: !same, hasHash: !!here?.hash, asNewVersion });
     try {
-      const base = this.current && this.current.id === id ? this.current.version : undefined;
-      const saved = await this.d.backend.save(id, this.text(), base);
+      const saved = await this.d.backend.save(
+        id,
+        this.text(),
+        same ? here.version : undefined,
+        inPlace ? (here?.hash ?? undefined) : undefined,
+      );
       this.current = saved;
-      this.unfold(saved.id);
       this.baseline = this.text();
       this.tabs.saved(saved.id, saved.version);
+      this.unfold(saved.id);
       this.d.nav.replace({ id: saved.id, version: null });
       this.d.status(`saved ${saved.id} v${saved.version}`);
       await this.refreshModels();
       await this.d.after();
       this.lastDirty = false;
       this.tabs.render();
+      this.syncButtons();
     } catch (e) {
       this.d.status(
         e instanceof ApiError && e.kind === "conflict"
@@ -174,6 +222,7 @@ export class Documents {
     this.d.status(message);
     forceLinting(this.d.view);
     this.lastDirty = this.isDirty();
+    this.syncButtons();
     void this.d.after().then(() => this.tabs.render());
   }
 
@@ -202,6 +251,40 @@ export class Documents {
     const models = await this.d.backend.models();
     this.tabs.prune(models.map((m) => m.id));
     await this.drawModels(models);
+  }
+
+  /** Delete a version, or a model with all its versions, after asking. It goes to the workspace's trash folder. */
+  async remove(id: string, version: number | null): Promise<void> {
+    const here = this.current;
+    const shown = here?.id === id && (version === null || here.version === version);
+    const what = version === null ? `the model ${id} with all its versions` : fileName(id, version);
+    const lost = shown && this.isDirty() ? " The unsaved changes in the editor are lost." : "";
+    if (!confirm(`Delete ${what}? It is moved to the .trash folder of the workspace.${lost}`)) return;
+    try {
+      await this.d.backend.remove(id, version ?? undefined);
+    } catch (e) {
+      this.d.status(`delete failed: ${(e as Error).message}`);
+      return;
+    }
+    this.versions.delete(id);
+    const models = await this.d.backend.models();
+    const left = models.find((m) => m.id === id) ?? null;
+    if (!left) this.unfolded.delete(id);
+    const next = this.tabs.deleted(id, left ? version : null, left?.latest ?? null);
+    this.d.status(`deleted ${what}`);
+    if (!shown) {
+      await this.refreshModels();
+      this.tabs.render();
+      return;
+    }
+    this.baseline = this.text(); // given up: the next load must keep nothing of it
+    if (left) this.show({ id, version: null });
+    else if (next)
+      this.show({ id: next, version: this.tabs.open.get(next)?.pinned ? this.tabs.open.get(next)!.version : null });
+    else {
+      await this.refreshModels();
+      this.newModel();
+    }
   }
 
   /** The model's folder opens and its versions are read again (a new one may have been saved). */

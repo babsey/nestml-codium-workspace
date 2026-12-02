@@ -138,7 +138,16 @@ Facts that cost time to find out. Read before changing the validator, the API or
   arrow keys, double click resets; sizes in localStorage), `version-bar.ts` + `menus.ts` + `compare.ts` (versions menu,
   compare menu, undo/redo), `library-panel.ts`, `dialogs.ts` (Open…, Library…), `icons.ts` (buttons carry `data-icon`).
   Styles: `layout.css` (frame), `side-panel.css` (right panel), `tabs.css` (tabs above the editor).
-  An old version opens **read-only** (Save disabled) until "Edit as new version"; Save always creates a new version.
+  An old version opens **read-only** until "Edit as new version".
+- **Save and New version (as in nest-codium).** **Save** (`#save`, Ctrl+S) *rewrites the newest version in place*; it is
+  off while nothing changed (`save-state.ts`), and off on an old version. **New version** (`#new-version`) saves the
+  text as the next version, with or without edits. A model that was never saved (New, library) saves as version 1.
+  An old version edited as a new one is saved as the next version, never over the newest. The page sends
+  `overwrite: true` and `base_hash` (the hash of the text it loaded, `core/workspace.py` `text_hash`); the server
+  refuses (409 with a diff, `Workspace.overwrite`) when a newer version exists or the file is not that text any more.
+  Before a rewrite it keeps the last ten texts in `<model>/.history/v<N>/` (no UI to restore them yet). The MCP tool
+  `save_model` still only creates new versions: an agent never overwrites. Deleted versions and models are moved to
+  `<workspace>/.trash/` (a deleted version's number is not reused: `<model>/.floor`).
 - **Right panel.** `side-tabs.ts`: icon tabs (Findings, Parameters) in a bar at the right edge; a click on the open tab
   closes the panel to its bar, a click on a tab of a closed panel opens it. `dock.ts`: three icons put the panel at the
   right, at the bottom or "auto" by page width (<1100 px: bottom; <=800 px always bottom); the bottom panel resizes by

@@ -64,7 +64,10 @@ export async function layout({ browser, server }) {
   await page.waitForFunction(() => document.getElementById("status").textContent === "beta v1");
   check("an old version is read-only", (await page.locator("#save").isDisabled()) && (await docText(page)) === V1);
   await page.locator("#edit-old").click();
-  check("Edit as new version unlocks it", !(await page.locator("#save").isDisabled()));
+  check(
+    "Edit as new version unlocks it: New version is on, Save waits for an edit",
+    !(await page.locator("#new-version").isDisabled()) && (await page.locator("#save").isDisabled()),
+  );
 
   await page.goto(pageUrl(server, "beta"));
   await page.waitForFunction(() => !document.getElementById("compare").disabled);

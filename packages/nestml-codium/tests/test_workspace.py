@@ -1,7 +1,8 @@
 import threading
+from pathlib import Path
 
 import pytest
-from nestml_codium.core.workspace import ConflictError, Workspace
+from nestml_codium.core.workspace import ConflictError, Workspace, text_hash
 
 
 def test_save_creates_new_versions_and_never_overwrites(tmp_path):
@@ -128,3 +129,91 @@ def test_a_version_file_never_appears_empty_or_partial(tmp_path):
     big = "# line\n" * 20000
     saved = ws.save("iaf", big)
     assert saved.path.read_text() == big  # complete as soon as it is visible under its final name
+
+
+def test_delete_a_version_moves_it_to_the_trash_and_never_reuses_its_number(tmp_path):
+    ws = Workspace(tmp_path)
+    for code in ("a", "b", "c"):
+        ws.save("m", code)
+    result = ws.delete("m", 3)
+    assert ws.versions("m") == [1, 2]
+    assert (tmp_path / ".trash").is_dir() and any(Path(result["trash"]).glob("m_v3.nestml"))
+    assert ws.save("m", "d").version == 4  # v3 is not handed out again
+    ws.delete("m", 1)  # a version in the middle: the others keep their numbers
+    assert ws.versions("m") == [2, 4]
+    assert ws.list_models() == [{"id": "m", "latest": 4}]
+
+
+def test_delete_a_model_moves_all_its_versions_and_its_number_starts_over(tmp_path):
+    ws = Workspace(tmp_path)
+    ws.save("m", "a")
+    ws.save("m", "b")
+    result = ws.delete("m")
+    assert ws.list_models() == [] and ws.versions("m") == []
+    assert sorted(p.name for p in (Path(result["trash"]) / "m").glob("*.nestml")) == ["m_v1.nestml", "m_v2.nestml"]
+    assert ws.save("m", "again").version == 1
+
+
+def test_delete_refuses_what_is_not_there_or_not_a_model_id(tmp_path):
+    ws = Workspace(tmp_path)
+    ws.save("m", "a")
+    for bad in (
+        lambda: ws.delete("nope"),
+        lambda: ws.delete("m", 9),
+        lambda: ws.delete("../x"),
+        lambda: ws.delete(".trash"),
+    ):
+        with pytest.raises(ValueError):
+            bad()
+    assert ws.versions("m") == [1]
+
+
+def test_overwrite_rewrites_the_latest_version_and_keeps_undo_copies(tmp_path):
+    ws = Workspace(tmp_path)
+    ws.save("m", "one")
+    ws.save("m", "two")
+    saved = ws.overwrite("m", "two edited", base_version=2, base_hash=text_hash("two"))
+    assert saved.version == 2 and ws.versions("m") == [1, 2]  # no new file
+    assert ws.read("m") == (2, "two edited") and ws.read("m", 1) == (1, "one")
+    assert ws.history("m", 2) == ["two"]
+    ws.overwrite("m", "two edited again", base_version=2, base_hash=text_hash("two edited"))
+    assert ws.history("m", 2) == ["two edited", "two"]  # newest first
+
+
+def test_overwrite_of_the_same_text_changes_nothing(tmp_path):
+    ws = Workspace(tmp_path)
+    ws.save("m", "same")
+    ws.overwrite("m", "same", base_version=1, base_hash=text_hash("same"))
+    assert ws.history("m", 1) == []
+
+
+def test_overwrite_keeps_only_the_last_ten_undo_copies(tmp_path):
+    ws = Workspace(tmp_path)
+    ws.save("m", "t0")
+    for i in range(1, 15):
+        ws.overwrite("m", f"t{i}", base_version=1, base_hash=text_hash(f"t{i - 1}"))
+    history = ws.history("m", 1)
+    assert len(history) == 10 and history[0] == "t13" and history[-1] == "t4"
+
+
+def test_overwrite_refuses_a_stale_base_or_a_changed_file_and_writes_nothing(tmp_path):
+    ws = Workspace(tmp_path)
+    ws.save("m", "one")
+    ws.save("m", "two")
+    with pytest.raises(ConflictError, match="latest version is v2, not v1") as stale:
+        ws.overwrite("m", "mine", base_version=1)
+    assert "+mine" in stale.value.diff
+    with pytest.raises(ConflictError, match="changed since you opened"):
+        ws.overwrite("m", "mine", base_version=2, base_hash=text_hash("not what was loaded"))
+    assert ws.read("m") == (2, "two") and ws.history("m", 2) == []
+    with pytest.raises(ValueError):
+        ws.overwrite("nope", "x", base_version=1)
+
+
+def test_deleting_a_version_takes_its_undo_copies_along(tmp_path):
+    ws = Workspace(tmp_path)
+    ws.save("m", "a")
+    ws.overwrite("m", "b", base_version=1)
+    result = ws.delete("m", 1)
+    assert not (tmp_path / "m" / ".history" / "v1").exists()
+    assert (Path(result["trash"]) / ".history-v1").is_dir()

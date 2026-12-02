@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from nestml_codium.core.findings import Finding, has_errors
-from nestml_codium.core.workspace import Workspace
+from nestml_codium.core.workspace import Workspace, text_hash
 from nestml_codium.knowledge.docs_fetch import default_docs_dir, fetch_docs, list_docs, read_doc, read_reference
 from nestml_codium.knowledge.models_fetch import (
     Getter,
@@ -55,7 +55,13 @@ class WorkbenchCore:
 
     def model(self, model_id: str, version: int | None = None) -> dict:
         n, code = self.workspace.read(model_id, version)
-        return {"id": model_id, "version": n, "code": code, "validated": self._validated.get((model_id, n), False)}
+        return {
+            "id": model_id,
+            "version": n,
+            "code": code,
+            "hash": text_hash(code),  # sent back with an overwriting Save: the text it was made from
+            "validated": self._validated.get((model_id, n), False),
+        }
 
     def versions(self, model_id: str, diff: bool = False) -> list[dict]:
         vs = self.workspace.versions(model_id)
@@ -94,9 +100,30 @@ class WorkbenchCore:
         return {"id": model_id, "version": n, "ok": ok, "findings": [f.to_dict() for f in findings]}
 
     # -- writes ----------------------------------------------------------
-    def save(self, model_id: str, code: str, base_version: int | None = None) -> dict:
-        saved = self.workspace.save(model_id, code, base_version)
+    def save(
+        self,
+        model_id: str,
+        code: str,
+        base_version: int | None = None,
+        overwrite: bool = False,
+        base_hash: str | None = None,
+    ) -> dict:
+        """Store *code* as the next version; with *overwrite* (the editor's Save) rewrite the latest one instead."""
+        if overwrite:
+            if base_version is None:
+                raise ValueError("overwrite needs base_version: the version you are editing")
+            saved = self.workspace.overwrite(model_id, code, base_version, base_hash)
+            self._validated.pop((model_id, saved.version), None)  # the text changed: the old check no longer holds
+        else:
+            saved = self.workspace.save(model_id, code, base_version)
         return {"id": saved.model_id, "version": saved.version}
+
+    def delete(self, model_id: str, version: int | None = None) -> dict:
+        """Delete a version or the whole model (moved to the workspace's ``.trash`` folder)."""
+        result = self.workspace.delete(model_id, version)
+        for key in [k for k in self._validated if k[0] == model_id and (version is None or k[1] == version)]:
+            del self._validated[key]
+        return result
 
     # -- model library (nest/nestml on GitHub, cached in the shared folder) ------
     def fetch_library(self, ref: str | None = None, kinds: list[str] | None = None) -> dict:

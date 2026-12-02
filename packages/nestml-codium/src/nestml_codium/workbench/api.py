@@ -13,7 +13,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Mount, Route
 
-from nestml_codium.core.workspace import ConflictError
+from nestml_codium.core.workspace import ConflictError, text_hash
 from nestml_codium.workbench.core import WorkbenchCore
 from nestml_codium.workbench.static_files import RevalidatingStaticFiles
 
@@ -88,12 +88,23 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
 
     async def save(request: Request) -> Response:
         data = await body(request)
-        saved = core.save(data.get("id", ""), data.get("code", ""), _opt_int(data.get("base_version")))
+        overwrite, base_hash = data.get("overwrite", False), data.get("base_hash")
+        if not isinstance(overwrite, bool):
+            raise ValueError("overwrite must be true or false")
+        if base_hash is not None and not isinstance(base_hash, str):
+            raise ValueError("base_hash must be a string")
+        saved = core.save(
+            data.get("id", ""), data.get("code", ""), _opt_int(data.get("base_version")), overwrite, base_hash
+        )
         # the model list shows whether this version passed the check; the save has succeeded either way, so a
         # validator that is down only leaves the version a draft
         with contextlib.suppress(Exception):
             await run_in_threadpool(core.validate, saved["id"], saved["version"])
-        return _ok(saved)
+        return _ok({**saved, "hash": text_hash(data.get("code", ""))})  # what an overwriting Save is based on next
+
+    async def delete(request: Request) -> Response:
+        data = await body(request)
+        return _ok(core.delete(data.get("id", ""), _opt_int(data.get("version"))))
 
     async def generation(request: Request) -> Response:
         data = await body(request)
@@ -141,6 +152,7 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         Route("/api/generation", guarded(generation), methods=["POST"]),
         Route("/api/environment", guarded(environment)),
         Route("/api/save", guarded(save), methods=["POST"]),
+        Route("/api/delete", guarded(delete), methods=["POST"]),
         Route("/api/completions", guarded(completions)),
         Route("/api/hover", guarded(hover)),
         Route("/api/vocabulary", guarded(vocabulary)),
