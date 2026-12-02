@@ -1,5 +1,5 @@
 // The blocks of a NESTML model and what is in the ones the workflow diagram draws: the equations (kernels, inlines
-// and ODEs) and the steps of the update block. Pure text scanning, like declarations.ts: it only reports what is written.
+// and ODEs). Pure text scanning, like declarations.ts: it only reports what is written.
 
 export interface SourceLine {
   n: number; // 0-based line in the text
@@ -86,46 +86,6 @@ export function equationsOf(blocks: readonly Block[]): Equation[] {
     }
   }
   return out;
-}
-
-export interface Step {
-  title: string; // the header (`if V_m >= V_th`) or the first statement
-  desc: string[]; // what is nested under it, or the statements that follow
-  text: string; // everything the step says, for finding the names it uses
-  line: number;
-  header: boolean; // an if/else/loop: `body` holds the lines nested under it
-  body: SourceLine[]; // the nested lines, with their places in the text
-}
-
-const MAX_DESC = 3;
-
-/** The steps of an `update` block: each top-level `if`/`else`/loop with what is nested in it, and each other statement, one by one. */
-export function stepsOf(body: readonly SourceLine[]): Step[] {
-  if (!body.length) return [];
-  const base = Math.min(...body.map((l) => l.indent));
-  const steps: Step[] = [];
-  const shorten = (lines: string[]): string[] => (lines.length > MAX_DESC ? [...lines.slice(0, MAX_DESC), "…"] : lines);
-  for (let i = 0; i < body.length; i++) {
-    const l = body[i];
-    if (l.indent !== base) continue; // nested lines are taken with their header
-    const nestedLines: SourceLine[] = [];
-    while (i + 1 < body.length && body[i + 1].indent > base) nestedLines.push(body[++i]);
-    const nested = nestedLines.map((n) => n.text);
-    if (l.text.endsWith(":")) {
-      steps.push({
-        title: l.text.slice(0, -1).trim(),
-        desc: shorten(nested),
-        text: [l.text, ...nested].join("\n"),
-        line: l.n,
-        header: true,
-        body: nestedLines,
-      });
-    } else {
-      // every statement is a step of its own, in the order of the code
-      steps.push({ title: l.text, desc: [], text: l.text, line: l.n, header: false, body: [] });
-    }
-  }
-  return steps;
 }
 
 /** The names a piece of text uses (numbers like `1e3` do not count). */

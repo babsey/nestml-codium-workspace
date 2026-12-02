@@ -5,12 +5,13 @@
 import { Diagram, buildDiagram } from "./diagram-model";
 import { Direction, Layout, layoutDiagram, measure } from "./diagram-layout";
 import { toMermaid } from "./diagram-mermaid";
-import { Drawn, drawDiagram, placeGroups, placeNode, updateEdges } from "./diagram-svg";
+import { Drawn, drawDiagram, placeNode, updateEdges } from "./diagram-svg";
 import { View, fitView, panBy, wheelFactor, zoomAt } from "./diagram-viewport";
 
 export { cut } from "./diagram-svg";
 
 const SPLIT_KEY = "nestml-codium-diagram-split";
+const DETAILS_KEY = "nestml-codium-diagram-details";
 const DIRECTION_KEY = "nestml-codium-diagram-direction";
 const STEP = 1.25; // one press of + or -
 const PAN_STEP = 48; // one press of an arrow key
@@ -22,6 +23,14 @@ function readSplit(): boolean {
     return localStorage.getItem(SPLIT_KEY) === "1";
   } catch {
     return false;
+  }
+}
+
+function readDetails(): boolean {
+  try {
+    return localStorage.getItem(DETAILS_KEY) !== "0"; // on unless it was turned off
+  } catch {
+    return true;
   }
 }
 
@@ -37,6 +46,7 @@ export class DiagramView {
   private layout: Layout | null = null;
   private view: View = { k: 1, tx: 0, ty: 0 };
   private split = readSplit(); // one box per variable of the state and the parameters
+  private details = readDetails(); // types and values of the inputs, the state and the parameters, or only their names
   private direction = readDirection(); // top-down or left-right
   private diagram: Diagram | null = null;
   private text = "";
@@ -49,6 +59,7 @@ export class DiagramView {
   private readonly note: HTMLElement;
   private readonly fitButton: HTMLButtonElement;
   private readonly splitButton: HTMLButtonElement;
+  private readonly detailsButton: HTMLButtonElement;
   private readonly resetButton: HTMLButtonElement;
   private readonly directionButton: HTMLButtonElement;
   private readonly copyButton: HTMLButtonElement;
@@ -70,8 +81,13 @@ export class DiagramView {
     );
     this.splitButton = this.button(
       "Split",
-      "One box for every variable of the state and of the parameters, instead of one box each",
+      "One box for every variable of the state, every parameter and every equation, instead of one box each",
       () => this.setSplit(!this.split),
+    );
+    this.detailsButton = this.button(
+      "Details",
+      "Show the type and the value of the inputs, the state and the parameters, or only their names",
+      () => this.setDetails(!this.details),
     );
     this.resetButton = this.button("Reset layout", "Put the boxes back where the diagram puts them", () =>
       this.resetLayout(),
@@ -87,7 +103,7 @@ export class DiagramView {
       "Copy the diagram as Mermaid flowchart text, for docs and READMEs",
       () => void this.copyMermaid(),
     );
-    bar.append(this.splitButton, this.directionButton, this.resetButton, this.copyButton);
+    bar.append(this.splitButton, this.detailsButton, this.directionButton, this.resetButton, this.copyButton);
     const hint = document.createElement("span");
     hint.className = "dg-hint";
     hint.textContent = "Drag to move · drag a box · scroll to zoom";
@@ -110,7 +126,7 @@ export class DiagramView {
     if (modelKey !== this.modelKey) this.manual.clear(); // another model: its boxes are somewhere else
     this.modelKey = modelKey;
     this.text = text;
-    const diagram = buildDiagram(text, { split: this.split });
+    const diagram = buildDiagram(text, { split: this.split, details: this.details });
     this.diagram = diagram;
     this.layout = diagram.nodes.length
       ? layoutDiagram(diagram, { direction: this.direction, manual: this.manual })
@@ -141,6 +157,7 @@ export class DiagramView {
   private syncButtons(): void {
     this.fitButton.setAttribute("aria-pressed", String(this.fit));
     this.splitButton.setAttribute("aria-pressed", String(this.split));
+    this.detailsButton.setAttribute("aria-pressed", String(this.details));
     this.directionButton.setAttribute("aria-pressed", String(this.direction === "LR"));
   }
 
@@ -166,6 +183,17 @@ export class DiagramView {
       this.copyButton.textContent = "Copy failed";
     }
     setTimeout(() => (this.copyButton.textContent = label), 1500);
+  }
+
+  private setDetails(details: boolean): void {
+    this.details = details;
+    try {
+      localStorage.setItem(DETAILS_KEY, details ? "1" : "0");
+    } catch {
+      /* only the memory of the choice is lost */
+    }
+    this.syncButtons();
+    this.update(this.text, this.modelKey);
   }
 
   private setSplit(split: boolean): void {
@@ -330,7 +358,6 @@ export class DiagramView {
       layout,
       layout.edges.map((e) => e.edge),
     );
-    placeGroups(this.drawn, layout.nodes);
     updateEdges(this.drawn, layout.edges);
     this.resetButton.hidden = false;
   }

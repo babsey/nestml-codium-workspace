@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { NODE_W, VAR_W, layoutDiagram, measure, smooth } from "../src/diagram-layout";
+import { ROW_H, blockHeight, rowCentre } from "../src/diagram-geometry";
+import { NODE_W, VAR_W, layoutDiagram, measure } from "../src/diagram-layout";
 import type { Layout, Placed } from "../src/diagram-layout";
 import { buildDiagram } from "../src/diagram-model";
 import { route } from "../src/diagram-routes";
@@ -11,128 +12,166 @@ const at = (id: string, l: Layout = layout) => l.nodes.find((n) => n.node.id ===
 const numbers = (d: string) => (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
 const first = (d: string) => numbers(d).slice(0, 2);
 const last = (d: string) => numbers(d).slice(-2);
-/** Is the point on the outline of the box, give or take a pixel or two? */
-const onBox = ([x, y]: number[], p: Placed, slack = 2) =>
-  x >= p.x - slack && x <= p.x + p.w + slack && y >= p.y - slack && y <= p.y + p.h + slack;
-const leaves = (l: Layout) => l.nodes.filter((n) => n.node.kind !== "group");
-const inside = (a: Placed, outer: Placed, slack = 0.5) =>
-  a.x >= outer.x - slack &&
-  a.y >= outer.y - slack &&
-  a.x + a.w <= outer.x + outer.w + slack &&
-  a.y + a.h <= outer.y + outer.h + slack;
+/** The height of the line of a block that a row id names. */
+const rowY = (l: Layout, rowId: string) => {
+  const block = l.nodes.find((n) => n.node.rows?.some((r) => r.id === rowId))!;
+  return (
+    block.y +
+    rowCentre(
+      block.node,
+      block.node.rows!.findIndex((r) => r.id === rowId),
+    )
+  );
+};
+/** Is the point at the end of an arrow where an arrow to *id* should end: on the box, or at the side of a block at the line? */
+const ends = (l: Layout, point: number[], id: string, slack = 2) => {
+  const row = l.nodes.flatMap((n) => (n.node.rows ?? []).map((r) => ({ n, r }))).find((x) => x.r.id === id);
+  if (row) {
+    const sideX = Math.abs(point[0] - row.n.x) < slack || Math.abs(point[0] - (row.n.x + row.n.w)) < slack;
+    return sideX && Math.abs(point[1] - rowY(l, id)) < slack;
+  }
+  const p = at(id, l);
+  return (
+    point[0] >= p.x - slack && point[0] <= p.x + p.w + slack && point[1] >= p.y - slack && point[1] <= p.y + p.h + slack
+  );
+};
 /** The distance between two boxes (0 when they touch). */
 const gap = (a: Placed, b: Placed) =>
   Math.hypot(Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w)), Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h)));
-const NEAR = 150;
-const FREE_NEAR = 40; // "right beside" is a few steps away at most
+const NEAR = 200; // "right beside" is a few steps away at most
+const FREE_NEAR = 40;
+const apart = (a: Placed, b: Placed) =>
+  a.x + a.w <= b.x + 0.5 || b.x + b.w <= a.x + 0.5 || a.y + a.h <= b.y + 0.5 || b.y + b.h <= a.y + 0.5;
+const owner = (d: typeof diagram, id: string) =>
+  d.nodes.find((n) => n.id === id || n.rows?.some((r) => r.id === id))!.id;
 /** The nearest of the boxes that use (or write) a free box. */
 const nearestUser = (l: Layout, d: typeof diagram, id: string) =>
   Math.min(
     ...d.edges
-      .flatMap((e) => (e.from === id ? [e.to] : e.to === id ? [e.from] : []))
-      .map((other) => gap(at(id, l), at(other, l))),
+      .flatMap((e) => (owner(d, e.from) === id ? [e.to] : owner(d, e.to) === id ? [e.from] : []))
+      .map((other) => gap(at(id, l), at(owner(d, other), l))),
   );
-const apart = (a: Placed, b: Placed) =>
-  a.x + a.w <= b.x + 0.5 || b.x + b.w <= a.x + 0.5 || a.y + a.h <= b.y + 0.5 || b.y + b.h <= a.y + 0.5;
 
 describe("layoutDiagram", () => {
   it("places every box, none on top of another, everything inside the drawing", () => {
     expect(layout.nodes).toHaveLength(diagram.nodes.length);
-    const boxes = leaves(layout);
-    for (let i = 0; i < boxes.length; i++) {
-      const n = boxes[i];
+    for (let i = 0; i < layout.nodes.length; i++) {
+      const n = layout.nodes[i];
       expect(n.x).toBeGreaterThanOrEqual(layout.originX);
       expect(n.y).toBeGreaterThanOrEqual(layout.originY);
       expect(n.x + n.w).toBeLessThanOrEqual(layout.originX + layout.width);
       expect(n.y + n.h).toBeLessThanOrEqual(layout.originY + layout.height);
-      for (let j = i + 1; j < boxes.length; j++)
-        expect(apart(n, boxes[j]), `${n.node.id} / ${boxes[j].node.id}`).toBe(true);
+      for (let j = i + 1; j < layout.nodes.length; j++)
+        expect(apart(n, layout.nodes[j]), `${n.node.id} / ${layout.nodes[j].node.id}`).toBe(true);
     }
   });
 
-  it("draws a frame round the members of every group, and the frame of a group inside the frame of the group it is in", () => {
-    const frames = layout.nodes.filter((n) => n.node.kind === "group");
-    expect(frames.map((f) => f.node.id)).toEqual(["grp:update", "grp:0", "grp:1", "grp:2"]);
-    for (const n of layout.nodes) {
-      if (n.node.parent) expect(inside(n, at(n.node.parent)), `${n.node.id} in ${n.node.parent}`).toBe(true);
-    }
-    expect(at("grp:update").w).toBeGreaterThan(0);
-    // a box that is not a member is not inside a frame
-    for (const f of frames) expect(inside(at("eq:V_m'"), f), `V_m' in ${f.node.id}`).toBe(false);
+  it("makes the update block one box, as high as its rows, with a title bar", () => {
+    const block = at("blk:update");
+    expect(block.h).toBe(blockHeight(block.node));
+    expect(block.h).toBeGreaterThan(8 * ROW_H); // eight rows
+    expect(layout.nodes.filter((n) => n.node.kind === "block").map((n) => n.node.id)).toEqual([
+      "blk:equations",
+      "blk:update",
+    ]);
   });
 
-  it("stacks every box of the update block in one column, one under the other, in the order of the code", () => {
-    const code = ["up:0", "st:0:0", "up:1", "st:1:0", "up:2", "st:2:0", "st:2:1", "emit:2"];
-    const column = code.map((id) => at(id));
-    for (let i = 1; i < column.length; i++)
-      expect(column[i].y, `${code[i - 1]} above ${code[i]}`).toBeGreaterThan(column[i - 1].y + column[i - 1].h - 0.5);
-    const centres = column.map((p) => p.x + p.w / 2);
-    expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(0.5); // one column, exactly
-  });
-
-  it("makes the column a row when the flow runs left to right", () => {
-    const lr = layoutDiagram(diagram, { direction: "LR" });
-    const code = ["up:0", "st:0:0", "up:1", "st:1:0", "up:2", "st:2:0", "st:2:1", "emit:2"];
-    const row = code.map((id) => at(id, lr));
-    for (let i = 1; i < row.length; i++) expect(row[i].x).toBeGreaterThan(row[i - 1].x + row[i - 1].w - 0.5);
-    const centres = row.map((p) => p.y + p.h / 2);
-    expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(0.5);
-  });
-
-  it("routes the arrows at the aligned boxes again, so that each still starts and ends at its boxes", () => {
-    for (const e of layout.edges.filter((x) => x.edge.from.startsWith("st:") || x.edge.to.startsWith("st:"))) {
-      expect(onBox(first(e.d), at(e.edge.from)), `${e.edge.from} -> ${e.edge.to}`).toBe(true);
-      expect(onBox(last(e.d), at(e.edge.to)), `${e.edge.from} -> ${e.edge.to}`).toBe(true);
-    }
-  });
-
-  it("stacks the groups of the update block one under the other, in the order of the code", () => {
-    const g = ["grp:0", "grp:1", "grp:2"].map((id) => at(id));
-    expect(g[0].y + g[0].h).toBeLessThanOrEqual(g[1].y + 0.5);
-    expect(g[1].y + g[1].h).toBeLessThanOrEqual(g[2].y + 0.5);
-  });
-
-  it("runs the flow top-down: inputs, the inline, the ODE, the steps in order, emit_spike(), the output", () => {
-    const chain = ["in:exc_spikes", "eq:I_syn", "eq:V_m'", "up:1", "up:2", "emit:2", "out"];
+  it("puts the blocks in columns, left to right: inputs and parameters, equations, state, update, output", () => {
+    const x = (id: string) => at(id).x;
+    expect(x("blk:input")).toBe(x("blk:params")); // one column, one under the other
+    expect(at("blk:input").y + at("blk:input").h).toBeLessThan(at("blk:params").y);
+    const chain = ["blk:input", "blk:equations", "blk:state", "blk:update", "blk:output"];
     for (let i = 1; i < chain.length; i++)
-      expect(at(chain[i]).y, `${chain[i - 1]} above ${chain[i]}`).toBeGreaterThan(at(chain[i - 1]).y);
-    expect(at("up:0").y).toBeLessThan(at("up:1").y); // the steps keep the order of the code
-    expect(at("up:1").y).toBeLessThan(at("up:2").y);
-    expect(at("up:0").y).toBeLessThan(at("st:0:0").y); // a condition is above the statements of its body
+      expect(x(chain[i]), `${chain[i - 1]} left of ${chain[i]}`).toBeGreaterThan(x(chain[i - 1]) + at(chain[i - 1]).w);
   });
 
-  it("puts the state and the parameters right beside a box that uses them, not in the order of the flow", () => {
-    for (const id of ["state", "params"]) {
-      expect(nearestUser(layout, diagram, id), id).toBeLessThanOrEqual(NEAR);
-      for (const p of layout.nodes.filter((n) => n.node.kind === "group"))
-        expect(inside(at(id), p), `${id} in ${p.node.id}`).toBe(false);
-    }
+  it("runs the same flow with a box for each kernel, inline and ODE when split: a kernel above the inline it convolves with", () => {
+    const split = layoutDiagram(buildDiagram(IAF, { split: true }));
+    expect(at("kernel:I_kernel_exc", split).y).toBeLessThan(at("eq:I_syn", split).y);
+    const chain = ["in:exc_spikes", "eq:I_syn", "eq:V_m'", "blk:update", "out"];
+    for (let i = 1; i < chain.length; i++) expect(at(chain[i], split).y).toBeGreaterThan(at(chain[i - 1], split).y);
+  });
+
+  it("stacks the handlers and the update block in one column, and leaves out the columns with nothing in them", () => {
+    const m = layoutDiagram(
+      buildDiagram(
+        "model m:\n    state:\n        a real = 0\n    equations:\n        a' = 1\n    input:\n        s <- spike\n    update:\n        integrate_odes()\n    onReceive(s):\n        a += 1\n    onCondition(a > 1):\n        a = 0\n",
+      ),
+    );
+    expect(at("blk:update", m).x).toBe(at("blk:rx0", m).x);
+    expect(at("blk:update", m).x).toBe(at("blk:rx1", m).x);
+    expect(at("blk:rx0", m).y).toBeGreaterThan(at("blk:update", m).y + at("blk:update", m).h);
+    expect(m.nodes.some((p) => p.node.kind === "params")).toBe(false); // no parameters: no column for them
+  });
+
+  it("puts the state right beside a box that uses it, not in the order of the flow", () => {
+    expect(nearestUser(layout, diagram, "blk:state")).toBeLessThanOrEqual(NEAR);
+  });
+
+  it("puts the parameters in the column of the inputs: the same middle line, and the state never further left", () => {
+    const params = at("blk:params");
+    const input = at("blk:input");
+    expect(Math.abs(params.x + params.w / 2 - (input.x + input.w / 2))).toBeLessThan(1);
+    expect(at("blk:state").x).toBeGreaterThanOrEqual(params.x);
+    expect(apart(params, input)).toBe(true);
   });
 
   it("runs the same flow left to right when asked", () => {
     const lr = layoutDiagram(diagram, { direction: "LR" });
-    const chain = ["in:exc_spikes", "eq:I_syn", "eq:V_m'", "st:1:0", "up:2", "st:2:0", "emit:2", "out"];
+    const chain = ["blk:input", "blk:equations", "blk:update", "blk:output"];
     for (let i = 1; i < chain.length; i++) expect(at(chain[i], lr).x).toBeGreaterThan(at(chain[i - 1], lr).x);
   });
 
-  it("draws a path for every arrow, from the box it leaves to the box it enters", () => {
-    expect(layout.edges).toHaveLength(diagram.edges.length);
+  it("draws a path for every arrow, from the box or the line it leaves to the box or the line it enters", () => {
+    // an arrow between two lines of the same box is not drawn: the rows say the order
+    const drawn = diagram.edges.filter((e) => owner(diagram, e.from) !== owner(diagram, e.to));
+    expect(layout.edges).toHaveLength(drawn.length);
+    expect(drawn.length).toBeLessThan(diagram.edges.length);
     for (const e of layout.edges) {
       expect(e.d).toMatch(/^M [\d. -]+( [CL] [\d. ,-]+)+$/);
-      expect(onBox(first(e.d), at(e.edge.from)), `${e.edge.from} -> ${e.edge.to} starts at ${e.edge.from}`).toBe(true);
-      expect(onBox(last(e.d), at(e.edge.to)), `${e.edge.from} -> ${e.edge.to} ends at ${e.edge.to}`).toBe(true);
+      expect(ends(layout, first(e.d), e.edge.from), `${e.edge.from} -> ${e.edge.to} starts at ${e.edge.from}`).toBe(
+        true,
+      );
+      expect(ends(layout, last(e.d), e.edge.to), `${e.edge.from} -> ${e.edge.to} ends at ${e.edge.to}`).toBe(true);
     }
   });
 
-  it("draws an arrow back into the state against the flow: it leaves the step and enters the state", () => {
-    const back = layout.edges.find((e) => e.edge.from === "up:2" && e.edge.to === "state")!;
-    expect(first(back.d)[1]).toBeGreaterThan(last(back.d)[1]); // it runs upwards
+  it("ends the arrows at the line they are about: the ODE at integrate_odes(), the spike from emit_spike(), the writes from the ifs", () => {
+    const edge = (from: string, to: string) => layout.edges.find((e) => e.edge.from === from && e.edge.to === to)!;
+    expect(Math.abs(last(edge("eq:V_m'", "up:3").d)[1] - rowY(layout, "up:3"))).toBeLessThan(1);
+    expect(Math.abs(first(edge("up:7", "out").d)[1] - rowY(layout, "up:7"))).toBeLessThan(1);
+    expect(Math.abs(first(edge("up:4", "state:V_m").d)[1] - rowY(layout, "up:4"))).toBeLessThan(1);
+    // different rows of the block: different heights
+    expect(rowY(layout, "up:7")).toBeGreaterThan(rowY(layout, "up:3"));
+  });
+
+  it("ends the arrows at the rows of the equations too: the input at the inline, the time constants at their kernels", () => {
+    const edge = (from: string, to: string) => layout.edges.find((e) => e.edge.from === from && e.edge.to === to)!;
+    expect(Math.abs(last(edge("in:exc_spikes", "eq:I_syn").d)[1] - rowY(layout, "eq:I_syn"))).toBeLessThan(1);
+    expect(
+      Math.abs(last(edge("param:tau_syn_exc", "kernel:I_kernel_exc").d)[1] - rowY(layout, "kernel:I_kernel_exc")),
+    ).toBeLessThan(1);
+    expect(Math.abs(first(edge("eq:V_m'", "up:3").d)[1] - rowY(layout, "eq:V_m'"))).toBeLessThan(1); // from the ODE row to the integrate row
+    expect(rowY(layout, "eq:V_m'")).toBeGreaterThan(rowY(layout, "eq:I_syn"));
+  });
+
+  it("enters a block by its left side (what it reads) and leaves it by its right side (what it defines)", () => {
+    const block = at("blk:update");
+    for (const e of layout.edges.filter(
+      (x) =>
+        (x.edge.to.startsWith("up:") || x.edge.from.startsWith("up:")) &&
+        !(x.edge.from.startsWith("eq:") || x.edge.from.startsWith("kernel:")),
+    )) {
+      const point = e.edge.to.startsWith("up:") ? last(e.d) : first(e.d);
+      const side =
+        Math.abs(point[0] - block.x) < 1 ? "left" : Math.abs(point[0] - (block.x + block.w)) < 1 ? "right" : "";
+      expect(side, `${e.edge.from} -> ${e.edge.to}`).not.toBe("");
+      expect(side, `${e.edge.from} -> ${e.edge.to}`).toBe(e.edge.to.startsWith("up:") ? "left" : "right");
+    }
   });
 
   it("gives every label a place", () => {
-    for (const e of layout.edges) {
-      expect(Number.isFinite(e.label.x) && Number.isFinite(e.label.y)).toBe(true);
-    }
+    for (const e of layout.edges) expect(Number.isFinite(e.label.x) && Number.isFinite(e.label.y)).toBe(true);
   });
 
   it("is the same every time", () => {
@@ -173,11 +212,11 @@ describe("the inputs come first and the outputs last", () => {
     const p = at(id, l);
     return direction === "TB" ? p.y + p.h / 2 : p.x + p.w / 2;
   };
-  const flowKinds = new Set(["input", "kernel", "eq", "update", "emit", "output"]);
+  const flowKinds = new Set(["input", "kernel", "eq", "block", "output"]);
 
   for (const direction of ["TB", "LR"] as const) {
     it(`holds for the sample model, ${direction === "TB" ? "top-down" : "left to right"}`, () => {
-      const l = layoutDiagram(diagram, { direction });
+      const l = layoutDiagram(buildDiagram(IAF, { split: true }), { direction });
       const flow = l.nodes.filter((n) => flowKinds.has(n.node.kind));
       const inputs = flow.filter((n) => n.node.kind === "input").map((n) => along(l, n.node.id, direction));
       const outputs = flow.filter((n) => n.node.kind === "output").map((n) => along(l, n.node.id, direction));
@@ -246,12 +285,10 @@ describe("the inputs come first and the outputs last", () => {
       constraints: [],
     };
     const l = layoutDiagram(d);
-    expect(Math.abs(along(l, "params", "TB") - along(l, "eq:z", "TB"))).toBeLessThan(1); // the same row as what uses it
-    expect(Math.abs(along(l, "state", "TB") - along(l, "eq:y", "TB"))).toBeLessThan(1);
+    expect(at("params", l).y + at("params", l).h).toBeLessThanOrEqual(at("eq:z", l).y); // above what uses it (top-down)
     expect(gap(at("params", l), at("eq:z", l))).toBeLessThan(FREE_NEAR); // beside, close
     expect(apart(at("params", l), at("eq:z", l))).toBe(true);
-    // and the flow is where it was without them: the same order from the first input to the output
-    const order = ["in:a", "eq:x", "eq:y", "eq:z", "out"];
+    const order = ["in:a", "eq:x", "eq:y", "eq:z", "out"]; // and the flow is where it was without them
     for (let i = 1; i < order.length; i++)
       expect(along(l, order[i], "TB")).toBeGreaterThan(along(l, order[i - 1], "TB"));
   });
@@ -262,8 +299,7 @@ describe("the inputs come first and the outputs last", () => {
       edges: [edge("params", "eq:x"), edge("state", "eq:x")],
       constraints: [],
     };
-    const l = layoutDiagram(d);
-    const boxes = l.nodes;
+    const boxes = layoutDiagram(d).nodes;
     for (let i = 0; i < boxes.length; i++)
       for (let j = i + 1; j < boxes.length; j++)
         expect(apart(boxes[i], boxes[j]), `${boxes[i].node.id} / ${boxes[j].node.id}`).toBe(true);
@@ -281,91 +317,84 @@ describe("the inputs come first and the outputs last", () => {
 });
 
 describe("split mode", () => {
-  const split = layoutDiagram(buildDiagram(IAF, { split: true }));
+  const splitDiagram = buildDiagram(IAF, { split: true });
+  const split = layoutDiagram(splitDiagram);
   it("has a small box per variable, none on top of another", () => {
     const small = split.nodes.filter((n) => n.node.small);
     expect(small).toHaveLength(11);
-    for (const n of small) expect(n.w).toBe(VAR_W);
-    const boxes = leaves(split);
-    for (let i = 0; i < boxes.length; i++) {
-      for (let j = i + 1; j < boxes.length; j++)
-        expect(apart(boxes[i], boxes[j]), `${boxes[i].node.id} / ${boxes[j].node.id}`).toBe(true);
-    }
+    for (const n of small) expect(n.w).toBe(Math.max(VAR_W, Math.ceil(n.node.code!.length * 7.3) + 24)); // as wide as its line
+    expect(small.every((n) => n.h === 36)).toBe(true);
+    for (let i = 0; i < split.nodes.length; i++)
+      for (let j = i + 1; j < split.nodes.length; j++)
+        expect(apart(split.nodes[i], split.nodes[j]), `${split.nodes[i].node.id} / ${split.nodes[j].node.id}`).toBe(
+          true,
+        );
   });
   it("puts a variable right beside a box that uses it", () => {
-    for (const id of ["param:V_th", "param:E_L", "state:V_m", "state:refr_t"])
-      expect(nearestUser(split, buildDiagram(IAF, { split: true }), id), id).toBeLessThanOrEqual(NEAR);
-    expect(gap(at("param:V_th", split), at("up:2", split))).toBeLessThanOrEqual(NEAR);
+    for (const id of ["state:V_m", "state:refr_t"])
+      expect(nearestUser(split, splitDiagram, id), id).toBeLessThanOrEqual(NEAR);
   });
-});
-
-describe("smooth", () => {
-  it("is a straight line for two points and a curve through all of them for more", () => {
-    expect(
-      smooth([
-        { x: 0, y: 0 },
-        { x: 10, y: 20 },
-      ]),
-    ).toBe("M 0 0 L 10 20");
-    const d = smooth([
-      { x: 0, y: 0 },
-      { x: 10, y: 20 },
-      { x: 30, y: 20 },
-      { x: 40, y: 50 },
-    ]);
-    expect(d.match(/ C /g)).toHaveLength(3);
-    expect(last(d)).toEqual([40, 50]);
+  it("leaves the parameters free in Split mode: beside a box that uses them, the inputs where the flow put them", () => {
+    for (const id of ["param:V_th", "param:E_L"])
+      expect(nearestUser(split, splitDiagram, id), id).toBeLessThanOrEqual(NEAR);
+    const first = split.nodes.find((n) => n.node.kind === "input")!;
+    const params = split.nodes.filter((n) => n.node.kind === "params");
+    expect(params.some((p) => Math.abs(p.x + p.w / 2 - (first.x + first.w / 2)) > 1)).toBe(true);
   });
-  it("is empty for fewer than two points", () => expect(smooth([{ x: 1, y: 1 }])).toBe(""));
+  it("puts a parameter above a box that needs it in a top-down flow, and left of it when the flow runs sideways", () => {
+    for (const direction of ["TB", "LR"] as const) {
+      const l = layoutDiagram(splitDiagram, { direction });
+      for (const p of l.nodes.filter((n) => n.node.kind === "params")) {
+        const users = splitDiagram.edges
+          .filter((e) => e.from === p.node.id)
+          .map((e) => at(owner(splitDiagram, e.to), l));
+        const before = (u: Placed) => (direction === "TB" ? p.y + p.h <= u.y : p.x + p.w <= u.x);
+        expect(users.some(before), `${p.node.id} ${direction}`).toBe(true);
+      }
+    }
+  });
+  it("ends the arrow of a variable at the line that uses it", () => {
+    const e = split.edges.find((x) => x.edge.from === "param:V_th" && x.edge.to === "up:4")!;
+    expect(ends(split, last(e.d), "up:4")).toBe(true);
+  });
 });
 
 describe("a box moved by hand", () => {
   const base = layoutDiagram(diagram);
-  const moved = layoutDiagram(diagram, { manual: new Map([["eq:V_m'", { x: 900, y: 700 }]]) });
+  const moved = layoutDiagram(diagram, { manual: new Map([["blk:output", { x: 900, y: 1500 }]]) });
   const key = (e: { edge: { from: string; to: string } }) => `${e.edge.from}>${e.edge.to}`;
   it("is where the user put it, and is remembered as moved", () => {
-    const p = at("eq:V_m'", moved);
-    expect([p.x, p.y]).toEqual([900, 700]);
-    expect([...moved.manual]).toEqual(["eq:V_m'"]);
+    const p = at("blk:output", moved);
+    expect([p.x, p.y]).toEqual([900, 1500]);
+    expect([...moved.manual]).toEqual(["blk:output"]);
     expect(base.manual.size).toBe(0);
   });
-  it("has the arrows at it follow it, and leaves the others as the layout drew them", () => {
+  it("has the arrows at it follow it, and leaves the others as they were", () => {
     const paths = (l: Layout) => new Map(l.edges.map((e) => [key(e), e.d]));
     const a = paths(base);
     const b = paths(moved);
-    for (const [k, d] of b) {
-      const touches = k.includes("eq:V_m'");
-      expect(d === a.get(k), k).toBe(!touches);
-    }
-    expect(onBox(last(b.get("eq:I_syn>eq:V_m'")!), at("eq:V_m'", moved))).toBe(true);
+    for (const [k, d] of b) expect(d === a.get(k), k).toBe(!k.endsWith(">out"));
+    expect(ends(moved, last(b.get("up:7>out")!), "out")).toBe(true);
   });
   it("is measured again when a box is moved after the layout", () => {
     const l = layoutDiagram(diagram);
-    const p = at("out", l);
+    const p = at("blk:output", l);
     p.x = 2000;
-    l.manual.add("out");
+    l.manual.add("blk:output");
     measure(l, diagram.edges);
     expect(l.width).toBeGreaterThan(2000 + NODE_W);
-    expect(onBox(last(l.edges.find((e) => e.edge.to === "out")!.d), p)).toBe(true);
+    expect(ends(l, last(l.edges.find((e) => e.edge.to === "out")!.d), "out")).toBe(true);
   });
-});
-
-describe("a frame follows the boxes in it", () => {
-  it("grows to hold a box that was moved out of it, and shrinks back when it is put back", () => {
-    const l = layoutDiagram(diagram);
-    const before = { ...at("grp:2", l) };
-    const member = at("st:2:1", l);
-    const home = member.x;
-    member.x = before.x + before.w + 300; // out past the right edge of the frame
-    l.manual.add("st:2:1");
-    measure(l, diagram.edges);
-    const grown = at("grp:2", l);
-    expect(grown.w).toBeGreaterThan(before.w + 250);
-    expect(inside(member, grown)).toBe(true);
-    expect(inside(at("grp:2", l), at("grp:update", l))).toBe(true); // and the frame round it follows
-    member.x = home;
-    measure(l, diagram.edges);
-    expect(at("grp:2", l).w).toBeCloseTo(before.w);
+  it("has the arrows at the lines of the update block follow the block when it is moved", () => {
+    const l = layoutDiagram(diagram, { manual: new Map([["blk:update", { x: 1500, y: 40 }]]) });
+    expect([at("blk:update", l).x, at("blk:update", l).y]).toEqual([1500, 40]);
+    for (const e of l.edges.filter((x) => x.edge.to === "up:3"))
+      expect(ends(l, last(e.d), "up:3"), "the ODE arrow ends at integrate_odes() where the block is now").toBe(true);
+    expect(ends(l, first(l.edges.find((e) => e.edge.from === "up:7")!.d), "up:7")).toBe(true);
+  });
+  it("has the arrows at the lines of the equations follow the equations box when it is moved", () => {
+    const l = layoutDiagram(diagram, { manual: new Map([["blk:equations", { x: 1500, y: 700 }]]) });
+    for (const e of l.edges.filter((x) => x.edge.to === "eq:I_syn")) expect(ends(l, last(e.d), "eq:I_syn")).toBe(true);
   });
 });
 
@@ -377,12 +406,22 @@ describe("route", () => {
     w: 100,
     h: 50,
   });
-  it("runs sideways between boxes side by side, from the right side of one to the left side of the other", () => {
-    expect(route(box(0, 0), box(300, 100)).d).toMatch(/^M 100 25 C .* 300 125$/);
-    expect(route(box(300, 100), box(0, 0)).d).toMatch(/^M 300 125 C .* 100 25$/);
+  it("uses the top and the bottom for a single line of code in a top-down flow, and the sides otherwise", () => {
+    const code = (x: number, y: number): Placed => ({ ...box(x, y), node: { ...box(x, y).node, code: "a = 1" } });
+    expect(route(code(0, 0), code(0, 200), undefined, undefined, true).d).toBe("M 50 50 L 50 200"); // out by the bottom, in by the top
+    expect(route(code(0, 0), code(300, 200), undefined, undefined, true).d).toMatch(/^M 50 50 C .* 350 200$/);
+    expect(route(code(0, 0), code(300, 100), undefined, undefined, false).d).toMatch(/^M 100 25 C .* 300 125$/); // left-right: the sides
+    expect(route(box(0, 0), box(300, 100), undefined, undefined, true).d).toMatch(/^M 100 25 C .* 300 125$/); // not a code box
   });
-  it("runs vertically between boxes above each other", () => {
-    expect(route(box(0, 0), box(0, 200)).d).toBe("M 50 50 L 50 200");
-    expect(route(box(0, 200), box(10, 0)).d).toMatch(/^M 50 200 C .* 60 50$/);
+  it("leaves by the right side of one box and enters by the left side of the other, whatever the order", () => {
+    expect(route(box(0, 0), box(300, 100)).d).toMatch(/^M 100 25 C .* 300 125$/);
+    expect(route(box(300, 100), box(0, 0)).d).toMatch(/^M 400 125 C .* 0 25$/); // the other is on the left: still out by the right
+    expect(route(box(0, 0), box(0, 200)).d).toMatch(/^M 100 25 C .* 0 225$/); // below: not by the bottom
+  });
+  it("enters a line of a block by the left side and leaves one by the right side, at the height of the line", () => {
+    expect(last(route(box(0, 0), box(300, 100), undefined, 140).d)).toEqual([300, 140]);
+    expect(last(route(box(500, 0), box(300, 100), undefined, 120).d)).toEqual([300, 120]); // even if the other is on the right
+    expect(first(route(box(0, 0), box(300, 100), 30).d)).toEqual([100, 30]);
+    expect(first(route(box(500, 0), box(300, 100), 30).d)).toEqual([600, 30]); // even if the other is on the left
   });
 });

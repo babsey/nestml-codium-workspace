@@ -1,18 +1,25 @@
 // The diagram as Mermaid flowchart text, to paste into a README or a wiki. Boxes get a shape by kind (a stadium for the
 // spike, a cylinder for the state and the parameters), the colours of the diagram, and the arrows keep their labels.
 
-import type { DNode, Diagram, NodeKind } from "./diagram-model";
+import type { DNode, DRow, Diagram, NodeKind } from "./diagram-model";
 
 const FILL: Record<NodeKind, [string, string]> = {
   input: ["#e8eef9", "#9db4de"],
   output: ["#e8eef9", "#9db4de"],
   kernel: ["#f8e6f2", "#d9a3cc"],
-  eq: ["#efe6fb", "#bda3ea"],
-  update: ["#dcecfb", "#98c1ea"],
-  emit: ["#d9efe3", "#7cc3a0"],
+  eq: ["#eef5d6", "#a8c45c"],
+  block: ["#fff1e2", "#e8a766"],
   params: ["#fdf0cf", "#dcb957"],
   state: ["#dcf3ec", "#7fc4ae"],
-  group: ["none", "#6b7280"],
+};
+const BLOCK_STYLE = {
+  equations: "fill:#eef5d6,stroke:#a8c45c",
+  input: "fill:#e8eef9,stroke:#9db4de",
+  output: "fill:#e8eef9,stroke:#9db4de",
+  state: "fill:#dcf3ec,stroke:#7fc4ae",
+  params: "fill:#fdf0cf,stroke:#dcb957",
+  update: "fill:#fff1e2,stroke:#e8a766",
+  handler: "fill:#e3f5f8,stroke:#6fc3d1",
 };
 
 const MAX_LINE = 48;
@@ -31,7 +38,6 @@ function shape(n: DNode, id: string): string {
   const text = [n.title, ...n.desc].map(escapeLabel).join("<br/>");
   switch (n.kind) {
     case "output":
-    case "emit":
       return `${id}(["${text}"])`;
     case "state":
     case "params":
@@ -43,35 +49,58 @@ function shape(n: DNode, id: string): string {
   }
 }
 
+/** A row of a block: a rectangle (the line of an if/else in bold), indented by `.` as Mermaid has no padding. */
+function rowShape(r: DRow, id: string): string {
+  const text = escapeLabel(r.text);
+  return `${id}["${r.kind === "cond" ? `<b>${text}</b>` : text}"]`;
+}
+
 export function toMermaid(d: Diagram, direction: "TB" | "LR" = "TB"): string {
-  const ids = new Map(d.nodes.map((n, i) => [n.id, n.kind === "group" ? `g${i}` : `n${i}`]));
-  const known = new Set(d.nodes.map((n) => n.id));
-  const children = new Map<string | undefined, DNode[]>();
-  for (const n of d.nodes) {
-    const parent = n.parent && known.has(n.parent) ? n.parent : undefined;
-    children.set(parent, [...(children.get(parent) ?? []), n]);
-  }
+  const ids = new Map<string, string>();
+  d.nodes.forEach((n, i) => {
+    ids.set(n.id, n.rows ? `b${i}` : `n${i}`);
+    (n.rows ?? []).forEach((r, k) => ids.set(r.id, `r${i}_${k}`));
+  });
   const lines = [`flowchart ${direction}`];
-  /** A box, or a group as a subgraph with what is in it (an if with its statements, the update block). */
-  const emit = (n: DNode, indent: string): void => {
-    if (n.kind !== "group") return void lines.push(`${indent}${shape(n, ids.get(n.id)!)}`);
-    lines.push(`${indent}subgraph ${ids.get(n.id)}["${escapeLabel(n.title) || " "}"]`);
-    for (const c of children.get(n.id) ?? []) emit(c, `${indent}    `);
-    lines.push(`${indent}end`);
-  };
-  for (const n of children.get(undefined) ?? []) emit(n, "    ");
+  for (const n of d.nodes) {
+    if (!n.rows) {
+      lines.push(`    ${shape(n, ids.get(n.id)!)}`);
+      continue;
+    }
+    // a block is a subgraph with a box for each of its lines, one under the other (the invisible links `~~~` stack them)
+    lines.push(`    subgraph ${ids.get(n.id)}["${escapeLabel(n.title) || " "}"]`);
+    lines.push("        direction TB");
+    for (const r of n.rows ?? []) lines.push(`        ${rowShape(r, ids.get(r.id)!)}`);
+    const rows = n.rows ?? [];
+    for (let k = 1; k < rows.length; k++) lines.push(`        ${ids.get(rows[k - 1].id)} ~~~ ${ids.get(rows[k].id)}`);
+    lines.push("    end");
+  }
   for (const e of d.edges) {
     const from = ids.get(e.from);
     const to = ids.get(e.to);
     if (!from || !to) continue;
     lines.push(e.label ? `    ${from} -->|"${escapeLabel(e.label)}"| ${to}` : `    ${from} --> ${to}`);
   }
-  for (const n of d.nodes.filter((x) => x.kind === "group")) {
-    lines.push(`    style ${ids.get(n.id)} fill:none,stroke:#6b7280,stroke-dasharray:5 4`);
+  for (const n of d.nodes.filter((x) => x.rows)) {
+    const kind =
+      n.id === "blk:equations"
+        ? "equations"
+        : n.id === "blk:input"
+          ? "input"
+          : n.id === "blk:output"
+            ? "output"
+            : n.id === "blk:state"
+              ? "state"
+              : n.id === "blk:params"
+                ? "params"
+                : n.id.startsWith("blk:rx")
+                  ? "handler"
+                  : "update";
+    lines.push(`    style ${ids.get(n.id)} ${BLOCK_STYLE[kind]}`);
   }
   for (const kind of Object.keys(FILL) as NodeKind[]) {
-    if (kind === "group") continue;
-    const members = d.nodes.filter((n) => n.kind === kind).map((n) => ids.get(n.id)!);
+    if (kind === "block") continue;
+    const members = d.nodes.filter((n) => n.kind === kind && !n.rows).map((n) => ids.get(n.id)!);
     if (!members.length) continue;
     lines.push(`    classDef ${kind} fill:${FILL[kind][0]},stroke:${FILL[kind][1]},color:#1f2328`);
     lines.push(`    class ${members.join(",")} ${kind}`);

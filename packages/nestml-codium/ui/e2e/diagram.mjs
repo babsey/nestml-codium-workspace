@@ -37,20 +37,12 @@ export async function diagram({ browser, server }) {
   const before = await sideWidth();
   await page.locator("#tab-diagram").click();
   await page.waitForSelector("#diagram .dg-node");
-  check("the Diagram tab draws a box per part of the model", (await nodes()) === 9, String(await nodes()));
+  check("the Diagram tab draws a box per part of the model", (await nodes()) === 6, String(await nodes()));
   const found = await titles();
   check(
-    "inputs, equation, update steps, output, state and parameters are there",
-    [
-      "exc_spikes",
-      "V_m' =",
-      "integrate_odes()",
-      "if V_m >= V_th",
-      "emit_spike()",
-      "spike",
-      "state",
-      "parameters",
-    ].every((t) => found.includes(t)),
+    "the inputs, equations, update, output, state and parameters are blocks",
+    (await page.locator("#diagram .dg-block-title").allTextContents()).sort().join("|") ===
+      "equations:|input:|output:|parameters:|state:|update:",
     found.join("|"),
   );
   check("the panel makes room for it", (await sideWidth()) > before + 100, `${before} -> ${await sideWidth()}`);
@@ -64,13 +56,18 @@ export async function diagram({ browser, server }) {
     (await page.locator("#diagram .dg-node title").first().textContent()).length > 0,
   );
 
-  // -- groups: the update block, and an if with its statements -------------------------------------------
+  // -- the update block is one box with a row for each line --------------------------------------------
+  check("the update block is one box", (await page.locator("#diagram .dg-node.block.update").count()) === 1);
+  const rows = await page
+    .locator("#diagram .dg-node.block.update .dg-row .dg-row-text")
+    .evaluateAll((els) => els.map((e) => e.textContent));
   check(
-    "the update block is a frame, and so is the if with its statements",
-    (await page.locator("#diagram .dg-group").count()) === 2,
+    "with a row for each of its lines, in the order of the code",
+    rows.join("|") === "integrate_odes()|if V_m >= V_th|V_m = E_L|emit_spike()",
+    rows.join("|"),
   );
-  const placeOf = (selector, sizeOf) =>
-    page.locator(selector).evaluate((el, sizeOf) => {
+  const placeOf = (selector) =>
+    page.locator(selector).evaluate((el) => {
       const g = el.closest("g[transform]");
       const m = /translate\(([-\d.e]+) ([-\d.e]+)\)/.exec(g.getAttribute("transform"));
       const r = g.querySelector("rect");
@@ -80,36 +77,73 @@ export async function diagram({ browser, server }) {
         w: Number(r.getAttribute("width")),
         h: Number(r.getAttribute("height")),
       };
-    }, sizeOf);
-  const frame = (id) => placeOf(`#diagram .dg-group[data-id="${id}"] rect`);
-  const boxOf = (id) => placeOf(`#diagram .dg-node[data-id="${id}"] rect`);
-  const holds = (outer, a) =>
-    a.x >= outer.x - 1 &&
-    a.y >= outer.y - 1 &&
-    a.x + a.w <= outer.x + outer.w + 1 &&
-    a.y + a.h <= outer.y + outer.h + 1;
-  const updateFrame = await frame("grp:update");
-  const ifFrame = await frame("grp:1");
+    });
+  const rowGeometry = (id) =>
+    page.locator(`#diagram .dg-row[data-id="${id}"]`).evaluate((row) => {
+      const m = /translate\(([-\d.e]+) ([-\d.e]+)\)/.exec(row.getAttribute("transform"));
+      const block = row.closest(".dg-node.block");
+      const b = /translate\(([-\d.e]+) ([-\d.e]+)\)/.exec(block.getAttribute("transform"));
+      const text = row.querySelector(".dg-row-text");
+      return {
+        x: Number(b[1]),
+        y: Number(b[2]) + Number(m[2]),
+        textX: Number(text.getAttribute("x")),
+        blockW: Number(block.querySelector("rect").getAttribute("width")),
+      };
+    });
+  const r1 = await rowGeometry("up:1");
+  const r2 = await rowGeometry("up:2");
+  check("the rows are one under the other", r2.y > r1.y && Math.abs(r2.x - r1.x) < 1);
+  check("the lines under an if are moved in", r2.textX > r1.textX, `${r1.textX} < ${r2.textX}`);
   check(
-    "the if and the step before it are inside the update frame",
-    holds(updateFrame, ifFrame) && holds(updateFrame, await boxOf("up:0")),
+    "the update block has its title",
+    (await page.locator(".dg-node.block.update .dg-block-title").textContent()) === "update:",
   );
+  await page.locator(".dg-node.block.update .dg-block-title").click();
   check(
-    "the statements of the if are inside the frame of the if",
-    holds(ifFrame, await boxOf("st:1:0")) && holds(ifFrame, await boxOf("emit:1")),
-  );
-  check("and the equations are outside the frames", !holds(updateFrame, await boxOf("eq:V_m'")));
-  check(
-    "the update frame has its title",
-    (await page.locator('#diagram .dg-group[data-id="grp:update"] .dg-group-title').textContent()) === "update:",
-  );
-  await page.locator('#diagram .dg-group[data-id="grp:update"] .dg-group-title').click();
-  check(
-    "a click on the title of a frame goes to the block in the text",
+    "a click on the title goes to the block in the text",
     await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent.includes("update:")),
   );
-  const readable = (selector) =>
-    page.locator(selector).evaluate((g) => {
+  await page.locator('#diagram .dg-row[data-id="up:3"]').click();
+  check(
+    "a click on a row goes to that line",
+    await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent.includes("emit_spike()")),
+    await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent),
+  );
+  await page.locator('#diagram .dg-row[data-id="up:2"]').focus();
+  await page.keyboard.press("Enter");
+  check(
+    "and so does Enter on a focused row",
+    await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent.includes("V_m = E_L")),
+  );
+  // an arrow ends at the row it is about: the ODE at integrate_odes(), the spike leaves from emit_spike()
+  const pathEnd = (title, end) =>
+    page
+      .locator("#diagram .dg-edge", { has: page.locator("title", { hasText: title }) })
+      .first()
+      .locator("path")
+      .evaluate((p, end) => {
+        const n = p
+          .getAttribute("d")
+          .match(/-?\d+(?:\.\d+)?/g)
+          .map(Number);
+        return end === "start" ? { x: n[0], y: n[1] } : { x: n[n.length - 2], y: n[n.length - 1] };
+      }, end);
+  const row0 = await rowGeometry("up:0");
+  const odeEnd = await pathEnd("eq:V_m' → up:0", "end");
+  check(
+    "the arrow of the ODE ends at the row of integrate_odes(), on the left side of the block",
+    Math.abs(odeEnd.y - (row0.y + 12)) < 1 && Math.abs(odeEnd.x - row0.x) < 1,
+    JSON.stringify([odeEnd, row0]),
+  );
+  const row3 = await rowGeometry("up:3");
+  const spikeStart = await pathEnd("up:3 → out", "start");
+  check(
+    "the arrow of the spike starts at the row of emit_spike(), on the right side of the block",
+    Math.abs(spikeStart.y - (row3.y + 12)) < 1 && Math.abs(spikeStart.x - (row3.x + row3.blockW)) < 1,
+  );
+  const readableRow = (id) =>
+    page.locator(`#diagram .dg-row[data-id="${id}"]`).evaluate((g) => {
       const lum = (css) => {
         const [r, gr, b] = css
           .match(/[\d.]+/g)
@@ -120,34 +154,96 @@ export async function diagram({ browser, server }) {
           });
         return 0.2126 * r + 0.7152 * gr + 0.0722 * b;
       };
-      const [hi, lo] = [
-        lum(getComputedStyle(g.querySelector("rect")).fill),
-        lum(getComputedStyle(g.querySelector(".dg-title")).fill),
-      ].sort((a, b) => b - a);
+      const row = getComputedStyle(g.querySelector("rect")).fill;
+      const fill =
+        row === "rgba(0, 0, 0, 0)" || row === "transparent"
+          ? getComputedStyle(g.closest(".block").querySelector(".dg-block-frame")).fill
+          : row;
+      const [hi, lo] = [lum(fill), lum(getComputedStyle(g.querySelector(".dg-row-text")).fill)].sort((a, b) => b - a);
       return (hi + 0.05) / (lo + 0.05);
     });
   check(
-    "emit_spike() is readable: its text has enough contrast with its fill",
-    (await readable("#diagram .dg-node.emit")) >= 4.5,
-    String(await readable("#diagram .dg-node.emit")),
+    "emit_spike() is a row like the others: its text has enough contrast with the block",
+    (await readableRow("up:3")) >= 4.5,
+    String(await readableRow("up:3")),
   );
 
   // -- emit_spike() is linked to the spike output -----------------------------------------------------
   const arrows = await page.locator("#diagram .dg-edge title").allTextContents();
   check(
-    "the statements of the if lead to emit_spike(), which leads to the spike output",
-    arrows.some((a) => a.startsWith("st:1:0 → emit:1")) && arrows.some((a) => a.startsWith("emit:1 → out")),
+    "the emit_spike() row leads to the spike output",
+    arrows.some((a) => a.startsWith("up:3 → out: spike")),
     arrows.join("|"),
   );
   check("and the if does not link to the output itself", !arrows.some((a) => a.startsWith("up:1 → out")));
+  check(
+    "emit_spike() has no colour of its own",
+    (await page.locator('#diagram .dg-row[data-id="up:3"] rect').evaluate((r) => getComputedStyle(r).fill)) ===
+      (await page.locator('#diagram .dg-row[data-id="up:2"] rect').evaluate((r) => getComputedStyle(r).fill)),
+  );
+  check(
+    "the state and the parameters are blocks with a row for each variable, and arrows end at the rows",
+    (await page.locator("#diagram .dg-node.block.state-block .dg-row").count()) === 1 &&
+      (await page.locator("#diagram .dg-node.block.params-block .dg-row").count()) === 5 &&
+      arrows.some((a) => a.startsWith("param:V_th → up:1")) &&
+      arrows.some((a) => a.startsWith("up:0 → state:V_m")),
+    arrows.join("|"),
+  );
+
+  const leftOf = (sel) =>
+    page.locator(sel).evaluate((g) => Number(/translate\(([-\d.e]+)/.exec(g.getAttribute("transform"))[1]));
+  check(
+    "the parameters and the inputs are in the first column: the same left edge",
+    Math.abs(
+      (await leftOf("#diagram .dg-node.block.params-block")) - (await leftOf("#diagram .dg-node.block.input-block")),
+    ) < 1,
+  );
+  check(
+    "and no other box is left of it",
+    (await page
+      .locator("#diagram .dg-node:not(.params-block):not(.input-block)")
+      .evaluateAll((gs) =>
+        Math.min(...gs.map((g) => Number(/translate\(([-\d.e]+)/.exec(g.getAttribute("transform"))[1]))),
+      )) > (await leftOf("#diagram .dg-node.block.params-block")),
+  );
+
+  // -- Details off: only the names of the inputs, the state and the parameters ----------------------------
+  const rowTexts = (block) => page.locator(`#diagram .dg-node.block.${block} .dg-row-text`).allTextContents();
+  check(
+    "Details are on at first: the parameters show their values",
+    (await rowTexts("params-block")).some((t) => t.includes("-55 mV")),
+  );
+  await page.locator(".dg-btn", { hasText: "Details" }).click();
+  check(
+    "Details off shows only the names of the inputs, the state and the parameters",
+    (await rowTexts("params-block")).join("|") === "C_m|tau_m|E_L|V_th|I_e" &&
+      (await rowTexts("state-block")).join("|") === "V_m" &&
+      (await rowTexts("input-block")).join("|") === "exc_spikes",
+    (await rowTexts("params-block")).join("|"),
+  );
+  check("and the update block keeps its lines", (await rowTexts("update")).includes("integrate_odes()"));
+  await page.reload();
+  await page
+    .waitForFunction(
+      () => document.querySelector("#diagram .dg-node.block.params-block .dg-row-text")?.textContent === "C_m",
+      null,
+      { timeout: 8000 },
+    )
+    .catch(() => {});
+  check("the choice is remembered", (await rowTexts("params-block")).join("|") === "C_m|tau_m|E_L|V_th|I_e");
+  await page.locator(".dg-btn", { hasText: "Details" }).click();
+  check(
+    "Details on again shows the lines",
+    (await rowTexts("params-block")).some((t) => t.includes("-55 mV")),
+  );
 
   // -- one box per variable (split) -----------------------------------------------------------------
   await page.locator(".dg-btn", { hasText: "Split" }).click();
-  check("Split draws a box per state variable and parameter", (await nodes()) === 13, String(await nodes()));
+  check("Split draws a box per state variable and parameter", (await nodes()) === 10, String(await nodes()));
   check(
-    "and the grouped boxes are gone",
-    (await page.locator("#diagram .dg-title", { hasText: /^parameters$/ }).count()) === 0 &&
-      (await titles()).includes("V_th"),
+    "and the grouped blocks are gone",
+    (await page.locator("#diagram .dg-block-title", { hasText: /^(parameters|state):$/ }).count()) === 0 &&
+      (await page.locator("#diagram .dg-node.params .dg-code").allTextContents()).includes("V_th mV = -55 mV"), // in code style
   );
   check(
     "a variable's box says its value",
@@ -161,25 +257,25 @@ export async function diagram({ browser, server }) {
   );
   await page.reload();
   const remembered = await page
-    .waitForFunction(() => document.querySelectorAll("#diagram .dg-node").length === 13, null, { timeout: 8000 })
+    .waitForFunction(() => document.querySelectorAll("#diagram .dg-node").length === 10, null, { timeout: 8000 })
     .then(
       () => true,
       () => false,
     );
   check("the choice is remembered", remembered);
   await page.locator(".dg-btn", { hasText: "Split" }).click();
-  await page.waitForFunction(() => document.querySelectorAll("#diagram .dg-node").length === 9);
-  check("Split again goes back to the grouped boxes", (await nodes()) === 9);
+  await page.waitForFunction(() => document.querySelectorAll("#diagram .dg-node").length === 6);
+  check("Split again goes back to the grouped boxes", (await nodes()) === 6);
 
   // -- a click goes to the line ------------------------------------------------------------------
-  await page.locator("#diagram .dg-node.params").click();
+  await page.locator("#diagram .dg-node.block.params-block .dg-block-title").click();
   check(
-    "a click on a box moves the editor to its block",
+    "a click on the title of a block moves the editor to its block",
     await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent.includes("parameters")),
     await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent),
   );
   check("and the focus into the editor", await page.evaluate(() => !!document.activeElement.closest(".cm-editor")));
-  await page.locator("#diagram .dg-node.state").focus();
+  await page.locator("#diagram .dg-node.block.state-block .dg-block-title").focus();
   await page.keyboard.press("Enter");
   check(
     "Enter does the same from the keyboard",
@@ -193,13 +289,13 @@ export async function diagram({ browser, server }) {
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.insertText("        refr_t = 1\n");
   await page.waitForFunction(
-    () => [...document.querySelectorAll("#diagram .dg-title")].some((t) => t.textContent === "refr_t = 1"),
+    () => [...document.querySelectorAll("#diagram .dg-row-text")].some((t) => t.textContent === "refr_t = 1"),
     null,
     {
       timeout: 5000,
     },
   );
-  check("an edit adds a step to the diagram a moment later", true);
+  check("an edit adds a row to the update block a moment later", true);
   await setDoc(page, "model empty:\n");
   await page.waitForFunction(() => !document.querySelector("#diagram .dg-node"), null, { timeout: 5000 });
   check(
@@ -210,14 +306,23 @@ export async function diagram({ browser, server }) {
     page,
     "model k:\n    parameters:\n        tau ms = 2 ms\n    input:\n        s <- spike\n    equations:\n        kernel K = exp(-t / tau)\n        inline I pA = convolve(K, s)\n",
   );
+  await page.waitForFunction(() => document.querySelector("#diagram .dg-node.block.equations") !== null, null, {
+    timeout: 5000,
+  });
+  check(
+    "the equations are one block, a row for the kernel and one for the inline",
+    (await page.locator("#diagram .dg-node.block.equations .dg-row").count()) === 2 &&
+      (await page.locator("#diagram .dg-node.kernel").count()) === 0,
+  );
+  await page.locator(".dg-btn", { hasText: "Split" }).click();
   await page.waitForFunction(() => document.querySelector("#diagram .dg-node.kernel") !== null, null, {
     timeout: 5000,
   });
-  const kernelTitles = await titles();
+  const kernelTitles = await page.locator("#diagram .dg-node .dg-code").allTextContents(); // code-style boxes
   check(
     "a kernel is a box of its own, and so is the inline that convolves with it",
-    kernelTitles.includes("kernel K") &&
-      kernelTitles.includes("I") &&
+    kernelTitles.includes("kernel K = exp(-t / tau)") &&
+      kernelTitles.includes("inline I pA = convolve(K, s)") &&
       (await page.locator("#diagram .dg-node.kernel").count()) === 1,
     kernelTitles.join("|"),
   );
@@ -225,12 +330,31 @@ export async function diagram({ browser, server }) {
   check(
     "joined by an arrow, with the time constant going into the kernel",
     kernelArrows.some((a) => a.startsWith("kernel:K → eq:I")) &&
-      kernelArrows.some((a) => a.startsWith("params → kernel:K")),
+      kernelArrows.some((a) => a.startsWith("param:tau → kernel:K")),
     kernelArrows.join("|"),
+  );
+  await page.locator(".dg-btn", { hasText: "Split" }).click(); // back to the blocks
+
+  // -- the update block and a handler have colours of their own -----------------------------------------------
+  await setDoc(
+    page,
+    "model h:\n    state:\n        a real = 0\n    input:\n        s <- spike\n    output:\n        spike\n    update:\n        a += 1\n    onCondition(a > 1):\n        emit_spike()\n",
+  );
+  await page.waitForFunction(() => document.querySelectorAll("#diagram .dg-node.block.handler").length === 1, null, {
+    timeout: 5000,
+  });
+  const fillOf = (selector) => page.locator(selector).evaluate((el) => getComputedStyle(el).fill);
+  const updateFill = await fillOf("#diagram .dg-node.block.update .dg-block-frame");
+  const handlerFill = await fillOf("#diagram .dg-node.block.handler .dg-block-frame");
+  const inputFill = await fillOf("#diagram .dg-node.block.input-block .dg-block-frame");
+  check(
+    "the update block and an onCondition block have colours of their own, and neither is the colour of an input",
+    updateFill !== handlerFill && updateFill !== inputFill && handlerFill !== inputFill,
+    `${updateFill} / ${handlerFill} / ${inputFill}`,
   );
   await setDoc(page, MODEL.replace("V_th mV = -55 mV", "V_th mV = -55 mV\n        V_extra mV = 1 mV"));
   await page.waitForFunction(
-    () => document.querySelector("#diagram .dg-node.params")?.textContent.includes("V_extra"),
+    () => document.querySelector("#diagram .dg-node.block.params-block")?.textContent.includes("V_extra"),
     null,
     { timeout: 5000 },
   );
@@ -278,11 +402,11 @@ export async function diagram({ browser, server }) {
 
   // a drag that starts on a box moves the drawing and does not jump to the line; a click still does
   await setDoc(page, MODEL);
-  await page.waitForSelector("#diagram .dg-node.params");
+  await page.waitForSelector("#diagram .dg-node.block.params-block");
   await page.locator(".cm-content").click();
   await page.keyboard.press("ControlOrMeta+Home");
   await page.locator(".dg-btn", { hasText: "Fit" }).click();
-  const box = await page.locator("#diagram .dg-node.params rect").boundingBox();
+  const box = await page.locator("#diagram .dg-node.block.params-block .dg-block-frame").boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 50, box.y + box.height / 2 + 20, { steps: 6 });
@@ -293,7 +417,7 @@ export async function diagram({ browser, server }) {
     await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent),
   );
   await page.locator(".dg-btn", { hasText: "Fit" }).click(); // the box may be out of sight after the zooming above
-  const moved = await page.locator("#diagram .dg-node.params rect").boundingBox();
+  const moved = await page.locator("#diagram .dg-node.block.params-block .dg-block-title").boundingBox();
   await page.mouse.click(moved.x + moved.width / 2, moved.y + moved.height / 2);
   check(
     "a plain click after it still does",
@@ -338,23 +462,24 @@ export async function diagram({ browser, server }) {
   const pathsBefore = await edgePaths();
   const k = (await scale()).k;
   const viewBefore = await scale();
-  const target = ".dg-node.state";
+  const target = ".dg-node.block.state-block";
   const at = await place(target);
-  const rect = await page.locator(`${target} rect`).boundingBox();
+  const rect = await page.locator(`${target} .dg-block-frame`).boundingBox();
   await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
   await page.mouse.down();
-  await page.mouse.move(rect.x + rect.width / 2 + 90, rect.y + rect.height / 2 - 60, { steps: 8 });
+  await page.mouse.move(rect.x + rect.width / 2 - 90, rect.y + rect.height / 2, { steps: 8 });
   await page.mouse.up();
   const after = await place(target);
   check(
     "dragging a box moves it by what the mouse moved",
-    Math.abs(after.x - at.x - 90 / k) < 2 && Math.abs(after.y - at.y + 60 / k) < 2,
+    Math.abs(after.x - at.x + 90 / k) < 2 && Math.abs(after.y - at.y) < 2,
     `${JSON.stringify(at)} -> ${JSON.stringify(after)}`,
   );
   const viewAfter = await scale();
   check(
     "and not the drawing",
     viewAfter.tx === viewBefore.tx && viewAfter.ty === viewBefore.ty && viewAfter.k === viewBefore.k,
+    `${JSON.stringify(viewBefore)} -> ${JSON.stringify(viewAfter)}`,
   );
   const pathsAfter = await edgePaths();
   check(
@@ -364,11 +489,7 @@ export async function diagram({ browser, server }) {
   );
   check("and the other arrows stay", pathsAfter.filter((d, i) => d === pathsBefore[i]).length >= 3);
   check("Reset layout is there now", await page.locator(".dg-btn", { hasText: "Reset layout" }).isVisible());
-  await page
-    .locator(`${target} rect`)
-    .focus()
-    .catch(() => {});
-  await page.locator(target).focus();
+  await page.locator(`${target} .dg-block-title`).focus(); // a block takes the focus by its title
   await page.keyboard.press("Alt+ArrowRight");
   check(
     "Alt+arrow moves the focused box by a step",
@@ -404,6 +525,18 @@ export async function diagram({ browser, server }) {
         }),
       ),
     );
+  const columns = await positions();
+  check(
+    "Split off: the blocks are in columns, left to right: inputs and parameters, equations, state, update, output",
+    columns["blk:input"].x === columns["blk:params"].x &&
+      columns["blk:input"].x < columns["blk:equations"].x &&
+      columns["blk:equations"].x < columns["blk:state"].x &&
+      columns["blk:state"].x < columns["blk:update"].x &&
+      columns["blk:update"].x < columns["blk:output"].x,
+    JSON.stringify(columns),
+  );
+  await page.locator(".dg-btn", { hasText: "Split" }).click(); // the layers of the flow, which can turn
+  await page.waitForFunction(() => document.querySelectorAll("#diagram .dg-node").length === 10);
   const down = await positions();
   const ids = Object.keys(down);
   const input = ids.find((i) => i.startsWith("in:"));
@@ -422,6 +555,8 @@ export async function diagram({ browser, server }) {
     Object.keys(await positions()).length === ids.length &&
       (await positions())[input].y < (await positions())[output].y,
   );
+  await page.locator(".dg-btn", { hasText: "Split" }).click(); // back to the columns
+  await page.waitForFunction(() => document.querySelectorAll("#diagram .dg-node").length === 6);
 
   // -- Mermaid ---------------------------------------------------------------------------------------
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -433,7 +568,12 @@ export async function diagram({ browser, server }) {
     mermaid.startsWith("flowchart TB\n") && mermaid.includes("-->"),
     mermaid.slice(0, 60),
   );
-  check("with a box for every box of the diagram", (mermaid.match(/^ +n\d+[[(]/gm) ?? []).length === (await nodes()));
+  check(
+    "with a box for every box of the diagram, and each block as a subgraph with a box for each line",
+    (mermaid.match(/^ +n\d+[[(]/gm) ?? []).length === (await nodes()) - 6 &&
+      (mermaid.match(/^ +subgraph /gm) ?? []).length === 6 &&
+      (mermaid.match(/^ +r\d+_\d+[[(]/gm) ?? []).length === (await page.locator("#diagram .dg-row").count()),
+  );
   check(
     "and the button goes back to its name",
     await page
@@ -478,13 +618,14 @@ export async function diagram({ browser, server }) {
         const [hi, lo] = [fill, lum(getComputedStyle(t).fill)].sort((a, b) => b - a);
         return (hi + 0.05) / (lo + 0.05);
       });
-      return { kind: g.getAttribute("class").replace("dg-node", "").trim(), worst: Math.min(...ratios) };
+      const classes = g.getAttribute("class").replace("dg-node", "").trim().split(" ");
+      return { kind: classes[0] === "block" ? classes[1] : classes[0], worst: Math.min(...ratios) };
     });
   });
   const kinds = new Set(contrasts.map((c) => c.kind));
   check(
-    "the dark theme draws every kind of box: input, eq, update, emit, output, state, params",
-    ["input", "eq", "update", "emit", "output", "state", "params"].every((k) => kinds.has(k)),
+    "the dark theme draws every kind of box: the six blocks",
+    ["input-block", "output-block", "equations", "update", "state-block", "params-block"].every((k) => kinds.has(k)),
     [...kinds].join(","),
   );
   const weak = contrasts.filter((c) => c.worst < 4.5);
@@ -492,6 +633,29 @@ export async function diagram({ browser, server }) {
     "and every box's text is readable on its fill (4.5:1)",
     weak.length === 0,
     weak.map((c) => `${c.kind} ${c.worst.toFixed(1)}`).join(", "),
+  );
+  const rowContrasts = await dark.locator("#diagram .dg-row").evaluateAll((rows) => {
+    const channel = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const lum = (css) => {
+      const [r, g, b] = css
+        .match(/[\d.]+/g)
+        .slice(0, 3)
+        .map(Number)
+        .map(channel);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    return rows.map((row) => {
+      const own = getComputedStyle(row.querySelector("rect")).fill;
+      const clear = own === "rgba(0, 0, 0, 0)" || own === "transparent";
+      const fill = clear ? getComputedStyle(row.closest(".block").querySelector(".dg-block-frame")).fill : own;
+      const [hi, lo] = [lum(fill), lum(getComputedStyle(row.querySelector(".dg-row-text")).fill)].sort((a, b) => b - a);
+      return { kind: row.getAttribute("class").replace("dg-row", "").trim(), ratio: (hi + 0.05) / (lo + 0.05) };
+    });
+  });
+  check(
+    "the rows of the blocks are readable in the dark theme: conditions, statements and emit_spike()",
+    rowContrasts.length === 13 && rowContrasts.every((r) => r.ratio >= 4.5),
+    rowContrasts.map((r) => `${r.kind} ${r.ratio.toFixed(1)}`).join(", "),
   );
   await dark.close();
 }

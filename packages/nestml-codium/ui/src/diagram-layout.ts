@@ -1,13 +1,16 @@
-// Where the diagram's boxes go and how the arrows run. The flow (inputs -> kernels, equations -> update steps -> output)
-// is laid out by dagre, the layered layout engine Mermaid's flowcharts use: it ranks the boxes along the data flow, orders
-// each rank to cross as few arrows as it can, and routes every arrow around the boxes in between. The inputs come first and
-// the outputs last (two invisible boxes at the ends see to it). The state and the parameters are not part of that order: each
-// is put in the free spot nearest to the boxes that use it, beside one of them. The drawing runs top-down or left-right.
-// Pure arithmetic: the view only draws what this returns.
+// Where the diagram's boxes go and how the arrows run. The flow (inputs -> kernels, equations -> the update block and the
+// handlers -> output) is laid out by dagre, the layered layout engine Mermaid's flowcharts use: it ranks the boxes along the
+// data flow, orders each rank to cross as few arrows as it can, and routes the arrows between them around the boxes in
+// between. The update block is one box; an arrow to a line of it ends on the side of the box, at that line. The inputs come
+// first and the outputs last (two invisible boxes at the ends see to it). The state and the parameters are not part of that
+// order: each is put in the free spot nearest to the boxes that use it, beside one of them. The drawing runs top-down or
+// left-right. Pure arithmetic: the view only draws what this returns.
 
 import dagre from "@dagrejs/dagre";
-import type { DEdge, DNode, Diagram } from "./diagram-model";
-import { DrawnEdge, Path, Placed, routeEdges } from "./diagram-routes";
+import { BLOCK_PAD, BLOCK_W, CODE_CHAR_W, CODE_MAX_CHARS, CODE_PAD, ROW_H, blockHeight } from "./diagram-geometry";
+import { type DEdge, type DNode, type Diagram, owners } from "./diagram-model";
+import { layoutColumns } from "./diagram-columns";
+import { DrawnEdge, Placed, routeEdges } from "./diagram-routes";
 
 export type { DrawnEdge, Placed } from "./diagram-routes";
 export type Direction = "TB" | "LR";
@@ -23,7 +26,7 @@ const PAD = 14;
 const LABEL_H = 16;
 const CHAR_W = 6.8; // an arrow's label: 11 px monospace
 const FLOW_WEIGHT = 10;
-const CONSTRAINT_WEIGHT = 50; // the order of the update block, one box under the other: heavy, so they stay in one column
+const CONSTRAINT_WEIGHT = 5; // the equations come before the update block
 const PIN_WEIGHT = 100; // an input to the start, an output to the end
 const KEEP_WEIGHT = 0.5; // every other box of the flow: not before the inputs, not after the outputs
 
@@ -36,29 +39,23 @@ export interface Layout {
   nodes: Placed[];
   edges: DrawnEdge[];
   manual: Set<string>; // the boxes the user put somewhere
-  base: Map<DEdge, Path>; // the paths the engine found, for the arrows that are not at a moved box
+  direction: Direction; // the way the flow runs: boxes of one line of code take their ports from it
 }
 
 const START = "\u0000start"; // the invisible boxes at the two ends
 const END = "\u0000end";
 
-export const heightOf = (n: DNode): number => PAD + TITLE_H + n.desc.length * LINE_H + PAD / 2;
-
-/** A smooth path through the points the engine gave for an arrow (Catmull-Rom as cubic curves). */
-export function smooth(points: readonly { x: number; y: number }[]): string {
-  if (points.length < 2) return "";
-  const r = (n: number) => Math.round(n * 10) / 10;
-  let d = `M ${r(points[0].x)} ${r(points[0].y)}`;
-  if (points.length === 2) return `${d} L ${r(points[1].x)} ${r(points[1].y)}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[i - 1] ?? points[i];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[i + 2] ?? p2;
-    d += ` C ${r(p1.x + (p2.x - p0.x) / 6)} ${r(p1.y + (p2.y - p0.y) / 6)}, ${r(p2.x - (p3.x - p1.x) / 6)} ${r(p2.y - (p3.y - p1.y) / 6)}, ${r(p2.x)} ${r(p2.y)}`;
-  }
-  return d;
-}
+export const heightOf = (n: DNode): number =>
+  n.rows
+    ? blockHeight(n)
+    : n.code !== undefined
+      ? ROW_H + 2 * BLOCK_PAD
+      : PAD + TITLE_H + n.desc.length * LINE_H + PAD / 2;
+/** A box with code in it is as wide as the line, at the width of a character of the code font. */
+export const codeWidth = (text: string): number =>
+  Math.max(VAR_W, Math.ceil(Math.min(text.length, CODE_MAX_CHARS) * CODE_CHAR_W) + 2 * CODE_PAD);
+export const widthOf = (n: DNode): number =>
+  n.rows ? BLOCK_W : n.code !== undefined ? codeWidth(n.code) : n.small ? VAR_W : NODE_W;
 
 /** The state and the parameters (and one variable of them): they take no place in the flow. */
 export const isFree = (n: DNode | undefined): boolean => n?.kind === "state" || n?.kind === "params";
@@ -70,11 +67,12 @@ export const isFree = (n: DNode | undefined): boolean => n?.kind === "state" || 
  * of the flow comes before the inputs or after the outputs. Only the sources and the sinks are tied: a tie to every box would
  * make long edges, and every long edge makes room for itself in each rank it crosses.
  */
-function anchorEnds(g: InstanceType<typeof dagre.graphlib.Graph>, d: Diagram): void {
-  const free = (n: DNode) => isFree(n) || n.kind === "group";
-  const flow = d.nodes.filter((n) => !free(n));
+function anchorEnds(g: InstanceType<typeof dagre.graphlib.Graph>, d: Diagram, owner: Map<string, string>): void {
+  const flow = d.nodes.filter((n) => !isFree(n));
   const inFlow = new Set(flow.map((n) => n.id));
-  const links = [...d.edges, ...d.constraints].filter((e) => inFlow.has(e.from) && inFlow.has(e.to) && e.from !== e.to);
+  const links = [...d.edges, ...d.constraints]
+    .map((e) => ({ from: owner.get(e.from) ?? e.from, to: owner.get(e.to) ?? e.to }))
+    .filter((e) => inFlow.has(e.from) && inFlow.has(e.to) && e.from !== e.to);
   const led = new Set(links.map((e) => e.to)); // has something before it
   const leads = new Set(links.map((e) => e.from)); // has something after it
   if (d.nodes.some((n) => n.kind === "input")) {
@@ -96,27 +94,29 @@ export function layoutDiagram(
   options: { direction?: Direction; manual?: ReadonlyMap<string, { x: number; y: number }> } = {},
 ): Layout {
   const manual = options.manual ?? new Map();
-  const g = new dagre.graphlib.Graph({ multigraph: true, compound: true });
+  const direction = options.direction ?? "TB";
+  if (d.columns) return finish(d, layoutColumns(d), manual, "LR"); // the columns run left to right
+  const g = new dagre.graphlib.Graph({ multigraph: true });
   g.setGraph({
     rankdir: options.direction ?? "TB",
     nodesep: NODE_SEP,
     ranksep: RANK_SEP,
     marginx: MARGIN,
     marginy: MARGIN,
-    align: "UL", // one alignment, not the mean of four: a chain of heavy edges comes out as a straight column
   });
   // The state and the parameters are not in the layered layout: they take no place in the order of the flow. They are put
   // next to what uses them afterwards (`placeFree`).
   const laid = d.nodes.filter((n) => !isFree(n));
   const inGraph = new Set(laid.map((n) => n.id));
-  // a group is a cluster: the engine keeps its members together; its frame is fitted around them afterwards
-  for (const n of laid) g.setNode(n.id, n.kind === "group" ? {} : { width: NODE_W, height: heightOf(n) });
-  for (const n of laid) if (n.parent && inGraph.has(n.parent)) g.setParent(n.id, n.parent);
+  const owner = owners(d); // a line of a block is in the box of the block
+  for (const n of laid) g.setNode(n.id, { width: widthOf(n), height: heightOf(n) });
   d.edges.forEach((e, i) => {
-    if (!inGraph.has(e.from) || !inGraph.has(e.to) || e.from === e.to) return;
+    const from = owner.get(e.from) ?? e.from;
+    const to = owner.get(e.to) ?? e.to;
+    if (!inGraph.has(from) || !inGraph.has(to) || from === to) return;
     g.setEdge(
-      e.from,
-      e.to,
+      from,
+      to,
       {
         weight: FLOW_WEIGHT,
         ...(e.label ? { width: Math.ceil(e.label.length * CHAR_W) + 10, height: LABEL_H, labelpos: "c" as const } : {}),
@@ -125,27 +125,29 @@ export function layoutDiagram(
     );
   });
   d.constraints.forEach((c, i) => {
-    if (inGraph.has(c.from) && inGraph.has(c.to))
-      g.setEdge(c.from, c.to, { weight: CONSTRAINT_WEIGHT, minlen: 1 }, `c${i}`);
+    const from = owner.get(c.from) ?? c.from;
+    const to = owner.get(c.to) ?? c.to;
+    if (inGraph.has(from) && inGraph.has(to) && from !== to)
+      g.setEdge(from, to, { weight: CONSTRAINT_WEIGHT, minlen: 1 }, `c${i}`);
   });
-  anchorEnds(g, d);
+  anchorEnds(g, d, owner);
   dagre.layout(g);
 
   const placed: Placed[] = laid.map((n) => {
-    if (n.kind === "group") return { node: n, x: 0, y: 0, w: 0, h: 0 }; // fitted round its members by `measure`
     const at = g.node(n.id);
     return { node: n, x: at.x - at.width / 2, y: at.y - at.height / 2, w: at.width, h: at.height };
   });
-  const base = new Map<DEdge, Path>();
-  d.edges.forEach((e, i) => {
-    const edge = g.hasEdge(e.from, e.to, `e${i}`) ? g.edge(e.from, e.to, `e${i}`) : null;
-    if (!edge?.points?.length) return;
-    const middle = edge.points[Math.floor(edge.points.length / 2)];
-    base.set(e, { d: smooth(edge.points), label: { x: edge.x ?? middle.x, y: edge.y ?? middle.y } });
-  });
-  alignColumns(d, placed, base, options.direction ?? "TB");
-  fitGroups(placed);
-  placeFree(d, placed, d.nodes.filter(isFree));
+  placeFree(d, placed, d.nodes.filter(isFree), owner, direction);
+  return finish(d, placed, manual, direction);
+}
+
+/** The boxes where the user put them, and the arrows and the size of the drawing for that. */
+function finish(
+  d: Diagram,
+  placed: Placed[],
+  manual: ReadonlyMap<string, { x: number; y: number }>,
+  direction: Direction,
+): Layout {
   const moved = new Set<string>();
   for (const p of placed) {
     const at = manual.get(p.node.id);
@@ -155,41 +157,17 @@ export function layoutDiagram(
       moved.add(p.node.id);
     }
   }
-  const layout: Layout = { width: 0, height: 0, originX: 0, originY: 0, nodes: placed, edges: [], manual: moved, base };
-  return measure(layout, d.edges);
-}
-
-/**
- * The boxes of the update block (and of each onCondition/onReceive block) are one column, exactly: dagre keeps a chain
- * straight only to within a few pixels. They are moved onto their common line, and the arrows at them are routed again
- * (the paths the engine found were for the old places).
- */
-function alignColumns(d: Diagram, placed: Placed[], base: Map<DEdge, Path>, direction: Direction): void {
-  const byId = new Map(placed.map((p) => [p.node.id, p]));
-  const top = (p: Placed): string | undefined => {
-    for (let q = p.node.parent; q; q = byId.get(q)?.node.parent)
-      if (q === "grp:update" || q.startsWith("grp:rx")) return q;
-    return undefined;
+  const layout: Layout = {
+    width: 0,
+    height: 0,
+    originX: 0,
+    originY: 0,
+    nodes: placed,
+    edges: [],
+    manual: moved,
+    direction,
   };
-  const columns = new Map<string, Placed[]>();
-  for (const p of placed) {
-    const owner = top(p);
-    if (owner && (p.node.kind === "update" || p.node.kind === "emit"))
-      columns.set(owner, [...(columns.get(owner) ?? []), p]);
-  }
-  const moved = new Set<string>();
-  for (const members of columns.values()) {
-    if (members.length < 2) continue;
-    const along = (p: Placed) => (direction === "TB" ? p.x + p.w / 2 : p.y + p.h / 2);
-    const line = members.reduce((sum, p) => sum + along(p), 0) / members.length;
-    for (const p of members) {
-      if (Math.abs(along(p) - line) < 0.01) continue;
-      if (direction === "TB") p.x = line - p.w / 2;
-      else p.y = line - p.h / 2;
-      moved.add(p.node.id);
-    }
-  }
-  for (const e of d.edges) if (moved.has(e.from) || moved.has(e.to)) base.delete(e);
+  return measure(layout, d.edges);
 }
 
 const FREE_GAP = 14; // the least room between a free box and anything else
@@ -215,18 +193,27 @@ const SPOTS: { dx: number; dy: number }[] = (() => {
 /**
  * Put the state and the parameters where they are needed: each in the free spot nearest to one of the boxes that use it
  * (the one nearest the middle of them all), right beside it, whatever the order of the flow. A box with nothing to join goes in the corner.
- * What is in the way: every box and every frame already placed.
+ * What is in the way: every box already placed.
  */
-function placeFree(d: Diagram, placed: Placed[], free: DNode[]): void {
+function placeFree(
+  d: Diagram,
+  placed: Placed[],
+  free: DNode[],
+  owner: Map<string, string>,
+  direction: Direction,
+): void {
   const byId = new Map(placed.map((p) => [p.node.id, p]));
-  const joined = (id: string): Placed[] =>
+  const joined = (node: DNode): Placed[] =>
     d.edges
-      .flatMap((e) => (e.from === id ? [e.to] : e.to === id ? [e.from] : []))
-      .map((other) => byId.get(other))
+      .flatMap((e) => {
+        const [from, to] = [owner.get(e.from) ?? e.from, owner.get(e.to) ?? e.to];
+        return from === node.id ? [e.to] : to === node.id ? [e.from] : [];
+      })
+      .map((other) => byId.get(owner.get(other) ?? other))
       .filter((p): p is Placed => p !== undefined && !isFree(p.node));
   const wanted = free.map((node) => {
-    const users = joined(node.id);
-    const w = node.small ? VAR_W : NODE_W;
+    const users = joined(node);
+    const w = widthOf(node);
     const h = heightOf(node);
     // beside the user that is nearest the middle of all its users: a spot between users far apart is near none of them
     const mx = users.reduce((sum, u) => sum + u.x + u.w / 2, 0) / (users.length || 1);
@@ -242,7 +229,12 @@ function placeFree(d: Diagram, placed: Placed[], free: DNode[]): void {
     );
     const cx = anchor ? anchor.x + anchor.w / 2 : MARGIN + w / 2;
     const cy = anchor ? anchor.y + anchor.h / 2 : MARGIN + h / 2;
-    return { node, w, h, x: cx - w / 2, y: cy - h / 2 };
+    // a parameter (Split on) goes before the box that needs it, the way the arrow comes in: ABOVE it when the flow runs
+    // top-down (in by the top), LEFT of it when it runs left to right (in by the left side)
+    const before = node.kind === "params" && anchor !== undefined ? direction : undefined;
+    const x = before === "LR" ? anchor!.x - FREE_GAP - w : cx - w / 2;
+    const y = before === "TB" ? anchor!.y - FREE_GAP - h : cy - h / 2;
+    return { node, w, h, x, y, before };
   });
   wanted.sort((a, b) => a.y - b.y || a.x - b.x); // the same every time
   const hits = (x: number, y: number, w: number, h: number): boolean =>
@@ -255,15 +247,22 @@ function placeFree(d: Diagram, placed: Placed[], free: DNode[]): void {
         y + h + FREE_GAP > p.y,
     );
   for (const item of wanted) {
-    const spot = SPOTS.find((s) => !hits(item.x + s.dx, item.y + s.dy, item.w, item.h)) ?? { dx: 0, dy: 0 };
+    const spot = SPOTS.find(
+      (s) =>
+        (item.before !== "LR" || s.dx <= 0) && // further left, never closer to the box
+        (item.before !== "TB" || s.dy <= 0) && // further up, never closer to the box
+        !hits(item.x + s.dx, item.y + s.dy, item.w, item.h),
+    ) ?? {
+      dx: 0,
+      dy: 0,
+    };
     placed.push({ node: item.node, x: item.x + spot.dx, y: item.y + spot.dy, w: item.w, h: item.h });
   }
 }
 
 /** The arrows and the size of the drawing for the places the boxes are in now. */
 export function measure(layout: Layout, edges: readonly DEdge[]): Layout {
-  fitGroups(layout.nodes);
-  layout.edges = routeEdges(layout.nodes, edges, layout.manual, layout.base);
+  layout.edges = routeEdges(layout.nodes, edges, layout.direction === "TB");
   const xs = layout.nodes.flatMap((p) => [p.x, p.x + p.w]);
   const ys = layout.nodes.flatMap((p) => [p.y, p.y + p.h]);
   for (const e of layout.edges) {
@@ -280,30 +279,4 @@ export function measure(layout: Layout, edges: readonly DEdge[]): Layout {
   layout.width = Math.max(MARGIN, ...xs) + MARGIN - left;
   layout.height = Math.max(MARGIN, ...ys) + MARGIN - top;
   return layout;
-}
-
-const GROUP_PAD = 16;
-const GROUP_TITLE = 22; // room for the title of a group that has one
-
-/** The frame of every group: around its members (which may be groups themselves), so it follows a box that was moved. */
-export function fitGroups(nodes: Placed[]): void {
-  const byId = new Map(nodes.map((p) => [p.node.id, p]));
-  const members = new Map<string, Placed[]>();
-  for (const p of nodes) if (p.node.parent) members.set(p.node.parent, [...(members.get(p.node.parent) ?? []), p]);
-  const depth = (p: Placed): number => {
-    let d = 0;
-    for (let q = p; q.node.parent && byId.has(q.node.parent); q = byId.get(q.node.parent)!) d += 1;
-    return d;
-  };
-  for (const g of nodes.filter((p) => p.node.kind === "group").sort((a, b) => depth(b) - depth(a))) {
-    const inside = members.get(g.node.id) ?? [];
-    if (!inside.length) continue;
-    const head = g.node.title ? GROUP_TITLE : 0;
-    const left = Math.min(...inside.map((m) => m.x));
-    const top = Math.min(...inside.map((m) => m.y));
-    g.x = left - GROUP_PAD;
-    g.y = top - GROUP_PAD - head;
-    g.w = Math.max(...inside.map((m) => m.x + m.w)) - left + 2 * GROUP_PAD;
-    g.h = Math.max(...inside.map((m) => m.y + m.h)) - top + 2 * GROUP_PAD + head;
-  }
 }

@@ -162,23 +162,35 @@ Facts that cost time to find out. Read before changing the validator, the API or
   graph: every kernel, inline expression and ODE is a box of its own, and an arrow runs wherever a box uses a name another
   one defines, e.g. a kernel into the inline that convolves with it (`convolve`), an inline into the ODE, `integrate_odes()` fed by
   the ODEs and writing their variables into the state, assignments written back to the state, `onCondition`/`onReceive`
-  blocks reading state and parameters, `emit_spike()` into the output). **Groups:** the `update` block is a frame; each
-  `if`/`else` with a body is a frame inside it, holding a box for its condition and a box for each statement of its
-  body (twenty at most, then "… n more lines"), and each `onCondition`/`onReceive` is a frame of its own the same way.
-  **Every line of the update block is a box of its own, stacked in one column in the order of the code** (a plain statement,
-  an `integrate_odes()`, the header and the statements of an `if`, one under the other): `Diagram.constraints` chains them
-  with a heavy order constraint for dagre, and `alignColumns` puts them on one exact line afterwards (dagre keeps a chain
-  straight only to within a few pixels; `align: "UL"` makes it use one alignment instead of the mean of four). The
-  arrows at the boxes it moved are routed again, geometrically. In a left-to-right drawing the column is a row.
-  `emit_spike()` among the statements is a green box of its own that leads to the output. What a group as a whole reads
-  and writes (the parameters used anywhere in it, the state its condition reads, the state its statements assign) hangs
-  on its header box, so the statements inside only show the flow; `integrate_odes()` keeps its own arrows (the ODEs in, the
-  variables it moves into the state). The layout is told, without an arrow being drawn, that the end of one step comes
-  before the start of the next (`Diagram.constraints`), so the groups of the update block stack in the order of the code.
-  Frames are fitted round their members after every layout and after every move (`fitGroups`); the drawing's extent
-  includes the arrows that run outside the boxes (`originX/originY`). Clicking the title of a frame (`update:`) goes to
-  its block. The **Split** button draws one small box per variable of the state and of the parameters (kept in localStorage) instead of the two grouped boxes, with an arrow from each variable to
-  what uses or writes it. A click or Enter on a box goes to its line. The panel widens while the tab is shown
+  blocks reading state and parameters, `emit_spike()` into the output). **Blocks:** with Split off, the inputs, the equations, the state, the parameters, the `update` block and each
+  `onCondition`/`onReceive` handler are ONE box each (`blk:input`, `blk:equations`, `blk:state`, `blk:params`,
+  `blk:update`, `blk:rx<i>`): a title (`input:`, ...) and a row for each line as written, nested by indentation (80 rows at
+  most, then "... n more lines"), sized in `diagram-geometry.ts`. The ids of the rows are the ids the boxes have in Split
+  mode (`in:X`, `kernel:X`, `eq:X`, `state:X`, `param:X`, `up:k`, `rx:i:k`), so an arrow ends at the row it concerns
+  (`integrate_odes()` takes the ODEs in and moves state variables, `emit_spike()` leaves by the output, a header row
+  hangs what the whole `if` uses and writes); `owners()` maps a row to its block, arrows inside one block are not drawn.
+  **Port rule (Split on or off):** an arrow ENTERS a box by its left side (at the height of the row in a block) because
+  the box reads a variable another box defines (a right-hand side), and LEAVES it by its right side because it defines a
+  variable others need (a left-hand side), whatever side the other box is on. `port()` in `diagram-routes.ts`; all arrows
+  are routed there (cubic curves), also after a box was moved by hand; the dagre edge paths are no longer used.
+  Colours: input/output blue, equations yellow-green, state mint, parameters yellow, update orange, handlers cyan
+  (kernel pink in Split); `emit_spike()` is a row like the others. **Split off: fixed columns** (`diagram-columns.ts`, `Diagram.columns`), left to right: inputs and parameters (one under
+  the other) | equations | state | `onCondition`/`onReceive` handlers and the update block (stacked) | outputs. An empty
+  column takes no room; blocks in a column keep the order of the text; the arrows are curves from the right side of
+  one block to the left side of another (this is also why Left-right has no effect with Split off). **Split on:** the
+  layers of the flow with dagre (top-down or left-right, inputs first and outputs last, equations before the update
+  block by `Diagram.constraints`); there the parameters go ABOVE the box that needs them in a top-down flow (an arrow comes in by the top) and LEFT of it in
+  a left-to-right flow, and the state next to what uses it (`placeFree`). A box of a single line of code (Split on) takes
+  its ports from the direction: top-down, in by the top and out by the bottom; left-to-right, in by the left side and
+  out by the right side (`Layout.direction`, `port()`); a block always uses the sides. The output is a block `output:`
+  (Split off) or a code box. The **Details** button (localStorage) shows the inputs, state and parameters with their
+  types and values, or only their names (`DiagramOptions.details`). Clicking a title or row goes to its line.
+  The **Split** button (kept in localStorage) draws one box per input, kernel, inline, ODE, state variable and parameter
+  instead (each is a **code-style box**: its line as written, in the code font, as wide as the line, cut at 60 characters,
+  the whole line in the tooltip: `DNode.code`; this goes for inputs, kernels, inlines, ODEs, state variables and parameters), with an arrow from each variable to what uses or writes it (never labelled with names). Inputs sit to the
+  left, outputs to the right. Copy Mermaid exports blocks as subgraphs. Blocks are dragged and nudged (Alt+arrow with
+  the title focused). Edges outside the boxes count towards the drawing's extent (`originX/originY`).
+  A click or Enter on a box goes to its line. The panel widens while the tab is shown
   (`diagram.css`, `diagram-open` on main) and the drawing refreshes 250 ms after an edit. The drawing is on a stage
   that can be **dragged and zoomed** (`diagram-viewport.ts`): drag to move, wheel or two-finger pinch to zoom around the
   pointer, `+` `-` `0` and Shift+arrows with the stage focused, `-`/`+`/Fit/100% buttons, a double click on the background

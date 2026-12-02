@@ -1,12 +1,16 @@
 // The SVG of the diagram: a group of arrows and boxes inside a <g> that the view moves and scales. Each box is a group
-// at its own place (transform), so moving one is setting one attribute. Every name and expression is model text: set with
-// textContent only (SVG text nodes and <title>).
+// at its own place (transform), so moving one is setting one attribute. A block (the update block, a handler) is one box
+// with a row for each line of it. Every name and expression is model text: set with textContent only (SVG text nodes and
+// <title>).
 
+import { BLOCK_W, CODE_MAX_CHARS, CODE_PAD, INDENT, ROW_H, rowsTop } from "./diagram-geometry";
 import type { DrawnEdge, Layout, Placed } from "./diagram-layout";
+import type { DNode, DRow } from "./diagram-model";
 
 const NS = "http://www.w3.org/2000/svg";
 const TITLE_CHARS = 26;
 const DESC_CHARS = 36;
+const ROW_CHARS = 44; // what fits in a row of a block, before its indent (12 px monospace is about 7.2 px a character)
 
 export function svg<K extends keyof SVGElementTagNameMap>(
   tag: K,
@@ -26,14 +30,13 @@ export interface Drawn {
   root: SVGSVGElement;
   world: SVGGElement;
   nodes: Map<string, SVGGElement>;
-  groups: Map<string, { g: SVGGElement; rect: SVGRectElement }>; // the frames
   edges: { path: SVGPathElement; label: SVGTextElement | null }[]; // in the order of Layout.edges
 }
 
 export function drawDiagram(layout: Layout, activate: (line: number) => void): Drawn {
   const root = svg("svg", {
     role: "group",
-    "aria-label": "Workflow of the model: inputs, equations, update steps and output",
+    "aria-label": "Workflow of the model: inputs, equations, update block and output",
   });
   root.classList.add("dg");
   const marker = svg("marker", {
@@ -66,54 +69,22 @@ export function drawDiagram(layout: Layout, activate: (line: number) => void): D
     world.append(g);
     return { path, label };
   });
-  const groups = new Map<string, { g: SVGGElement; rect: SVGRectElement }>();
-  const byId = new Map(layout.nodes.map((p) => [p.node.id, p]));
-  const depth = (p: Placed): number => {
-    let d = 0;
-    for (let q = p; q.node.parent && byId.has(q.node.parent); q = byId.get(q.node.parent)!) d += 1;
-    return d;
-  };
-  // frames first, the outer ones before the ones inside them, so that they are behind everything else
-  const frames = layout.nodes.filter((p) => p.node.kind === "group").sort((a, b) => depth(a) - depth(b));
-  for (const p of [...frames].reverse()) {
-    const frame = group(p, activate);
-    groups.set(p.node.id, frame);
-    world.prepend(frame.g); // going backwards, so the outer frame ends up first
-  }
   const nodes = new Map<string, SVGGElement>();
-  for (const p of layout.nodes.filter((q) => q.node.kind !== "group")) {
-    const g = node(p, activate);
+  for (const p of layout.nodes) {
+    const g = p.node.rows ? block(p, activate) : node(p, activate);
     nodes.set(p.node.id, g);
     world.append(g);
   }
   root.append(defs, world);
-  return { root, world, nodes, groups, edges };
+  return { root, world, nodes, edges };
 }
 
-function group(p: Placed, activate: (line: number) => void): { g: SVGGElement; rect: SVGRectElement } {
-  const { node } = p;
-  const g = svg("g", {
-    class: `dg-group${node.title ? " titled" : ""}`,
-    "data-id": node.id,
-    transform: `translate(${p.x} ${p.y})`,
-  });
-  const rect = svg("rect", { x: 0, y: 0, width: p.w, height: p.h });
-  g.append(rect);
-  if (node.title) {
-    const title = svg("text", { x: 14, y: 18, class: "dg-group-title" }, node.title);
-    if (node.line !== null) {
-      title.setAttribute("tabindex", "0");
-      title.setAttribute("role", "button");
-      title.setAttribute("aria-label", `${node.title} line ${node.line + 1}`);
-      title.addEventListener("click", () => activate(node.line!));
-      title.addEventListener(
-        "keydown",
-        (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), activate(node.line!)),
-      );
-    }
-    g.append(title);
-  }
-  return { g, rect };
+/** A click or Enter on *el* goes to *line* (the click stops here: a row is in a box that has a click of its own). */
+function activateOn(el: SVGElement, line: number | null, activate: (line: number) => void): void {
+  if (line === null) return;
+  const go = (e: Event) => (e.stopPropagation(), activate(line));
+  el.addEventListener("click", go);
+  el.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), go(e)));
 }
 
 function node(p: Placed, activate: (line: number) => void): SVGGElement {
@@ -126,8 +97,14 @@ function node(p: Placed, activate: (line: number) => void): SVGGElement {
     role: "button",
     "aria-label": `${node.title}${node.line === null ? "" : `, line ${node.line + 1}`}`,
   });
-  g.append(svg("title", {}, [node.title, ...node.desc].join("\n")));
+  g.append(svg("title", {}, [node.title, ...node.desc, ...(node.code === undefined ? [] : [node.code])].join("\n")));
   g.append(svg("rect", { x: 0, y: 0, width: p.w, height: p.h, rx: 10 }));
+  if (node.code !== undefined) {
+    g.append(svg("text", { x: CODE_PAD, y: p.h / 2 + 4, class: "dg-code" }, cut(node.code, CODE_MAX_CHARS)));
+    if (node.line !== null) activateOn(g, node.line, activate);
+    else g.classList.add("static");
+    return g;
+  }
   g.append(
     svg("text", { x: p.w / 2, y: 24, "text-anchor": "middle", class: "dg-title" }, cut(node.title, TITLE_CHARS)),
   );
@@ -140,11 +117,70 @@ function node(p: Placed, activate: (line: number) => void): SVGGElement {
       ),
     ),
   );
-  if (node.line !== null) {
-    const go = () => activate(node.line!);
-    g.addEventListener("click", go);
-    g.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), go()));
-  } else g.classList.add("static");
+  if (node.line !== null) activateOn(g, node.line, activate);
+  else g.classList.add("static");
+  return g;
+}
+
+/** The colour of a block: the equations green, the state mint, the parameters yellow, the update block orange, a handler (onCondition, onReceive) cyan. */
+const blockClass = (id: string): string =>
+  id === "blk:equations"
+    ? "equations"
+    : id === "blk:input"
+      ? "input-block"
+      : id === "blk:output"
+        ? "output-block"
+        : id === "blk:state"
+          ? "state-block"
+          : id === "blk:params"
+            ? "params-block"
+            : id.startsWith("blk:rx")
+              ? "handler"
+              : "update";
+
+/** A block: one box, a title bar, and a row for each line of the block, moved in by its nesting. */
+function block(p: Placed, activate: (line: number) => void): SVGGElement {
+  const { node } = p;
+  const g = svg("g", {
+    class: `dg-node block ${blockClass(node.id)}`,
+    "data-id": node.id,
+    transform: `translate(${p.x} ${p.y})`,
+  });
+  g.append(
+    svg("title", {}, [node.title, ...(node.rows ?? []).map((r) => `${"  ".repeat(r.depth)}${r.text}`)].join("\n")),
+  );
+  g.append(svg("rect", { class: "dg-block-frame", x: 0, y: 0, width: BLOCK_W, height: p.h, rx: 10 }));
+  if (node.title) {
+    const title = svg("text", { x: 14, y: 19, class: "dg-block-title" }, node.title);
+    g.append(title);
+    if (node.line !== null) {
+      title.setAttribute("tabindex", "0");
+      title.setAttribute("role", "button");
+      title.setAttribute("aria-label", `${node.title} line ${node.line + 1}`);
+      activateOn(title, node.line, activate);
+    }
+  }
+  (node.rows ?? []).forEach((row, k) => g.append(rowElement(node, row, k, activate)));
+  return g;
+}
+
+function rowElement(node: DNode, row: DRow, k: number, activate: (line: number) => void): SVGGElement {
+  const top = rowsTop(node) + k * ROW_H;
+  const g = svg("g", {
+    class: `dg-row ${row.kind}`,
+    "data-id": row.id,
+    transform: `translate(0 ${top})`,
+    tabindex: row.line === null ? -1 : 0,
+    role: "button",
+    "aria-label": `${row.text}${row.line === null ? "" : `, line ${row.line + 1}`}`,
+  });
+  g.append(svg("rect", { x: 4, y: 1, width: BLOCK_W - 8, height: ROW_H - 2, rx: 5 }));
+  const x = 14 + row.depth * INDENT;
+  g.append(
+    svg("text", { x, y: ROW_H / 2 + 4, class: "dg-row-text" }, cut(row.text, Math.floor(ROW_CHARS - row.depth * 2.3))),
+  );
+  g.append(svg("title", {}, row.text));
+  activateOn(g, row.line, activate);
   return g;
 }
 
@@ -161,15 +197,4 @@ export function updateEdges(drawn: Drawn, edges: readonly DrawnEdge[]): void {
     el.label?.setAttribute("x", String(e.label.x));
     el.label?.setAttribute("y", String(e.label.y + 4));
   });
-}
-
-/** The frames at the places and sizes they have now (after a box inside them moved). */
-export function placeGroups(drawn: Drawn, nodes: readonly Placed[]): void {
-  for (const p of nodes) {
-    const frame = drawn.groups.get(p.node.id);
-    if (!frame) continue;
-    frame.g.setAttribute("transform", `translate(${p.x} ${p.y})`);
-    frame.rect.setAttribute("width", String(p.w));
-    frame.rect.setAttribute("height", String(p.h));
-  }
 }
