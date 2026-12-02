@@ -17,6 +17,7 @@ import { Dialogs } from "./dialogs";
 import { Documents, TEMPLATE } from "./documents";
 import { PathNavigation } from "./navigation";
 import { applyIcons } from "./icons";
+import { CharacterisationPanel } from "./characterisation-panel";
 import { DiagramView } from "./diagram-view";
 import { Dock } from "./dock";
 import { ActivityBar, Resizer } from "./layout";
@@ -216,7 +217,10 @@ const view = new EditorView({
         if (u.docChanged) parameters?.refresh();
         if (u.docChanged) versionBar?.syncHistory();
         if (u.docChanged) docs?.noteEdit();
-        if (u.docChanged) diagramSoon();
+        if (u.docChanged) {
+          diagramSoon();
+          characterisation.markStale();
+        }
         if (u.selectionSet || u.docChanged) {
           void backend
             .reportState({ ...docs.current, cursor_line: u.state.doc.lineAt(u.state.selection.main.head).number })
@@ -322,9 +326,14 @@ const diagram = new DiagramView($("diagram"), (line) => {
   });
   view.focus();
 });
+const characterisation = new CharacterisationPanel($("characterisation"), {
+  text: () => docs.text(),
+  run: (code, options) => backend.characterisation(code, options),
+});
 const sideTabs = new SideTabs(main, (tab) => {
   parameters.refresh();
-  main.classList.toggle("diagram-open", tab === "diagram"); // the diagram wants room
+  main.classList.toggle("diagram-open", tab === "diagram" || tab === "characterisation"); // both want room
+  if (tab === "characterisation") characterisation.markStale();
   if (tab === "diagram") diagram.update(docs.text(), docs.current?.id ?? "");
 });
 let diagramTimer: ReturnType<typeof setTimeout> | undefined;

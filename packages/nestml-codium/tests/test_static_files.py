@@ -24,6 +24,7 @@ def client(tmp_path):
         "/tabs.css",
         "/model-list.css",
         "/diagram.css",
+        "/characterisation.css",
         "/favicon.svg",
     ],
 )

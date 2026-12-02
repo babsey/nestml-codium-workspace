@@ -3,6 +3,7 @@
 Things that do not work, or work only partly, as of the first version. Each is verified against the code.
 
 ## Correctness gaps
+
 - **Concurrent saves rely on hard links.** Saving is safe across processes (the editor and the MCP server on the
   same workspace): each version is written to a temporary file and published with `os.link`, which is atomic and
   fails if the name exists. This needs a filesystem with hard links (fine on Linux and macOS; some network and
@@ -16,6 +17,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
   directory; the `model <name>:` line inside the code can differ. A file with several models is stored as one.
 
 ## Validation
+
 - **Only parsing and semantic checks.** Findings come from pynestml's parser and symbol checks. There is no
   code generation, no target-specific check (for example NEST), and no model-level lint rules of our own.
 - **Checks are still not instant.** A warm worker answers a small model in about 0.4-0.6 s and a 5.6 KB model in
@@ -62,6 +64,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
   from the reported column, not the whole token.
 
 ## Model library
+
 - **The editor can load library models but not fetch them.** The header's "Library…" button lists downloaded
   models and loads one into the editor (unsaved until you press Save). Downloading is only possible from the
   CLI (`nestml-fetch-models`) or the MCP tool; with an empty library the button just says so in the status line.
@@ -80,6 +83,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
   rest were not.
 
 ## Editor
+
 - **Highlighting is a hand-written tokenizer**, not the NESTML grammar. It does not understand structure. A
   one-letter unit (`V`, `s`, `m`, `C`...) is coloured only after a number or as a declaration's type, which is a
   guess: `a / s` and `x m = 1 m` come out right, but a variable that is the last word of a declaration line
@@ -123,6 +127,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
   Info-level findings never appear because the server drops them (see Validation).
 
 ## MCP server
+
 - **No MCP App.** `edit_model` returns a loopback link only. Clients that cannot reach the user's browser on
   the same machine (remote or sandboxed hosts) cannot use the editor.
 - **`get_ui_state` is only as fresh as the last interaction.** The page posts state on cursor or text
@@ -136,6 +141,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **Stdio only.** No HTTP transport for MCP.
 
 ## Environment
+
 - **pynestml is heavy** (pulls in scipy, sympy and others). First `uv sync` downloads a lot. It is a declared
   dependency of `nestml-codium` under its PyPI name `NESTML>=9.0` (the module is called `pynestml`).
 - **Supported NESTML: 9.0 and newer; tested: 9.0.0 and 9.0.1** (`packages/nestml-codium/scripts/test-nestml-versions.sh`, about 1.5
@@ -156,20 +162,38 @@ Things that do not work, or work only partly, as of the first version. Each is v
   to run `packages/nestml-codium/scripts/check-all.sh` first (there is no git hook).
 
 ## Parameters tab
+
 - Only a plain number (with an optional unit) is edited there. Expressions (`E_L + 5 mV`), booleans and lines that
   declare several names (`a, b real = 1`) are shown, not editable; edit them in the text. Parameters cannot be added
   or removed from the tab. The `state` and `internals` blocks are not listed.
 
-
 ## Model states
+
 - "Validated" is kept in the server's memory only: after a restart every model shows as a draft until it is saved
   (or validated with the MCP tool `validate_model`) again.
 
 ## Save
+
 - The undo copies kept before an in-place Save (`<model>/.history/v<N>/`, ten per version) cannot be restored from the
   UI; copy a file back by hand. The trash (`<workspace>/.trash/`) is never emptied by the program.
 
+## Characterisation tab
+
+- **Only models that NESTML's Python target can generate.** The same models that the generation check calls `inconclusive`
+  (all official synapse models, 5 of 30 official neurons on 9.0.1) cannot be simulated; the tab says so. A synapse model has
+  no neuron to drive alone.
+- **One neuron, fixed experiments.** No network, no plasticity, no noise; one spike (weight chosen or given) at 10 ms, a
+  single rectangular current pulse, constant currents for the f-I curve. Several spike ports get one run each.
+- **The current input is guessed:** the first continuous input port, else the parameter `I_e`. A model that takes its
+  current some other way (a conductance port, a spike-driven current only) gets no pulse and no f-I curve. The unit is the
+  unit of that port (shown); the automatic amplitudes assume pA with `C_m` in pF, `tau_m` in ms and `V_th`, `E_L` in mV.
+- **The step is NESTML's Python target's, 0.1 ms by default.** Fast dynamics need a smaller step (a setting); the whole
+  request is limited to 150 s, so a model with expensive dynamics and a fine step may time out.
+- **Not the NEST figures.** NESTML's own figures run the model in NEST; these run the generated Python code, so they can
+  differ in details (the solver is the same, the event timing is the step grid).
+
 ## Diagram tab
+
 - It draws what is written and never evaluates: an arrow means "this box uses that name". Names written in strings or
   built dynamically are not seen. `onReceive`/`onCondition` blocks are boxes of their own, not part of the update
   sequence. The steps of the update block are its top-level `if`/`else`/loops and statements; what is nested inside

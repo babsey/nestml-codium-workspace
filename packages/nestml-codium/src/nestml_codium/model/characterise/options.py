@@ -1,0 +1,58 @@
+"""The settings of a characterisation: every number is checked and limited, because they come from the browser."""
+
+from __future__ import annotations
+
+import math
+
+DEFAULTS: dict[str, float | int | None] = {
+    "step": 0.1,  # ms, the time step of the simulation
+    "weight": None,  # the weight of the spike of the synaptic response; None: so that the response peaks at ~1 mV
+    "pulse_amplitude": None,  # None: 1.5 times the current at which the neuron starts to fire (if it can be told)
+    "pulse_start": 50.0,  # ms
+    "pulse_stop": 150.0,  # ms
+    "pulse_total": 250.0,  # ms, the length of the run of the pulse experiment
+    "fi_max": None,  # the largest current of the f-I curve; None: twice the current at which the neuron starts to fire
+    "fi_points": 21,  # currents of the curve, from 0 to fi_max
+    "fi_duration": 500.0,  # ms of each run of the curve
+}
+
+LIMITS: dict[str, tuple[float, float]] = {
+    "step": (0.01, 1.0),
+    "weight": (-1e6, 1e6),
+    "pulse_amplitude": (-1e6, 1e6),
+    "pulse_start": (0.0, 5000.0),
+    "pulse_stop": (0.0, 5000.0),
+    "pulse_total": (10.0, 2000.0),
+    "fi_max": (0.0, 1e6),
+    "fi_points": (2, 41),
+    "fi_duration": (50.0, 2000.0),
+}
+INTEGERS = {"fi_points"}
+OPTIONAL = {"weight", "pulse_amplitude", "fi_max"}  # None means "work it out from the model"
+
+
+def parse_options(raw: object) -> dict[str, float | int | None]:
+    """The effective settings: the defaults, changed by *raw* (a dict from the browser), each checked and limited."""
+    if raw is None:
+        raw = {}
+    if not isinstance(raw, dict):
+        raise ValueError("options must be an object")
+    unknown = sorted(set(raw) - set(DEFAULTS))
+    if unknown:
+        raise ValueError(f"unknown option: {', '.join(unknown)}")
+    out = dict(DEFAULTS)
+    for key, value in raw.items():
+        if value is None and key in OPTIONAL:
+            out[key] = None
+            continue
+        if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+            raise ValueError(f"option {key} must be a finite number")
+        low, high = LIMITS[key]
+        if not low <= value <= high:
+            raise ValueError(f"option {key} must be between {low:g} and {high:g}")
+        out[key] = int(value) if key in INTEGERS else float(value)
+    if out["pulse_stop"] <= out["pulse_start"]:  # type: ignore[operator]
+        raise ValueError("pulse_stop must be after pulse_start")
+    if out["pulse_stop"] > out["pulse_total"]:  # type: ignore[operator]
+        raise ValueError("pulse_stop must not be after pulse_total")
+    return out

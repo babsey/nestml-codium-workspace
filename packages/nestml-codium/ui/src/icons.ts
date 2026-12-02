@@ -35,6 +35,7 @@ const ICONS: Record<string, string> = {
   "dock-bottom": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15h18"/>',
   diagram:
     '<rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/>',
+  characterisation: '<path d="M3 3v18h18"/><path d="m7 15 3-6 3 4 3-8 2 5"/>',
   findings: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
 };
 

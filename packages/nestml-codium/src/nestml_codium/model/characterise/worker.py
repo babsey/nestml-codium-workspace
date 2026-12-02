@@ -1,0 +1,95 @@
+"""One-shot worker: ``{"code": ..., "options": {...}}`` on stdin, ``{"characterisation": {...}}`` on stdout.
+
+It asks NESTML for the pure-Python code of the model (as the generation check does), imports the neuron class and runs
+the experiments of ``experiments.py`` on it. Verdicts: ``ok``; ``model_errors`` (NESTML logged an error about the
+model); ``cannot_simulate`` (no code, or no neuron class in it: the Python target does not handle every model, and a
+synapse model has no neuron to drive); ``internal`` (the experiments themselves failed).
+
+A fresh process per call, like the generation check: pynestml keeps global state, and the generated code is imported
+into this process only, never into the server.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+from nestml_codium.model.characterise.experiments import Model, characterise
+from nestml_codium.model.characterise.options import parse_options
+from nestml_codium.model.validate.generate_worker import MODEL_RE, classify
+from nestml_codium.model.validate.worker import findings_from_log
+
+TYPE_COMMENT = re.compile(r"self\.(?:S_|P_)\.(\w+)\s*=.*#\s*type:\s*(.+?)\s*$", re.MULTILINE)
+CONTINUOUS_PORT = re.compile(r"^\s*(\w+)\s*([^<\n]*?)\s*<-\s*continuous\b", re.MULTILINE)
+
+
+def _report(verdict: str, detail: str | None = None, findings: list[dict] | None = None) -> dict:
+    return {"verdict": verdict, "detail": detail, "findings": findings or []}
+
+
+def characterisation(code: str, raw_options: object) -> dict:
+    from pynestml.frontend.pynestml_frontend import generate_python_standalone_target
+    from pynestml.utils.logger import Logger
+
+    options = parse_options(raw_options)
+    names = MODEL_RE.findall(code)
+    with tempfile.TemporaryDirectory() as work:
+        source, target = Path(work, "in"), Path(work, "characterise_out")  # the name of the generated package
+        source.mkdir()
+        (source / "model.nestml").write_text(code, encoding="utf-8")
+        detail = None
+        try:
+            generate_python_standalone_target(input_path=str(source), target_path=str(target), logging_level="WARNING")
+        except BaseException as exc:  # noqa: BLE001 (incl. SystemExit: any failure of the generator is an outcome)
+            detail = f"{type(exc).__name__}: {exc}"
+        findings = findings_from_log(Logger.get_log())
+        produced = bool(names) and all(Path(target, f"{name}.py").is_file() for name in names)
+        if not produced or detail is not None:
+            verdict = classify(produced, findings, detail)
+            if verdict == "model_errors":
+                return _report("model_errors", "NESTML reports errors in the model", findings)
+            reason = detail or "NESTML's Python target produced no code for this model"
+            return _report("cannot_simulate", reason, findings)
+        for name in names:
+            source_text = Path(target, f"{name}.py").read_text(encoding="utf-8")
+            if f"class Neuron_{name}" in source_text:
+                break
+        else:
+            return _report("cannot_simulate", "the model is not a neuron: only a neuron can be driven alone")
+        sys.path.insert(0, work)
+        try:
+            module = importlib.import_module(f"characterise_out.{name}")
+            cls = getattr(module, f"Neuron_{name}")
+            units = {k: v for k, v in TYPE_COMMENT.findall(source_text)}
+            continuous = [(port, unit.strip()) for port, unit in CONTINUOUS_PORT.findall(code)]
+            model = Model(make=lambda step: cls(step), name=name, units=units, continuous=continuous)
+            result = characterise(model, options)
+        except Exception as exc:  # noqa: BLE001 (whatever the generated code does wrong is an outcome, not a crash)
+            return _report("internal", f"{type(exc).__name__}: {exc}", findings)
+        finally:
+            sys.path.remove(work)
+    return {**_report("ok", None, findings), **result}
+
+
+def main() -> None:
+    payload = json.loads(sys.stdin.read())
+    real_stdout = sys.stdout
+    sys.stdout = sys.stderr  # pynestml prints its log to stdout; keep stdout for the JSON result only
+    try:
+        result = characterisation(payload["code"], payload.get("options"))
+    except ValueError as exc:  # bad options: the server checks them first, so this is only a second line of defence
+        result = _report("internal", str(exc))
+    finally:
+        sys.stdout = real_stdout
+    real_stdout.write(json.dumps({"characterisation": result}))
+    real_stdout.flush()
+    os._exit(0)  # as the generation worker: skip the interpreter's teardown (numpy/scipy sometimes segfault in it)
+
+
+if __name__ == "__main__":
+    main()

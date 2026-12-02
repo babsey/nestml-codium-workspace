@@ -5,11 +5,11 @@
 
 export const TAB_KEY = "nestml-codium-side-tab";
 export const OPEN_KEY = "nestml-codium-panel-open";
-export type TabName = "findings" | "parameters" | "diagram";
-const NAMES: TabName[] = ["findings", "parameters", "diagram"];
+export type TabName = "findings" | "parameters" | "diagram" | "characterisation";
+const NAMES: TabName[] = ["findings", "parameters", "diagram", "characterisation"];
 
 export function parseTab(stored: string | null): TabName {
-  return stored === "parameters" || stored === "diagram" ? stored : "findings";
+  return stored === "parameters" || stored === "diagram" || stored === "characterisation" ? stored : "findings";
 }
 
 /** What a click does: the tab that is open closes the panel, any other tab (or any tab of a closed panel) shows it. */

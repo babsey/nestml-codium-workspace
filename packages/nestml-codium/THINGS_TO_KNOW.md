@@ -3,6 +3,7 @@
 Facts that cost time to find out. Read before changing the validator, the API or the MCP server.
 
 ## pynestml
+
 - **Initialise predefined symbols first.** Call `init_predefined()` (units, types, functions, variables) and
   `SymbolTable.initialize_symbol_table(ASTSourceLocation(0, 0, 0, 0))` before parsing. Without it, `mV` is an
   "unknown type or unit" and parsing a valid model ends in `RecursionError`. See `model/validate/worker.py`.
@@ -32,7 +33,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   usable line and are reported without one.
 - **`parse_file` needs a file**, so the worker writes the code to a temp file and deletes it afterwards.
 - **Read `Logger.get_log()`, not `Logger.get_messages()`.** `get_log()` is the documented map id -> `(artifact,
-  node, level, code, position, message)` in every NESTML we tried (8.2 to 9.0.1). `get_messages()` with no
+node, level, code, position, message)` in every NESTML we tried (8.2 to 9.0.1). `get_messages()` with no
   arguments returns that same map in 8.2 (unpacking its items raised "cannot unpack non-iterable int" and broke
   the validator completely) but a list of tuples from 8.3 on. The supported floor is now 9.0, but `get_log()` stays:
   it is the documented call, and `findings_from_log` is unit-tested with fabricated entries, so a change of shape
@@ -93,6 +94,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   form, the real source does not).
 
 ## Workspace
+
 - Layout: `<root>/<id>/<id>_v<N>.nestml`. Versions are never overwritten.
 - Saving is crash-safe and race-safe: `_publish_exclusive` writes `.part-<uuid>` and hard-links it to the final name
   (atomic, fails with `FileExistsError` if taken). On `FileExistsError` the save moves on to the next number
@@ -109,6 +111,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   diff (HTTP 409 / MCP tool error that includes the diff).
 
 ## HTTP API
+
 - Every route goes through `guarded()`: Host must be `127.0.0.1:<port>` or `localhost:<port>`, Origin (if
   sent) must match, and the token must arrive as `Authorization: Bearer ...` or `?t=`.
 - Responses use one envelope: `{ok: true, data}` or `{ok: false, kind, message}` where kind is
@@ -121,7 +124,14 @@ Facts that cost time to find out. Read before changing the validator, the API or
 - The CLI prints the full link on start. When running it detached, set `PYTHONUNBUFFERED=1` or the link
   stays in the buffer.
 
+- `POST /api/characterisation` `{code, options}`: the three figures of the NESTML model pages for the model text
+  (synaptic response, response to a current pulse, f-I curve). Slow (generates code, then simulates): own process per
+  call (`model/characterise/`), one at a time, timeout 150 s, cached by code and options. `options` is checked and limited
+  (`options.py`, a 400 for a bad one). Answers `verdict` `ok` (with `psp`, `pulse`, `fi`, `variables`, `threshold`,
+  `current`, `notes`), `model_errors`, `cannot_simulate`, `timeout` or `internal`.
+
 ## MCP server
+
 - SDK v2 hides exceptions from clients (a bare "Error executing tool X"). `guards.py` converts
   `ValueError` and `ConflictError` into `ToolError` so the model sees the real message. Any new tool must use
   `@tool_guard`, and any new resource `@resource_guard`.
@@ -132,6 +142,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
 - Tests drive the server through `mcp.Client(server)` in memory; there is no process or network involved.
 
 ## UI
+
 - **Layout (as in nest-codium).** `index.html` is a header (brand, icon toolbar in groups: file, undo/redo, versions,
   compare, generation) over a grid: activity bar, explorer (`#left-panel`: models or library), bar, editor (tabs above
   it), bar, and the right panel with its own icon bar at the right edge. `layout.ts` (activity bar, `Resizer`: drag,
@@ -139,7 +150,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   compare menu, undo/redo), `library-panel.ts`, `dialogs.ts` (Open…, Library…), `icons.ts` (buttons carry `data-icon`).
   Styles: `layout.css` (frame), `side-panel.css` (right panel), `tabs.css` (tabs above the editor).
   An old version opens **read-only** until "Edit as new version".
-- **Save and New version (as in nest-codium).** **Save** (`#save`, Ctrl+S) *rewrites the newest version in place*; it is
+- **Save and New version (as in nest-codium).** **Save** (`#save`, Ctrl+S) _rewrites the newest version in place_; it is
   off while nothing changed (`save-state.ts`), and off on an old version. **New version** (`#new-version`) saves the
   text as the next version, with or without edits. A model that was never saved (New, library) saves as version 1.
   An old version edited as a new one is saved as the next version, never over the newest. The page sends
@@ -239,7 +250,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   (`open-tabs.ts`, `tab-controller.ts`, `tabs-strip.ts`; kept in localStorage as `nestml-codium-tabs`): leaving a
   model with unsaved text keeps the text in its tab (a dot) and it returns with the tab; closing a tab with unsaved
   text asks; the middle button and Delete close; "close others" keeps the one on the screen. Opening another
-  *version* of the same model with unsaved text, or a library model or New, still asks "Discard unsaved changes?".
+  _version_ of the same model with unsaved text, or a library model or New, still asks "Discard unsaved changes?".
   A model that was never saved has no tab and no route (`/`).
 - Source in `packages/nestml-codium/ui/`; `pnpm build` writes the bundle to
   `src/nestml_codium/workbench/static/`, which is committed so Python users need no Node.
@@ -252,7 +263,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   check is already due). The server's column is 0-based; the panel shows column + 1, the editor marks the whole
   identifier at that column (`wordRange`).
 - **Testing the UI.** `pnpm test` runs vitest; `findings-panel.test.ts` runs in jsdom (`// @vitest-environment
-  jsdom` at the top of the file) and checks real DOM behaviour, including that messages are rendered as text and
+jsdom` at the top of the file) and checks real DOM behaviour, including that messages are rendered as text and
   never as HTML. I also mutation-checked the tests (rendering messages as HTML and showing a 0-based column each
   made tests fail). jsdom cannot show layout or colours.
 - **Browser tests: `pnpm e2e`** (in `packages/nestml-codium/ui`; `pnpm e2e dialogs|findings|generation|layout|theme` runs one part).
@@ -350,7 +361,32 @@ Facts that cost time to find out. Read before changing the validator, the API or
   `variable`, `property` for a port and `function` for a kernel. Local, no server call; a name declared twice is
   listed once. Checked by `pnpm e2e completion`.
 
+## Characterisation tab (`model/characterise/`, `ui/src/characterisation-*.ts`)
+
+- **What it is.** The model pages of the NESTML docs end with a "Characterisation" section: synaptic response, response to
+  pulse current injection, f-I curve (NESTML makes them from its own tests, with NEST). The fourth tab of the right panel
+  makes the same three for the text on the screen, with the code that NESTML's pure-Python target generates (see "Check a
+  model's behaviour without compiling NEST" above): no NEST, no compiler. Run is on demand (about 2-5 s: generating code
+  dominates; a simulation of 1 s model time is about 10 ms for a simple neuron), never while typing. The tab says when the
+  model has changed since the run.
+- **How.** `worker.py` generates the code into a temporary folder, imports `Neuron_<name>` there (never into the server) and
+  runs `experiments.py` on it; `experiments.py` needs only what the class offers (`S_`, `P_`, `B_`, `step`, `handle`,
+  `get_spiking_input_ports`, `emit_spike`), so `tests/test_characterise.py` tests it on a fake neuron and with real NESTML.
+  Units are not in the generated objects: they are read from the `# type: mV` comments of the generated source, and the
+  continuous input ports from the model text.
+- **The experiments.** Synaptic response: one spike at 10 ms on each spike port; the weight is chosen so that the response
+  peaks near 1 (in the unit of V_m) unless the Spike weight field has a value. Pulse: a current from `pulse_start` to
+  `pulse_stop`; the current goes into the first continuous input port (what a `dc_generator` connects to), else into the
+  parameter `I_e`; with neither, no pulse and no f-I curve (a note says so). f-I curve: constant currents from 0 to
+  `fi_max`, the spikes of each run counted per second. The defaults for the pulse (1.5x) and the top of the curve (2x) come
+  from the current at which a leaky neuron starts to fire, `(V_th - E_L) * C_m / tau_m` (`rheobase`), else 500 and 1000.
+- **Plots.** `characterisation-chart.ts` draws small SVG charts (pure arithmetic: `extent`, `niceTicks`, `formatTick`);
+  `characterisation-view.ts` builds the three sections: the main variable (V_m) first with the spike threshold (pulse run only)
+  and the output spikes as marks, then up to three other state variables that change; a variable that stays constant is not
+  drawn. Everything from the model goes in through `textContent` / `setAttribute`. The chart style is in `characterisation.css`.
+
 ## Model library (fetch from GitHub)
+
 - `knowledge/models_fetch.py` reads the file list of `nest/nestml` with one call to the GitHub trees API
   (`/git/trees/<ref>?recursive=1`), then downloads each `models/<kind>/<name>.nestml` from
   `raw.githubusercontent.com`. Only `https` and only those two hosts are allowed (`http_get`); the user agent is
@@ -390,6 +426,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   are not cached by browsers (no validators). `tests/test_static_files.py`.
 
 ## Language spec (`model/spec/`)
+
 - `nestml-gen-spec` writes `nestml-<version>.json` for the installed NESTML: keywords, blocks, types,
   operators, predefined functions (parameter and return types; `documented` says whether the docs list them),
   variables and units (base names plus prefixes; `expand_units` gives the names). `--check` compares only what
@@ -405,7 +442,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
 - Snapshots shipped: `nestml-9.0.0.json` and `nestml-9.0.1.json` (identical apart from the two version fields). To make
   one for another NESTML, install it in a scratch venv and point the generator at it, with the docs of the same tag:
   `nestml-fetch-docs --ref vX --dest D`, then `PYTHONPATH=packages/nestml-codium/src nestml-gen-spec --shipped --python
-  <venv>/bin/python --docs D`. `check-all.sh --matrix` runs the whole suite, including the snapshot check, against the
+<venv>/bin/python --docs D`. `check-all.sh --matrix` runs the whole suite, including the snapshot check, against the
   built wheels of both versions, so a missing snapshot fails there.
 - Completion and hover (`model/spec/completions.py`) read the spec, not lists of their own: types, keywords, blocks
   and the literals `true`/`false` with the descriptions of `model/spec/descriptions.py` (the only hand-written text),
@@ -427,6 +464,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   any other name is an error that lists them.
 
 ## Worker crashes (numpy/scipy segfaults)
+
 - About 1 pynestml process in 15 died with SIGSEGV (exit status -11) on this machine, even for a valid model:
   `python -X faulthandler` shows it in garbage collection at interpreter shutdown, after the result was written
   (numpy/scipy extensions), and rarely (about 1 in 100) while importing pynestml. The checks looked flaky: an
@@ -439,6 +477,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   fix.
 
 ## Conventions in this repo
+
 - Lines at most 120 characters, source files under 400 lines (a test enforces the file size).
 - The engine package must never import `mcp` or `nestml_mcp_server` (a test enforces it).
 - Run tests before committing: `uv run pytest -q && uv run ruff check .`, and for the UI `pnpm check`.

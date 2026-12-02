@@ -1,0 +1,213 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import type { Characterisation } from "../src/api";
+import { drawChart, extent, formatTick, niceTicks } from "../src/characterisation-chart";
+import { MAX_EXTRA_PLOTS, plotVariables, readSettings, unitOf, withUnit } from "../src/characterisation-model";
+import { renderResult } from "../src/characterisation-view";
+
+describe("formatTick", () => {
+  it("is short and plain for ordinary sizes", () => {
+    expect([0, 5, -70, 0.25, 1234.5678, 0.1 + 0.2].map(formatTick)).toEqual(["0", "5", "-70", "0.25", "1235", "0.3"]);
+  });
+  it("uses an exponent for very large and very small values, and is empty for a number that is not one", () => {
+    expect(formatTick(1.5e6)).toBe("1.5e+6");
+    expect(formatTick(2e-5)).toBe("2e-5");
+    expect(formatTick(NaN)).toBe("");
+  });
+});
+
+describe("extent", () => {
+  it("widens the range a little so a line does not touch the frame", () => {
+    const [lo, hi] = extent([0, 10]);
+    expect(lo).toBeLessThan(0);
+    expect(hi).toBeGreaterThan(10);
+  });
+  it("is never empty: one value, no values, or numbers that are not finite", () => {
+    const [lo, hi] = extent([5, 5]);
+    expect(hi).toBeGreaterThan(lo);
+    expect(extent([])).toEqual([0, 1]);
+    expect(extent([NaN, Infinity])).toEqual([0, 1]);
+  });
+});
+
+describe("niceTicks", () => {
+  it("are 1, 2 or 5 times a power of ten, inside the range", () => {
+    expect(niceTicks(0, 100, 5)).toEqual([0, 20, 40, 60, 80, 100]);
+    expect(niceTicks(-70, -55, 3)).toEqual([-70, -65, -60, -55]);
+    for (const t of niceTicks(0.013, 0.071, 4)) expect(t >= 0.013 && t <= 0.071).toBe(true);
+  });
+  it("give one tick for an empty range", () => {
+    expect(niceTicks(3, 3)).toEqual([3]);
+  });
+});
+
+describe("drawChart", () => {
+  const spec = {
+    width: 400,
+    height: 120,
+    xLabel: "t (ms)",
+    yLabel: "V_m (mV)",
+    lines: [
+      {
+        points: [
+          [0, -70],
+          [10, -60],
+          [20, -55],
+        ] as [number, number][],
+        cls: "main",
+      },
+    ],
+    hlines: [{ y: -55, label: "V_th", cls: "threshold" }],
+    ticks: [12, 18],
+    vlines: [{ x: 5, cls: "arrival" }],
+    bands: [{ from: 5, to: 15, cls: "pulse" }],
+  };
+  it("draws a path for each line, the level, the marks, the moment and the band", () => {
+    const svg = drawChart(spec);
+    expect(svg.querySelectorAll("path.ch-line")).toHaveLength(1);
+    expect(svg.querySelectorAll("line.ch-level")).toHaveLength(1);
+    expect(svg.querySelectorAll("line.ch-spike")).toHaveLength(2);
+    expect(svg.querySelectorAll("line.ch-moment")).toHaveLength(1);
+    expect(svg.querySelectorAll("rect.ch-band")).toHaveLength(1);
+    expect(svg.getAttribute("viewBox")).toBe("0 0 400 120");
+  });
+  it("labels the axes and the level, and says in words what it shows", () => {
+    const svg = drawChart(spec);
+    const texts = [...svg.querySelectorAll("text")].map((t) => t.textContent);
+    expect(texts).toContain("t (ms)");
+    expect(texts).toContain("V_m (mV)");
+    expect(texts).toContain("V_th");
+    expect(svg.getAttribute("aria-label")).toBe("V_m (mV) against t (ms)");
+  });
+  it("draws a dot for each point when asked", () => {
+    expect(drawChart({ ...spec, dots: true }).querySelectorAll("circle")).toHaveLength(3);
+  });
+  it("puts names in as text, never as markup", () => {
+    const svg = drawChart({ ...spec, yLabel: "<img src=x onerror=alert(1)>", xLabel: "<b>t</b>" });
+    expect(svg.querySelector("img, b, script")).toBeNull();
+    expect([...svg.querySelectorAll("text")].map((t) => t.textContent)).toContain("<img src=x onerror=alert(1)>");
+  });
+  it("does not break on a line with no points", () => {
+    expect(() => drawChart({ ...spec, lines: [{ points: [], cls: "main" }] })).not.toThrow();
+  });
+});
+
+const RESULT: Characterisation = {
+  verdict: "ok",
+  detail: null,
+  findings: [],
+  model: "iaf",
+  primary: "V_m",
+  variables: [
+    { name: "V_m", unit: "mV" },
+    { name: "refr_t", unit: "ms" },
+    { name: "still", unit: "" },
+    { name: "a", unit: "" },
+    { name: "b", unit: "" },
+    { name: "c", unit: "" },
+    { name: "d", unit: "" },
+  ],
+  threshold: -55,
+  spike_ports: ["spikes"],
+  current: { name: "I_stim", unit: "pA", via: "port" },
+  psp: [
+    {
+      port: "spikes",
+      weight: 30,
+      at: 10,
+      t: [0, 1, 2],
+      series: { V_m: [-70, -69, -69.5], refr_t: [0, 0.5, 0] },
+      spikes: [],
+    },
+  ],
+  pulse: {
+    amplitude: 560,
+    start: 50,
+    stop: 150,
+    t: [0, 100, 250],
+    series: { V_m: [-70, -60, -70], refr_t: [0, 0, 2] },
+    spikes: [80, 120],
+  },
+  fi: { currents: [0, 375, 750], rates: [0, 0, 60], duration: 500 },
+  notes: [],
+  duration_s: 3.1,
+  cached: false,
+};
+
+describe("plotVariables", () => {
+  const trace = (series: Record<string, number[]>) => ({ t: [0, 1, 2], series, spikes: [] });
+  it("is the main variable first, then the ones that change", () => {
+    expect(plotVariables(RESULT, trace({ V_m: [1, 2, 3], refr_t: [0, 1, 2], still: [5, 5, 5] }))).toEqual([
+      "V_m",
+      "refr_t",
+    ]);
+  });
+  it("leaves out a variable that stays constant, and limits how many others there are", () => {
+    const moving = Object.fromEntries(["a", "b", "c", "d", "refr_t"].map((n) => [n, [0, 1, 2]]));
+    const names = plotVariables(RESULT, trace({ V_m: [1, 2, 3], ...moving, still: [1, 1, 1] }));
+    expect(names).toHaveLength(1 + MAX_EXTRA_PLOTS);
+    expect(names).not.toContain("still");
+  });
+  it("copes with a run that did not record the main variable", () => {
+    expect(plotVariables(RESULT, trace({ refr_t: [0, 1, 2] }))).toEqual(["refr_t"]);
+  });
+});
+
+describe("units", () => {
+  it("are found by name and joined to it", () => {
+    expect(unitOf(RESULT, "V_m")).toBe("mV");
+    expect(unitOf(RESULT, "nope")).toBe("");
+    expect(withUnit("V_m", "mV")).toBe("V_m (mV)");
+    expect(withUnit("a", "")).toBe("a");
+  });
+});
+
+describe("readSettings", () => {
+  it("makes a number of each field, an empty field of an automatic setting null, and leaves other empty fields out", () => {
+    const { options, error } = readSettings({ weight: "", pulse_amplitude: " 400 ", fi_points: "11", pulse_start: "" });
+    expect(error).toBeNull();
+    expect(options).toMatchObject({ weight: null, pulse_amplitude: 400, fi_points: 11, fi_max: null });
+    expect("pulse_start" in options).toBe(false);
+  });
+  it("names the field that is not a number", () => {
+    expect(readSettings({ weight: "abc" }).error).toBe("Spike weight must be a number");
+    expect(readSettings({ step: "1e999" }).error).toBe("Time step must be a number");
+  });
+});
+
+describe("renderResult", () => {
+  it("is the three figures for a run that went well", () => {
+    const parts = renderResult(RESULT);
+    expect(parts.map((p) => p.querySelector("h3")?.textContent)).toEqual([
+      "Synaptic response",
+      "Response to pulse current injection",
+      "f-I curve",
+    ]);
+    expect(parts[0].querySelectorAll("svg").length).toBeGreaterThanOrEqual(2); // V_m and refr_t
+    expect(parts[1].querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(3); // V_m, refr_t, the current
+    expect(parts[2].querySelectorAll("circle")).toHaveLength(3);
+    expect(parts[0].querySelectorAll("line.ch-level")).toHaveLength(0); // the threshold is for the run that fires
+    expect(parts[1].querySelectorAll("line.ch-level.threshold")).toHaveLength(1);
+    expect(parts[1].querySelectorAll("line.ch-spike")).toHaveLength(2); // the output spikes of the pulse run
+  });
+  it("says why there is no figure when the model has no spike port or no current input", () => {
+    const parts = renderResult({ ...RESULT, psp: [], pulse: null, fi: null, current: null });
+    expect(parts.map((p) => p.querySelector(".ch-empty")?.textContent)).toEqual([
+      "The model has no spike input port.",
+      "The model has no current input, so a current cannot be injected.",
+      "The model has no current input, so there is no f-I curve.",
+    ]);
+  });
+  it("shows the reason, as text, when the model cannot be simulated", () => {
+    const [box] = renderResult({
+      ...RESULT,
+      verdict: "model_errors",
+      detail: "<b>boom</b>",
+      findings: [{ severity: "error", code: "X", message: "unit mismatch", line: 1, column: 0 } as never],
+    });
+    expect(box.textContent).toContain("NESTML reports errors in the model");
+    expect(box.textContent).toContain("<b>boom</b>");
+    expect(box.textContent).toContain("unit mismatch");
+    expect(box.querySelector("b")).toBeNull();
+  });
+});

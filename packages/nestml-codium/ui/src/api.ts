@@ -35,6 +35,42 @@ export interface GenerationReport {
   duration_s: number;
   cached: boolean;
 }
+/** The settings of a characterisation; null where the server works the value out from the model. */
+export interface CharOptions {
+  step: number;
+  weight: number | null;
+  pulse_amplitude: number | null;
+  pulse_start: number;
+  pulse_stop: number;
+  pulse_total: number;
+  fi_max: number | null;
+  fi_points: number;
+  fi_duration: number;
+}
+export interface CharTrace {
+  t: number[]; // ms
+  series: Record<string, number[]>; // a state variable: its values at those times
+  spikes: number[]; // ms
+}
+export interface Characterisation {
+  verdict: "ok" | "model_errors" | "cannot_simulate" | "timeout" | "internal";
+  detail: string | null;
+  findings: Finding[];
+  model?: string;
+  step?: number;
+  primary?: string; // the variable that is the plot of its own (V_m)
+  variables?: { name: string; unit: string }[];
+  threshold?: number | null;
+  spike_ports?: string[];
+  current?: { name: string; unit: string; via: "port" | "parameter" } | null;
+  options?: CharOptions;
+  psp?: (CharTrace & { port: string; weight: number; at: number })[];
+  pulse?: (CharTrace & { amplitude: number; start: number; stop: number }) | null;
+  fi?: { currents: number[]; rates: number[]; duration: number } | null;
+  notes?: string[];
+  duration_s: number;
+  cached: boolean;
+}
 export interface NestmlEnvironment {
   version: string | null;
   ready: boolean;
@@ -72,6 +108,8 @@ export interface Backend {
   libraryModel(kind: string, name: string): Promise<LibraryDoc>;
   check(code: string): Promise<Finding[]>;
   generation(code: string): Promise<GenerationReport>;
+  /** The synaptic response, the pulse response and the f-I curve of the model (seconds: it generates and runs code). */
+  characterisation(code: string, options: Partial<CharOptions>): Promise<Characterisation>;
   /** Save as the next version; with *overwriteHash* rewrite the newest version (the file must still hash to it). */
   save(
     id: string,
@@ -127,6 +165,9 @@ export class HttpBackend implements Backend {
   }
   check(code: string) {
     return this.call<Finding[]>("/api/check", { code });
+  }
+  characterisation(code: string, options: Partial<CharOptions>) {
+    return this.call<Characterisation>("/api/characterisation", { code, options });
   }
   generation(code: string) {
     return this.call<GenerationReport>("/api/generation", { code });

@@ -238,3 +238,41 @@ def test_environment_route_gives_the_nestml_part_only_and_is_guarded(client):
     assert set(data) >= {"version", "ready", "problem", "supported", "warning"}
     assert data["ready"] is True and data["supported"] is True
     assert "dir" not in data and "workspace" not in data
+
+
+@pytest.fixture
+def characterisation_client(tmp_path, monkeypatch):
+    """A client whose core answers characterisations from a fake (the real run is tested in test_characterise.py)."""
+    parts = build_parts(tmp_path)
+    calls = []
+
+    def fake(code, options=None):
+        calls.append((code, options))
+        return {"verdict": "ok", "detail": None, "findings": [], "psp": [], "pulse": None, "fi": None}
+
+    monkeypatch.setattr(parts.core, "characterisation", fake)
+    return TestClient(create_app(parts.core, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}"), calls
+
+
+def test_characterisation_over_http_returns_the_result_and_passes_the_options(characterisation_client):
+    client, calls = characterisation_client
+    response = client.post("/api/characterisation", headers=H, json={"code": "model m:\n", "options": {"step": 0.2}})
+    assert response.status_code == 200 and response.json()["data"]["verdict"] == "ok"
+    assert calls == [("model m:\n", {"step": 0.2})]
+
+
+def test_characterisation_is_guarded_and_validates_its_input(characterisation_client):
+    client, calls = characterisation_client
+    assert client.post("/api/characterisation", headers={"Host": H["Host"]}, json={"code": "x"}).status_code == 401
+    bad_origin = {**H, "Origin": "http://evil.com"}
+    assert client.post("/api/characterisation", headers=bad_origin, json={"code": "x"}).status_code == 403
+    assert client.post("/api/characterisation", headers=H, json=[1]).status_code == 400
+    assert client.get("/api/characterisation", headers=H).status_code in (404, 405)  # POST only
+    assert calls == []
+
+
+def test_a_bad_setting_over_http_is_a_400_not_a_crash(tmp_path):
+    parts = build_parts(tmp_path)  # the real core: the settings are checked before any process starts
+    client = TestClient(create_app(parts.core, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}")
+    response = client.post("/api/characterisation", headers=H, json={"code": "model m:\n", "options": {"step": -1}})
+    assert response.status_code == 400 and response.json()["kind"] == "invalid"

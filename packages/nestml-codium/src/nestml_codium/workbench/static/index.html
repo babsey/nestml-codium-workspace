@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="/tabs.css" />
     <link rel="stylesheet" href="/model-list.css" />
     <link rel="stylesheet" href="/diagram.css" />
+    <link rel="stylesheet" href="/characterisation.css" />
   </head>
   <body>
     <header class="bar">
@@ -225,6 +226,9 @@
           <section id="panel-diagram" role="tabpanel" aria-labelledby="tab-diagram" hidden>
             <div id="diagram" class="diagram"></div>
           </section>
+          <section id="panel-characterisation" role="tabpanel" aria-labelledby="tab-characterisation" hidden>
+            <div id="characterisation" class="characterisation"></div>
+          </section>
           <section id="panel-parameters" role="tabpanel" aria-labelledby="tab-parameters" hidden>
             <label class="model-name" for="model-id"
               >Model name
@@ -270,6 +274,18 @@
               aria-label="Diagram"
             >
               <span class="label">Diagram</span>
+            </button>
+            <button
+              id="tab-characterisation"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-characterisation"
+              data-icon="characterisation"
+              title="How the neuron behaves: synaptic response, current pulse, f-I curve"
+              aria-label="Characterisation"
+            >
+              <span class="label">Characterisation</span>
             </button>
           </div>
           <div class="dock" role="group" aria-label="Panel position">
