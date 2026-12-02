@@ -46,7 +46,8 @@ export interface CharOptions {
   fi_max: number | null;
   fi_points: number;
   fi_duration: number;
-  fi_fine_points: number;
+  fi_fine_before: number;
+  fi_fine_after: number;
   fi_fine_step: number;
 }
 export interface CharTrace {

@@ -22,7 +22,8 @@ Engine, HTTP API and browser editor. The root `CLAUDE.md` has the commands and w
 - State of a numerically solved model is in `S_.ode_state` (read it through the getters, in class order); `..__X__..` and `..__d` are the solver's own. A failure in the generated code is `cannot_simulate`, not `internal`.
 - Finished runs are files `<workspace>/.characterisation/<sha256>.json` (`store.py`); the panel shows the stored run first (`restore`) and runs by itself only after a model switch once charts were asked for.
 - Charts are drawn at the measured panel width (`ResizeObserver`): in e2e wait until the svg `viewBox` width equals its box width before measuring, and wait for the status text ("stored run") instead of counting sections (the old model's charts are still there for a moment).
-- `pnpm e2e characterisation` uses real NESTML and takes about 40 s.
+- `pnpm e2e characterisation` uses real NESTML and takes about 40 s. It finds the settings fields by `aria-label` (label and unit): renaming a label in `characterisation-model.ts` `SETTINGS` breaks it.
+- Do not run `prettier --write` on the Markdown files: it reflows them (it broke the lists in `PLAN.md`); the format check covers code and CSS only.
 
 ## Diagram tab (`ui/src/diagram-*.ts`)
 - Split off uses fixed columns (`diagram-columns.ts`, `Diagram.columns`): inputs+params | equations | state | handlers+update | output. Split on uses dagre plus `placeFree`. Dagre edge paths are not used: every arrow is routed in `diagram-routes.ts`.

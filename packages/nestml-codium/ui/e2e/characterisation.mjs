@@ -82,17 +82,17 @@ export async function characterisation({ browser, server }) {
     (await curveCharts.count()) === 2,
     String(await curveCharts.count()),
   );
-  // 6 currents in even steps (0, 150, ... 750), none in the fine segment, plus 20 currents 1 pA apart from the onset
+  // 6 currents in even steps (0, 150, ... 750), none in the fine segment, plus 21 currents 1 pA apart around the onset (10 below, 375 itself, 10 above)
   check(
     "the whole curve has a dot for each even current and each fine one",
-    (await curveCharts.nth(0).locator("circle.ch-dot").count()) === 26,
+    (await curveCharts.nth(0).locator("circle.ch-dot").count()) === 27,
     String(await curveCharts.nth(0).locator("circle.ch-dot").count()),
   );
   check(
-    "the zoom has the 20 fine currents, 1 pA apart from the rheobase",
-    (await curveCharts.nth(1).locator("circle.ch-dot").count()) === 20 &&
+    "the zoom has the 21 fine currents: 10 below the rheobase, the rheobase, 10 above",
+    (await curveCharts.nth(1).locator("circle.ch-dot").count()) === 21 &&
       (await page.locator("#characterisation .ch-section:nth-of-type(3) .ch-note").nth(1).innerText()).includes(
-        "20 currents, 1 pA apart, from 375 pA",
+        "21 currents, 1 pA apart, from 365 to 385 pA",
       ),
     await page.locator("#characterisation .ch-section:nth-of-type(3) .ch-note").nth(1).innerText(),
   );
@@ -105,10 +105,11 @@ export async function characterisation({ browser, server }) {
     .nth(1)
     .locator("circle.ch-dot")
     .evaluateAll((cs) => cs.map((c) => Number(c.getAttribute("cy"))));
+  // dots are in order of current: 365 ... 375 (the rheobase, index 10) ... 385; a higher rate is a smaller cy
   check(
-    "the rate jumps at the first current above the rheobase (the dot of 376 pA is far above that of 375 pA)",
-    fineRates[0] - fineRates[1] > 10,
-    fineRates.slice(0, 3).join(","),
+    "no rate at or below the rheobase, and a jump at the first current above it",
+    fineRates[0] === fineRates[10] && fineRates[10] - fineRates[11] > 10,
+    [fineRates[0], fineRates[10], fineRates[11]].join(","),
   );
   check(
     "the empty settings show what automatic came to",

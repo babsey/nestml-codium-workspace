@@ -14,7 +14,8 @@ DEFAULTS: dict[str, float | int | None] = {
     "fi_max": None,  # the largest current of the f-I curve; None: twice the current at which the neuron starts to fire
     "fi_points": 21,  # currents of the curve, from 0 to fi_max
     "fi_duration": 500.0,  # ms of each run of the curve
-    "fi_fine_points": 20,  # currents of the fine segment after the current at which the neuron starts to fire (0: none)
+    "fi_fine_before": 10,  # currents of the fine segment below the current at which the neuron starts to fire
+    "fi_fine_after": 10,  # and above it (both 0: no fine segment)
     "fi_fine_step": 1.0,  # between them, in the unit of the current (pA)
 }
 
@@ -28,10 +29,11 @@ LIMITS: dict[str, tuple[float, float]] = {
     "fi_max": (0.0, 1e6),
     "fi_points": (2, 41),
     "fi_duration": (50.0, 2000.0),
-    "fi_fine_points": (0, 50),
+    "fi_fine_before": (0, 50),
+    "fi_fine_after": (0, 50),
     "fi_fine_step": (0.001, 100.0),
 }
-INTEGERS = {"fi_points", "fi_fine_points"}
+INTEGERS = {"fi_points", "fi_fine_before", "fi_fine_after"}
 OPTIONAL = {"weight", "pulse_amplitude", "fi_max"}  # None means "work it out from the model"
 
 

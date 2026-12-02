@@ -52,6 +52,11 @@ Decisions that are not made yet. Each has a suggested default so work can contin
 15. **Where should the stored runs live, and for how long?** Now `<workspace>/.characterisation/`, the 100 newest,
     never versioned or exported. Default: keep; a result could instead be kept next to the version it was made for
     (`<id>_vN.run.json`) so that a saved version carries its figures.
-16. **Which NESTML models can the Python target simulate?** On 9.0.1 five official neurons produce no code and two
+16. **Should the current at which the neuron starts to fire be measured instead of estimated?** The fine segment of the
+    f-I curve is placed at `(V_th - E_L) * g_L` or `* C_m / tau_m`, which is exact for a leaky integrate-and-fire neuron
+    and wrong for adapting or conductance-heavy ones (no fine segment at all without those parameters). Default: keep
+    the formula; a bisection over the current (about 10 runs of the length of one run) would work for every model that
+    fires, at the cost of those runs on every characterisation.
+17. **Which NESTML models can the Python target simulate?** On 9.0.1 five official neurons produce no code and two
     produce code that does not run (`random_normal`, `ln` are not defined). Default: report it ("cannot be
     simulated") and wait for NESTML; a workaround would be to run those with the NEST target when NEST is installed.

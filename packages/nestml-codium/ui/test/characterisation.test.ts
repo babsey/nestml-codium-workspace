@@ -192,7 +192,7 @@ describe("renderResult", () => {
     expect(parts[1].querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(3); // V_m, refr_t, the current
     expect(parts[2].querySelectorAll("svg.ch-chart")).toHaveLength(2); // the whole curve and the zoom on the onset
     expect(parts[2].querySelectorAll("circle")).toHaveLength(5 + 3); // a dot for each current of the curve, then of the zoom
-    expect(parts[2].textContent).toContain("Near the rheobase: 3 currents, 1 pA apart, from 375 pA");
+    expect(parts[2].textContent).toContain("Near the rheobase: 3 currents, 1 pA apart, from 375 to 377 pA");
     expect(parts[0].querySelectorAll("line.ch-level")).toHaveLength(0); // the threshold is for the run that fires
     expect(parts[1].querySelectorAll("line.ch-level.threshold")).toHaveLength(1);
     expect(parts[1].querySelectorAll("line.ch-spike")).toHaveLength(2); // the output spikes of the pulse run

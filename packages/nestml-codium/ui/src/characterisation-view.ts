@@ -144,8 +144,8 @@ export function renderFiCurve(r: Characterisation, width = DEFAULT_WIDTH): HTMLE
       el(
         "p",
         "ch-note",
-        `Near the rheobase: ${fine.currents.length} currents, ${formatTick(fine.step)} ${unit} apart, from ${formatTick(first)} ${unit}, ` +
-          "where the neuron starts to fire.",
+        `Near the rheobase: ${fine.currents.length} currents, ${formatTick(fine.step)} ${unit} apart, from ${formatTick(first)} to ${formatTick(last)} ${unit} ` +
+          `(the rheobase is ${formatTick(fine.onset ?? first)} ${unit}, where the neuron starts to fire).`,
       ),
     );
     const zoom = el("div", "ch-charts");

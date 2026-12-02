@@ -188,7 +188,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
   (leaky integrate-and-fire neurons). Other models get the even steps only, and a note says so. With adaptation or a
   slow onset the real current can be higher or lower than the estimate: the fine segment is then not at the onset (set
   the Fine step larger, or the largest current and the number of currents, to look for it). Each fine current is a run of
-  its own: 20 more runs of the length of each run (about 20 x 0.1 s for a simple neuron, more for the
+  its own: 21 more runs of the length of each run (about 21 x 0.1 s for a simple neuron, more for the
   Hodgkin-Huxley family).
 - **The current input is guessed:** the first continuous input port, else the parameter `I_e`. A model that takes its
   current some other way (a conductance port, a spike-driven current only) gets no pulse and no f-I curve. The unit is the
