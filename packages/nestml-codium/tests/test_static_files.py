@@ -12,7 +12,7 @@ def client(tmp_path):
     return TestClient(create_app(parts.core, "secret-token", PORT), base_url=f"http://127.0.0.1:{PORT}")
 
 
-@pytest.mark.parametrize("path", ["/", "/index.html", "/app.js", "/app.css", "/favicon.svg"])
+@pytest.mark.parametrize("path", ["/", "/index.html", "/app.js", "/app.css", "/layout.css", "/favicon.svg"])
 def test_every_static_file_must_be_revalidated(client, path):
     response = client.get(path)
     assert response.status_code == 200

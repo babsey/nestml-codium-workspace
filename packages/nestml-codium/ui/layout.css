@@ -1,0 +1,240 @@
+/* The page frame: header with the toolbar, activity bar, resizable panels. */
+header.bar {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+header input {
+  font: inherit;
+  padding: 4px 8px;
+  min-width: 0;
+  width: 12em;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.brand {
+  white-space: nowrap;
+}
+.tools {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+}
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.group + .group {
+  margin-left: 6px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+}
+.group[hidden],
+.tools [hidden] {
+  display: none;
+}
+.icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+button.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0 7px;
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+button.icon-btn:not(:disabled):hover {
+  border-color: var(--accent);
+}
+button.icon-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.icon-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+button:focus-visible,
+.splitter:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.current {
+  font-variant-numeric: tabular-nums;
+}
+.menu {
+  position: relative;
+  display: inline-flex;
+}
+.menu button[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+.popup {
+  position: fixed;
+  z-index: 10;
+  min-width: 180px;
+  max-height: 60vh;
+  overflow: auto;
+  display: grid;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+}
+.popup[hidden] {
+  display: none;
+}
+.popup .menu-item {
+  display: flex;
+  gap: 6px;
+  text-align: left;
+  padding: 5px 8px;
+  background: transparent;
+  color: var(--fg);
+  border: 0;
+  border-radius: 4px;
+}
+.popup .menu-item[aria-checked="true"] {
+  font-weight: 600;
+  color: var(--accent);
+}
+.popup .menu-item:hover,
+.popup .menu-item:focus-visible {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  outline: none;
+}
+.popup .mark {
+  width: 14px;
+  flex: none;
+}
+
+/* The grid: activity bar, explorer, its bar, editor, findings bar, findings. */
+main {
+  --nav: 220px;
+  --side: 320px;
+  --navw: var(--nav-user, var(--nav));
+  --navbar: 6px;
+  --sidew: var(--side-user, var(--side));
+  flex: 1;
+  display: grid;
+  grid-template-columns: 44px var(--navw) var(--navbar) minmax(0, 1fr) 6px var(--sidew);
+  min-height: 0;
+}
+main.nav-closed {
+  --navw: 0px;
+  --navbar: 0px;
+}
+main.nav-closed #left-panel,
+main.nav-closed #nav-splitter {
+  visibility: hidden;
+}
+.activity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+.activity button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+.activity button:hover {
+  color: var(--fg);
+}
+.activity button[aria-pressed="true"] {
+  color: var(--accent);
+  box-shadow: inset 2px 0 0 var(--accent);
+  border-radius: 0 6px 6px 0;
+}
+.activity .icon {
+  width: 20px;
+  height: 20px;
+}
+#left-panel {
+  min-width: 0;
+  overflow: auto;
+  padding: 8px 12px;
+  background: var(--panel);
+}
+#left-panel section[hidden] {
+  display: none;
+}
+#library-list h3 {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.splitter {
+  background: var(--border);
+  cursor: col-resize;
+  touch-action: none;
+}
+.splitter:hover,
+main.resizing .splitter {
+  background: color-mix(in srgb, var(--accent) 35%, var(--panel));
+}
+main.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+aside {
+  min-width: 0;
+}
+#models li[aria-current="true"] {
+  font-weight: 600;
+  color: var(--accent);
+}
+/* The diff view in the editor. */
+#editor .cm-changedLine {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+#editor .cm-deletedChunk {
+  background: color-mix(in srgb, var(--err) 12%, transparent);
+}
+@media (max-width: 800px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .activity,
+  #left-panel,
+  .splitter {
+    display: none;
+  }
+}

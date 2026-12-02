@@ -132,6 +132,12 @@ Facts that cost time to find out. Read before changing the validator, the API or
 - Tests drive the server through `mcp.Client(server)` in memory; there is no process or network involved.
 
 ## UI
+- **Layout (as in nest-codium).** `index.html` is a header (brand, icon toolbar in groups: file, undo/redo, versions,
+  compare, generation) over a grid: activity bar, explorer (`#left-panel`: models or library), bar, editor, bar,
+  findings. `layout.ts` (activity bar, `Resizer`: drag, arrow keys, double click resets; widths in localStorage),
+  `version-bar.ts` + `menus.ts` + `compare.ts` (versions menu, compare menu, undo/redo), `library-panel.ts`,
+  `dialogs.ts` (Open…, Library…), `icons.ts` (buttons carry `data-icon`). Styles for the frame are in `layout.css`.
+  An old version opens **read-only** (Save disabled) until "Edit as new version"; Save always creates a new version.
 - Source in `packages/nestml-codium/ui/`; `pnpm build` writes the bundle to
   `src/nestml_codium/workbench/static/`, which is committed so Python users need no Node.
 - pnpm reports "Ignored build scripts: esbuild"; the build still works, so ignore it.
@@ -146,7 +152,7 @@ Facts that cost time to find out. Read before changing the validator, the API or
   jsdom` at the top of the file) and checks real DOM behaviour, including that messages are rendered as text and
   never as HTML. I also mutation-checked the tests (rendering messages as HTML and showing a 0-based column each
   made tests fail). jsdom cannot show layout or colours.
-- **Browser tests: `pnpm e2e`** (in `packages/nestml-codium/ui`; `pnpm e2e dialogs|findings|generation|theme` runs one part).
+- **Browser tests: `pnpm e2e`** (in `packages/nestml-codium/ui`; `pnpm e2e dialogs|findings|generation|layout|theme` runs one part).
   It starts its own `uv run nestml-codium` on a free port with temporary workspace and library folders (removed
   afterwards), opens the real page in headless Chromium through `playwright-core`, and takes about 25 s for 95
   checks. `e2e/lib.mjs` has the helpers, `dialogs.mjs` / `findings.mjs` / `generation.mjs` / `theme.mjs` the scenarios. Order matters:

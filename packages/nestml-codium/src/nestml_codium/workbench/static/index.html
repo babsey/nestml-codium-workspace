@@ -6,33 +6,197 @@
     <title>NESTML Codium</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="layout.css" />
   </head>
   <body>
-    <header>
-      <strong>NESTML Codium</strong>
-      <button id="open" type="button" class="secondary">Open…</button>
-      <button id="library" type="button" class="secondary">Library…</button>
+    <header class="bar">
+      <strong class="brand">NESTML Codium</strong>
+      <div id="editor-tools" class="tools" role="toolbar" aria-label="Editor">
+        <span class="group">
+          <button
+            id="new"
+            type="button"
+            class="icon-btn"
+            data-icon="new"
+            title="New model"
+            aria-label="New model"
+          ></button>
+          <button
+            id="open"
+            type="button"
+            class="icon-btn"
+            data-icon="open"
+            title="Open a saved model or version…"
+            aria-label="Open…"
+          ></button>
+          <button
+            id="library"
+            type="button"
+            class="icon-btn"
+            data-icon="library"
+            title="Load a model from the NESTML library…"
+            aria-label="Library…"
+          ></button>
+          <button
+            id="save"
+            type="button"
+            class="icon-btn primary"
+            data-icon="save"
+            title="Save (Ctrl+S): a new version"
+            aria-label="Save"
+          ></button>
+        </span>
+        <span class="group">
+          <button
+            id="undo"
+            type="button"
+            class="icon-btn"
+            data-icon="undo"
+            title="Undo (Ctrl+Z)"
+            aria-label="Undo"
+            disabled
+          ></button>
+          <button
+            id="redo"
+            type="button"
+            class="icon-btn"
+            data-icon="redo"
+            title="Redo (Ctrl+Y)"
+            aria-label="Redo"
+            disabled
+          ></button>
+        </span>
+        <span class="group">
+          <span class="menu">
+            <button
+              id="versions"
+              type="button"
+              class="icon-btn"
+              data-icon="versions"
+              data-menu="versions"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              title="Versions"
+              aria-label="Versions"
+              disabled
+            >
+              <span class="current"></span>
+            </button>
+            <div id="menu-versions" class="popup" role="menu" aria-label="Versions" hidden></div>
+          </span>
+          <button
+            id="edit-old"
+            type="button"
+            class="icon-btn"
+            data-icon="edit-old"
+            title="Edit as new version: this version is read-only"
+            aria-label="Edit as new version"
+            disabled
+          ></button>
+        </span>
+        <span class="group">
+          <span class="menu">
+            <button
+              id="compare"
+              type="button"
+              class="icon-btn"
+              data-icon="compare"
+              data-menu="compare"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              title="Show what changed, like git diff"
+              aria-label="Compare"
+              disabled
+            >
+              <span class="current"></span>
+            </button>
+            <div id="menu-compare" class="popup" role="menu" aria-label="Compare" hidden></div>
+          </span>
+          <button
+            id="previous-change"
+            type="button"
+            class="icon-btn"
+            data-icon="previous"
+            title="Previous change"
+            aria-label="Previous change"
+            hidden
+          ></button>
+          <button
+            id="next-change"
+            type="button"
+            class="icon-btn"
+            data-icon="next"
+            title="Next change"
+            aria-label="Next change"
+            hidden
+          ></button>
+        </span>
+        <span class="group">
+          <button
+            id="generation"
+            type="button"
+            class="secondary"
+            title="Ask NESTML to generate code for this model (a few seconds)"
+          >
+            Check generation
+          </button>
+        </span>
+      </div>
       <input id="model-id" value="my_neuron" aria-label="Model id" spellcheck="false" />
-      <button id="save" type="button">Save (Ctrl+S)</button>
-      <button
-        id="generation"
-        type="button"
-        class="secondary"
-        title="Ask NESTML to generate code for this model (a few seconds)"
-      >
-        Check generation
-      </button>
       <span id="status" role="status"></span>
       <button id="generation-pill" type="button" class="pill idle" hidden></button>
       <button id="findings-pill" type="button" class="pill idle" aria-label="Findings summary">Not checked</button>
     </header>
     <p id="environment-banner" role="status" hidden></p>
-    <main>
-      <aside>
-        <h2>Models</h2>
-        <ul id="models"></ul>
-      </aside>
+    <main id="main">
+      <nav id="activity-bar" class="activity" aria-label="Explorers">
+        <button
+          id="activity-models"
+          type="button"
+          aria-pressed="true"
+          aria-controls="panel-models"
+          data-icon="models"
+          title="Model explorer: your saved models"
+          aria-label="Model explorer"
+        ></button>
+        <button
+          id="activity-library"
+          type="button"
+          aria-pressed="false"
+          aria-controls="panel-library"
+          data-icon="library"
+          title="Library explorer: the NESTML models"
+          aria-label="Library explorer"
+        ></button>
+      </nav>
+      <div id="left-panel">
+        <section id="panel-models" aria-label="Models">
+          <h2>Models</h2>
+          <ul id="models"></ul>
+        </section>
+        <section id="panel-library" aria-label="Library" hidden>
+          <h2>Library</h2>
+          <p id="library-note" class="hint" hidden></p>
+          <div id="library-list"></div>
+        </section>
+      </div>
+      <div
+        id="nav-splitter"
+        class="splitter"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize the explorer"
+        tabindex="0"
+      ></div>
       <section id="editor" aria-label="Editor"></section>
+      <div
+        id="splitter"
+        class="splitter"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize the findings panel"
+        tabindex="0"
+      ></div>
       <aside id="findings-panel" aria-labelledby="findings-title">
         <div class="panel-head">
           <h2 id="findings-title">Findings</h2>

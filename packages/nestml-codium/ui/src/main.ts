@@ -12,6 +12,12 @@ import { wordRange } from "./findings-model";
 import { FindingsPanel } from "./findings-panel";
 import { GenerationDialog } from "./generation";
 import { createNestml, FALLBACK, nestml, parseVocabulary, Vocabulary } from "./nestml-language";
+import { CompareView } from "./compare";
+import { Dialogs } from "./dialogs";
+import { applyIcons } from "./icons";
+import { ActivityBar, Resizer } from "./layout";
+import { LibraryPanel } from "./library-panel";
+import { VersionBar } from "./version-bar";
 
 const highlight = HighlightStyle.define([
   { tag: t.keyword, color: "var(--tok-keyword)", fontWeight: "600" },
@@ -167,16 +173,21 @@ const hover = hoverTooltip(async (view, pos) => {
 });
 
 const language = new Compartment(); // the highlighter's language: swapped when the server's vocabulary arrives
+const readOnly = new Compartment(); // an old version is shown read-only
+const compare = new CompareView();
+const TEMPLATE = "model my_neuron:\n    state:\n        V_m mV = -70 mV\n\n    update:\n        V_m += 1 mV\n";
 
 const view = new EditorView({
   parent: $("editor"),
   state: EditorState.create({
-    doc: "model my_neuron:\n    state:\n        V_m mV = -70 mV\n\n    update:\n        V_m += 1 mV\n",
+    doc: TEMPLATE,
     extensions: [
       lineNumbers(),
       highlightActiveLine(),
       history(),
       language.of(nestml),
+      readOnly.of([]),
+      compare.extension,
       syntaxHighlighting(highlight),
       indentUnit.of("    "),
       keymap.of([
@@ -199,6 +210,7 @@ const view = new EditorView({
       lintGutter(),
       EditorView.updateListener.of((u) => {
         if (u.docChanged) generation.forget();
+        if (u.docChanged) versionBar?.syncHistory();
         if (u.selectionSet || u.docChanged) {
           void backend
             .reportState({ ...current, cursor_line: u.state.doc.lineAt(u.state.selection.main.head).number })
@@ -223,6 +235,7 @@ async function refreshModels() {
   for (const m of await backend.models()) {
     const li = document.createElement("li");
     li.textContent = `${m.id} (v${m.latest})`;
+    if (current?.id === m.id) li.setAttribute("aria-current", "true");
     li.onclick = () => void open(m.id);
     ul.append(li);
   }
@@ -236,6 +249,8 @@ async function open(id: string, version?: number) {
   $<HTMLInputElement>("model-id").value = doc.id;
   status(`${doc.id} v${doc.version}`);
   forceLinting(view);
+  await versionBar.refresh();
+  await refreshModels();
 }
 
 async function save() {
@@ -247,6 +262,7 @@ async function save() {
     baseline = view.state.doc.toString();
     status(`saved ${saved.id} v${saved.version}`);
     await refreshModels();
+    await versionBar.refresh();
   } catch (e) {
     status(
       e instanceof ApiError && e.kind === "conflict"
@@ -256,71 +272,7 @@ async function save() {
   }
 }
 
-const dialog = $<HTMLDialogElement>("open-dialog");
-const modelSelect = $<HTMLSelectElement>("open-model");
-const versionSelect = $<HTMLSelectElement>("open-version");
-
-function option(value: string, text: string): HTMLOptionElement {
-  const o = document.createElement("option");
-  o.value = value;
-  o.textContent = text; // textContent: model ids are user data
-  return o;
-}
-
-async function fillVersions() {
-  versionSelect.replaceChildren();
-  if (!modelSelect.value) return;
-  const versions = await backend.history(modelSelect.value);
-  for (const v of [...versions].reverse())
-    versionSelect.append(option(String(v.version), `v${v.version}${v.validated ? " ✓" : ""}`));
-}
-
-async function showOpenDialog() {
-  const models = await backend.models();
-  if (!models.length) {
-    status("no saved models yet");
-    return;
-  }
-  modelSelect.replaceChildren(...models.map((m) => option(m.id, m.id)));
-  if (current && models.some((m) => m.id === current!.id)) modelSelect.value = current.id;
-  await fillVersions();
-  dialog.showModal();
-}
-
-function openSelected() {
-  const id = modelSelect.value,
-    version = Number(versionSelect.value);
-  dialog.close();
-  if (isDirty() && !confirm("Discard unsaved changes?")) return;
-  open(id, version).catch((e: Error) => status(`open failed: ${e.message}`));
-}
-
-modelSelect.onchange = () => void fillVersions().catch((e: Error) => status(`open failed: ${e.message}`));
-$("open").onclick = () => void showOpenDialog().catch((e: Error) => status(`open failed: ${e.message}`));
-$("open-confirm").onclick = openSelected;
-$("open-cancel").onclick = () => dialog.close();
-const libraryDialog = $<HTMLDialogElement>("library-dialog");
-const librarySelect = $<HTMLSelectElement>("library-model");
-
-async function showLibraryDialog() {
-  const items = await backend.library();
-  if (!items.length) {
-    status("library is empty: run `nestml-fetch-models` to download the NESTML models");
-    return;
-  }
-  librarySelect.replaceChildren();
-  for (const kind of [...new Set(items.map((i) => i.kind))]) {
-    const group = document.createElement("optgroup");
-    group.label = kind;
-    for (const i of items.filter((x) => x.kind === kind)) group.append(option(`${kind}/${i.name}`, i.name));
-    librarySelect.append(group);
-  }
-  libraryDialog.showModal();
-}
-
-async function loadFromLibrary() {
-  const [kind, name] = librarySelect.value.split("/");
-  libraryDialog.close();
+async function loadFromLibrary(kind: string, name: string) {
   if (isDirty() && !confirm("Discard unsaved changes?")) return;
   const model = await backend.libraryModel(kind, name);
   current = null; // not a workspace model yet: Save creates a version without a base to conflict with
@@ -329,12 +281,51 @@ async function loadFromLibrary() {
   $<HTMLInputElement>("model-id").value = model.name;
   status(`loaded ${kind}/${name} from the library (not saved yet)`);
   forceLinting(view);
+  await versionBar.refresh();
 }
 
-$("library").onclick = () => void showLibraryDialog().catch((e: Error) => status(`library failed: ${e.message}`));
-$("library-confirm").onclick = () => void loadFromLibrary().catch((e: Error) => status(`library failed: ${e.message}`));
-$("library-cancel").onclick = () => libraryDialog.close();
+/** Open a saved version, after asking when there are unsaved changes. */
+function guardedOpen(id: string, version: number) {
+  if (isDirty() && !confirm("Discard unsaved changes?")) return;
+  open(id, version).catch((e: Error) => status(`open failed: ${e.message}`));
+}
+
+function newModel() {
+  if (isDirty() && !confirm("Discard unsaved changes?")) return;
+  current = null;
+  baseline = TEMPLATE;
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: TEMPLATE } });
+  $<HTMLInputElement>("model-id").value = "my_neuron";
+  status("new model (not saved yet)");
+  forceLinting(view);
+  void versionBar.refresh();
+}
+
+const libraryLoad = (kind: string, name: string) =>
+  loadFromLibrary(kind, name).catch((e: Error) => status(`library failed: ${e.message}`));
+new Dialogs(backend, status, () => current?.id ?? null, guardedOpen, libraryLoad);
 $("save").onclick = () => void save();
+$("new").onclick = newModel;
+
+const versionBar = new VersionBar({
+  backend,
+  view,
+  readOnly,
+  compare,
+  current: () => current,
+  savedText: () => baseline,
+  setCurrent: (c) => (current = c),
+  openVersion: guardedOpen,
+  status,
+});
+const libraryPanel = new LibraryPanel(backend, $("library-list"), $("library-note"), libraryLoad);
+const main = $("main");
+new ActivityBar(main, (panel) => {
+  if (panel === "library") void libraryPanel.load();
+});
+new Resizer(main, $("nav-splitter"), $("left-panel"), "--nav-user", "nestml-codium-nav-width", "left");
+new Resizer(main, $("splitter"), $("findings-panel"), "--side-user", "nestml-codium-side-width", "right");
+applyIcons();
 $("generation").onclick = () => void runGeneration();
 void refreshModels().then(() => {
   const id = params.get("model");

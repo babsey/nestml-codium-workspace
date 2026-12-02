@@ -86,7 +86,7 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
    (`GET /api/vocabulary`); the MCP server serves it as `nestml://spec[/{section}]`.
 
 Differences from the first plan: the vocabulary is `model/spec/` (generated from NESTML, not a static table),
-`knowledge/` fetches the NESTML models and docs, `generate/` is not built, the API has no `/api/history` diff view in the UI, and `Backend` has only the HTTP implementation.
+`knowledge/` fetches the NESTML models and docs, `generate/` is not built, the API has no `/api/history` diff endpoint (the UI diffs in the browser from two versions' texts), and `Backend` has only the HTTP implementation.
 
 See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this folder.
 
@@ -99,3 +99,6 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
 ## Findings so far
 - Syntax errors come back with line and column from `Logger`.
 - Without `init_predefined()`, units like `mV` are reported unknown and parsing recurses; always init first.
+12. Workbench layout (from nest-codium): DONE. Activity bar (models, library explorers), resizable explorer and findings
+    panels, icon toolbar in button groups, versions menu (old versions read-only, "Edit as new version"), compare menu
+    with previous/next change (`@codemirror/merge`), undo/redo. Browser scenario `pnpm e2e layout`.

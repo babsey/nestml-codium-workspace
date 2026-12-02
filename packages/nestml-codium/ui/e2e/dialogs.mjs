@@ -90,6 +90,7 @@ export async function dialogs({ browser, server }) {
   );
 
   // -- unsaved changes are never discarded silently -------------------------------------------------
+  await page.locator("#edit-old").click(); // v1 is read-only until it is edited as a new version
   await appendToDoc(page, "# unsaved edit\n");
   await page.locator("#open").click();
   await page.waitForSelector("#open-dialog[open]");
