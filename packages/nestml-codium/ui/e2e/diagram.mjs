@@ -191,6 +191,7 @@ export async function diagram({ browser, server }) {
   await page.waitForSelector("#diagram .dg-node.params");
   await page.locator(".cm-content").click();
   await page.keyboard.press("ControlOrMeta+Home");
+  await page.locator(".dg-btn", { hasText: "Fit" }).click();
   const box = await page.locator("#diagram .dg-node.params rect").boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
@@ -201,6 +202,7 @@ export async function diagram({ browser, server }) {
     await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent.startsWith("model")),
     await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent),
   );
+  await page.locator(".dg-btn", { hasText: "Fit" }).click(); // the box may be out of sight after the zooming above
   const moved = await page.locator("#diagram .dg-node.params rect").boundingBox();
   await page.mouse.click(moved.x + moved.width / 2, moved.y + moved.height / 2);
   check(
@@ -297,6 +299,57 @@ export async function diagram({ browser, server }) {
     JSON.stringify(back),
   );
   check("and hides the button", await page.locator(".dg-btn", { hasText: "Reset layout" }).isHidden());
+
+  // -- top-down or left-right ------------------------------------------------------------------------
+  await page
+    .locator(".dg-btn", { hasText: "Reset layout" })
+    .click()
+    .catch(() => {});
+  const positions = () =>
+    page.locator("#diagram .dg-node").evaluateAll((gs) =>
+      Object.fromEntries(
+        gs.map((g) => {
+          const m = /translate\(([-\d.e]+) ([-\d.e]+)\)/.exec(g.getAttribute("transform"));
+          return [g.dataset.id, { x: Number(m[1]), y: Number(m[2]) }];
+        }),
+      ),
+    );
+  const down = await positions();
+  const ids = Object.keys(down);
+  const input = ids.find((i) => i.startsWith("in:"));
+  const output = ids.find((i) => i === "out");
+  check("the flow runs top-down at first: the input is above the output", down[input].y < down[output].y);
+  await page.locator(".dg-btn", { hasText: "Left-right" }).click();
+  const across = await positions();
+  check("Left-right turns it sideways: the input is left of the output", across[input].x < across[output].x);
+  check(
+    "and the button says it is on",
+    (await page.locator(".dg-btn", { hasText: "Left-right" }).getAttribute("aria-pressed")) === "true",
+  );
+  await page.locator(".dg-btn", { hasText: "Left-right" }).click();
+  check(
+    "and back",
+    Object.keys(await positions()).length === ids.length &&
+      (await positions())[input].y < (await positions())[output].y,
+  );
+
+  // -- Mermaid ---------------------------------------------------------------------------------------
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.locator(".dg-btn", { hasText: "Copy Mermaid" }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll(".dg-btn")].some((b) => b.textContent === "Copied"));
+  const mermaid = await page.evaluate(() => navigator.clipboard.readText());
+  check(
+    "Copy Mermaid puts a flowchart on the clipboard",
+    mermaid.startsWith("flowchart TB\n") && mermaid.includes("-->"),
+    mermaid.slice(0, 60),
+  );
+  check("with a box for every box of the diagram", (mermaid.match(/^ {4}n\d+[[(]/gm) ?? []).length === (await nodes()));
+  check(
+    "and the button goes back to its name",
+    await page
+      .waitForFunction(() => [...document.querySelectorAll(".dg-btn")].some((b) => b.textContent === "Copy Mermaid"))
+      .then(() => true),
+  );
 
   // -- the choice of tab is remembered, and the others still work -------------------------------------
   await page.reload();

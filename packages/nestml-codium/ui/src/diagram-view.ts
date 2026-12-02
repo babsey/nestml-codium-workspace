@@ -3,13 +3,15 @@
 // "Fit" shows it whole. A click, or Enter, on a box goes to its line in the editor. Every name and expression is model text: set with textContent only (SVG text nodes, <title>).
 
 import { Diagram, buildDiagram } from "./diagram-model";
-import { Layout, layoutDiagram, measure } from "./diagram-layout";
+import { Direction, Layout, layoutDiagram, measure } from "./diagram-layout";
+import { toMermaid } from "./diagram-mermaid";
 import { Drawn, drawDiagram, placeNode, updateEdges } from "./diagram-svg";
 import { View, fitView, panBy, wheelFactor, zoomAt } from "./diagram-viewport";
 
 export { cut } from "./diagram-svg";
 
 const SPLIT_KEY = "nestml-codium-diagram-split";
+const DIRECTION_KEY = "nestml-codium-diagram-direction";
 const STEP = 1.25; // one press of + or -
 const PAN_STEP = 48; // one press of an arrow key
 const NUDGE = 16; // one press of Alt+arrow on a box
@@ -23,10 +25,20 @@ function readSplit(): boolean {
   }
 }
 
+function readDirection(): Direction {
+  try {
+    return localStorage.getItem(DIRECTION_KEY) === "LR" ? "LR" : "TB";
+  } catch {
+    return "TB";
+  }
+}
+
 export class DiagramView {
   private layout: Layout | null = null;
   private view: View = { k: 1, tx: 0, ty: 0 };
   private split = readSplit(); // one box per variable of the state and the parameters
+  private direction = readDirection(); // top-down or left-right
+  private diagram: Diagram | null = null;
   private text = "";
   private fit = true; // follows the panel's size and the drawing's, until the user pans or zooms
   private drawn: Drawn | null = null;
@@ -38,6 +50,8 @@ export class DiagramView {
   private readonly fitButton: HTMLButtonElement;
   private readonly splitButton: HTMLButtonElement;
   private readonly resetButton: HTMLButtonElement;
+  private readonly directionButton: HTMLButtonElement;
+  private readonly copyButton: HTMLButtonElement;
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private dragged = false;
 
@@ -63,7 +77,17 @@ export class DiagramView {
       this.resetLayout(),
     );
     this.resetButton.hidden = true;
-    bar.append(this.splitButton, this.resetButton);
+    this.directionButton = this.button(
+      "Left-right",
+      "Draw the flow from left to right instead of from top to bottom",
+      () => this.setDirection(this.direction === "LR" ? "TB" : "LR"),
+    );
+    this.copyButton = this.button(
+      "Copy Mermaid",
+      "Copy the diagram as Mermaid flowchart text, for docs and READMEs",
+      () => void this.copyMermaid(),
+    );
+    bar.append(this.splitButton, this.directionButton, this.resetButton, this.copyButton);
     const hint = document.createElement("span");
     hint.className = "dg-hint";
     hint.textContent = "Drag to move · drag a box · scroll to zoom";
@@ -87,7 +111,10 @@ export class DiagramView {
     this.modelKey = modelKey;
     this.text = text;
     const diagram = buildDiagram(text, { split: this.split });
-    this.layout = diagram.nodes.length ? layoutDiagram(diagram, this.manual) : null;
+    this.diagram = diagram;
+    this.layout = diagram.nodes.length
+      ? layoutDiagram(diagram, { direction: this.direction, manual: this.manual })
+      : null;
     this.resetButton.hidden = this.manual.size === 0;
     this.note.hidden = this.layout !== null;
     this.note.textContent = "Nothing to draw yet: the model has no blocks (parameters, state, equations, update ...).";
@@ -114,6 +141,31 @@ export class DiagramView {
   private syncButtons(): void {
     this.fitButton.setAttribute("aria-pressed", String(this.fit));
     this.splitButton.setAttribute("aria-pressed", String(this.split));
+    this.directionButton.setAttribute("aria-pressed", String(this.direction === "LR"));
+  }
+
+  private setDirection(direction: Direction): void {
+    this.direction = direction;
+    try {
+      localStorage.setItem(DIRECTION_KEY, direction);
+    } catch {
+      /* only the memory of the choice is lost */
+    }
+    this.manual.clear(); // the places of the other direction mean nothing here
+    this.update(this.text, this.modelKey);
+  }
+
+  /** The diagram as Mermaid text on the clipboard. */
+  private async copyMermaid(): Promise<void> {
+    if (!this.diagram?.nodes.length) return;
+    const label = this.copyButton.textContent;
+    try {
+      await navigator.clipboard.writeText(toMermaid(this.diagram, this.direction));
+      this.copyButton.textContent = "Copied";
+    } catch {
+      this.copyButton.textContent = "Copy failed";
+    }
+    setTimeout(() => (this.copyButton.textContent = label), 1500);
   }
 
   private setSplit(split: boolean): void {
@@ -274,15 +326,11 @@ export class DiagramView {
     this.manual.set(id, { x, y });
     layout.manual.add(id);
     placeNode(this.drawn, id, x, y);
-    const measured = measure(
-      layout.nodes,
+    measure(
+      layout,
       layout.edges.map((e) => e.edge),
-      layout.manual,
     );
-    layout.edges = measured.edges;
-    layout.width = measured.width;
-    layout.height = measured.height;
-    updateEdges(this.drawn, measured.edges);
+    updateEdges(this.drawn, layout.edges);
     this.resetButton.hidden = false;
   }
 
