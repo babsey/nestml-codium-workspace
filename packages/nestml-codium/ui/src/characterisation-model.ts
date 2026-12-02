@@ -34,6 +34,8 @@ export const SETTINGS: { key: SettingKey; label: string; unit: string; auto: boo
   { key: "fi_max", label: "Largest current", unit: "pA", auto: true, step: "any" },
   { key: "fi_points", label: "Currents", unit: "", auto: false, step: "1" },
   { key: "fi_duration", label: "Run of each", unit: "ms", auto: false, step: "any" },
+  { key: "fi_fine_points", label: "Fine currents", unit: "", auto: false, step: "1" },
+  { key: "fi_fine_step", label: "Fine step", unit: "pA", auto: false, step: "any" },
   { key: "step", label: "Time step", unit: "ms", auto: false, step: "any" },
 ];
 

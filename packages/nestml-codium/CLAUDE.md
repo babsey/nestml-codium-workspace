@@ -17,6 +17,13 @@ Engine, HTTP API and browser editor. The root `CLAUDE.md` has the commands and w
 - Tests: `tests/` for Python; add a unit test in `ui/test/` and a check in `ui/e2e/` for UI behaviour. Run `pnpm e2e` after UI changes.
 - Update `LIMITATIONS.md` when a limit changes, and `PLAN.md` / `THINGS_TO_KNOW.md` when design or usage changes.
 
+## Characterisation tab (`model/characterise/`, `ui/src/characterisation-*.ts`)
+- The worker (own process per call) generates NESTML's Python code and imports it there only, never in the server. `experiments.py` needs only `S_`, `P_`, `B_`, `step`, `handle`, `get_*`, `emit_spike`: test it with a fake neuron (`tests/test_characterise.py`); a few tests run real NESTML (slow).
+- State of a numerically solved model is in `S_.ode_state` (read it through the getters, in class order); `..__X__..` and `..__d` are the solver's own. A failure in the generated code is `cannot_simulate`, not `internal`.
+- Finished runs are files `<workspace>/.characterisation/<sha256>.json` (`store.py`); the panel shows the stored run first (`restore`) and runs by itself only after a model switch once charts were asked for.
+- Charts are drawn at the measured panel width (`ResizeObserver`): in e2e wait until the svg `viewBox` width equals its box width before measuring, and wait for the status text ("stored run") instead of counting sections (the old model's charts are still there for a moment).
+- `pnpm e2e characterisation` uses real NESTML and takes about 40 s.
+
 ## Diagram tab (`ui/src/diagram-*.ts`)
 - Split off uses fixed columns (`diagram-columns.ts`, `Diagram.columns`): inputs+params | equations | state | handlers+update | output. Split on uses dagre plus `placeFree`. Dagre edge paths are not used: every arrow is routed in `diagram-routes.ts`.
 - Block rows keep the ids the boxes have in Split mode (`in:X`, `eq:X`, `up:k`, `param:X`, ...). Edges end at row ids, so use `owners()` to find the box.

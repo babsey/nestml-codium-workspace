@@ -296,7 +296,9 @@ def test_the_same_request_is_answered_from_the_cache_and_another_setting_is_not(
     again = runner.run(EXAMPLE.read_text(encoding="utf-8"), options)
     assert again["cached"] is True and again["fi"] == first["fi"]
     other = runner.run(EXAMPLE.read_text(encoding="utf-8"), {**options, "fi_points": 3})
-    assert other["cached"] is False and len(other["fi"]["rates"]) == 3
+    assert other["cached"] is False and len(other["fi"]["rates"]) == len(other["fi"]["currents"]) != len(
+        first["fi"]["rates"]
+    )
 
 
 def test_a_bad_setting_is_refused_before_any_process_starts(characterised):
@@ -410,3 +412,53 @@ def test_a_failed_run_is_not_stored(tmp_path):
     runner = Characteriser("/nonexistent/python", store=ResultStore(tmp_path))
     assert runner.run("model m:\n", {})["verdict"] == "internal"  # it could not even start
     assert ResultStore(tmp_path).count() == 0
+
+
+# -- the fine steps after the current at which the neuron starts to fire ---------------------------------
+
+
+def test_the_f_i_curve_has_a_fine_segment_of_small_steps_right_after_the_current_at_which_the_neuron_starts_to_fire():
+    opts = parse_options({"fi_points": 5, "fi_duration": 300.0})  # 20 currents, 1 pA apart, by default
+    cur = {"name": "I_stim", "via": "port"}
+    fi = fi_curve(model(), opts, cur, 750.0, onset=375.0)
+    fine = fi["fine"]
+    assert fine["onset"] == 375.0 and fine["step"] == 1.0
+    assert fine["currents"] == [375.0 + k for k in range(20)]
+    assert len(fine["rates"]) == 20 and fine["rates"] == sorted(fine["rates"]) and fine["rates"][-1] > 0
+    # the whole curve: the even steps outside the segment and the segment itself, once each, in order
+    assert fi["currents"] == sorted(set(fi["currents"]))
+    assert set(fine["currents"]) <= set(fi["currents"])
+    assert not [c for c in fi["currents"] if 375.0 < c < 394.0 and c not in fine["currents"]]
+    assert fi["currents"][0] == 0 and fi["currents"][-1] == 750.0
+    assert dict(zip(fi["currents"], fi["rates"], strict=True))[394.0] == fine["rates"][-1]
+
+
+def test_the_size_and_the_number_of_the_fine_steps_are_settings_and_zero_points_leaves_them_out():
+    cur = {"name": "I_stim", "via": "port"}
+    base = {"fi_points": 3, "fi_duration": 100.0}
+    fi = fi_curve(model(), parse_options({**base, "fi_fine_points": 4, "fi_fine_step": 0.5}), cur, 750.0, onset=375.0)
+    assert fi["fine"]["currents"] == [375.0, 375.5, 376.0, 376.5]
+    none = fi_curve(model(), parse_options({**base, "fi_fine_points": 0}), cur, 750.0, onset=375.0)
+    assert none["fine"] is None and none["currents"] == [0.0, 375.0, 750.0]
+
+
+def test_without_a_known_current_of_onset_there_is_no_fine_segment_and_a_note_says_so():
+    class Odd(Leaky):  # no tau_m and no g_L: nothing tells where it starts to fire
+        def __init__(self, dt):
+            super().__init__(dt)
+            del self.P_.tau_m
+
+        def step(self, t, dt):
+            self.S_.V_m += dt * (-(self.S_.V_m - self.P_.E_L) / 10.0 + getattr(self.B_, "I_stim", 0.0) / self.P_.C_m)
+            if self.S_.V_m >= self.P_.V_th:
+                self.S_.V_m = self.P_.V_reset
+                self.emit_spike(t)
+
+    r = characterise(Model(make=Odd, name="odd", continuous=[("I_stim", "pA")]), parse_options({"fi_points": 3}))
+    assert r["fi"]["fine"] is None and any("fine steps" in n for n in r["notes"])
+
+
+def test_a_bad_fine_setting_is_refused():
+    for bad in ({"fi_fine_points": 51}, {"fi_fine_step": 0}, {"fi_fine_points": 2.5 + 1e999}):
+        with pytest.raises(ValueError):
+            parse_options(bad)

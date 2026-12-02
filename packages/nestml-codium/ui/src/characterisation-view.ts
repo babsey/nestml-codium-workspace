@@ -135,6 +135,35 @@ export function renderFiCurve(r: Characterisation, width = DEFAULT_WIDTH): HTMLE
     }),
   );
   s.append(box);
+  const fine = fi.fine;
+  if (fine && fine.currents.length) {
+    const unit = r.current.unit;
+    const first = fine.currents[0];
+    const last = fine.currents[fine.currents.length - 1];
+    s.append(
+      el(
+        "p",
+        "ch-note",
+        `Near the rheobase: ${fine.currents.length} currents, ${formatTick(fine.step)} ${unit} apart, from ${formatTick(first)} ${unit}, ` +
+          "where the neuron starts to fire.",
+      ),
+    );
+    const zoom = el("div", "ch-charts");
+    zoom.append(
+      drawChart({
+        width,
+        height: tall(130, width),
+        xLabel: withUnit("current", unit),
+        yLabel: "rate (Hz)",
+        lines: [{ points: fine.currents.map((c, k) => [c, fine.rates[k]] as [number, number]), cls: "main" }],
+        dots: true,
+        vlines: fine.onset === null ? [] : [{ x: fine.onset, cls: "arrival" }],
+        xDomain: [first - fine.step, last + fine.step],
+        yDomain: [0, Math.max(1, ...fine.rates) * 1.08],
+      }),
+    );
+    s.append(zoom);
+  }
   return s;
 }
 

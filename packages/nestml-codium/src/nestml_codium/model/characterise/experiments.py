@@ -217,19 +217,44 @@ def pulse_response(model: Model, opts: dict, names: list[str], current: dict, de
     }
 
 
-def fi_curve(model: Model, opts: dict, current: dict, default_max: float) -> dict:
+def _rate(model: Model, opts: dict, current: dict, amplitude: float) -> float:
+    """The spikes per second of a run with a constant current."""
+    duration = float(opts["fi_duration"])
+    trace = simulate(model, float(opts["step"]), duration, current=current, drive=lambda t: amplitude, record=[])
+    return _sig(len(trace.spikes) / (duration / 1000.0))
+
+
+def fi_curve(model: Model, opts: dict, current: dict, default_max: float, onset: float | None = None) -> dict:
+    """Rates for currents from 0 to the top in even steps and, when the current at which the neuron starts to fire
+    (*onset*) is known, a fine segment right after it: ``fi_fine_points`` currents ``fi_fine_step`` apart, from the
+    onset on. The rate rises steeply there, and the even steps are too coarse to show how. ``currents`` and ``rates``
+    are the whole curve in order; ``fine`` is the segment on its own."""
     top = opts["fi_max"]
     top = default_max if top is None else float(top)
     n = int(opts["fi_points"])
     duration = float(opts["fi_duration"])
-    amplitudes = [_sig(top * k / (n - 1)) for k in range(n)]
-    rates = []
-    for amplitude in amplitudes:
-        trace = simulate(
-            model, float(opts["step"]), duration, current=current, drive=lambda t, a=amplitude: a, record=[]
-        )
-        rates.append(_sig(len(trace.spikes) / (duration / 1000.0)))
-    return {"currents": amplitudes, "rates": rates, "duration": duration}
+    coarse = [_sig(top * k / (n - 1)) for k in range(n)]
+    fine: list[float] = []
+    points = int(opts["fi_fine_points"])
+    if onset is not None and points > 0:
+        step = float(opts["fi_fine_step"])
+        fine = [_sig(onset + k * step) for k in range(points)]
+    low, high = (fine[0], fine[-1]) if fine else (0.0, -1.0)
+    amplitudes = sorted({*[c for c in coarse if not low <= c <= high], *fine})  # no coarse current inside the segment
+    rates = {a: _rate(model, opts, current, a) for a in amplitudes}
+    return {
+        "currents": amplitudes,
+        "rates": [rates[a] for a in amplitudes],
+        "duration": duration,
+        "fine": {
+            "onset": onset,
+            "step": float(opts["fi_fine_step"]),
+            "currents": fine,
+            "rates": [rates[a] for a in fine],
+        }
+        if fine
+        else None,
+    }
 
 
 def characterise(model: Model, opts: dict) -> dict:
@@ -265,5 +290,7 @@ def characterise(model: Model, opts: dict) -> dict:
     default_pulse = _nice(1.5 * estimate) if estimate else 500.0
     default_top = _nice(2.0 * estimate) if estimate else 1000.0
     result["pulse"] = pulse_response(model, opts, names, current, default_pulse)
-    result["fi"] = fi_curve(model, opts, current, default_top)
+    result["fi"] = fi_curve(model, opts, current, default_top, estimate)
+    if estimate is None and int(opts["fi_fine_points"]) > 0:
+        result["notes"].append("The current at which the neuron starts to fire is not known: no fine steps near it.")
     return result

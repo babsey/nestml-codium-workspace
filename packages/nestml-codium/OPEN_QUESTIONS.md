@@ -40,3 +40,18 @@ Decisions that are not made yet. Each has a suggested default so work can contin
     package grows its own docs.
 12. **Hook friction.** A project hook blocks first-time file writes until facts are stated. Default: ask the
     owner to add this project to `GATEGUARD_EXEMPT_GLOBS`.
+13. **Characterisation: how far should it go?** The tab makes the three figures of the NESTML model pages for one neuron
+    (see LIMITATIONS). Open: stimuli beyond one spike and a current pulse (Poisson spike trains with a rate, noise, a
+    ramp); a choice of the variables to plot instead of "the ones that change"; a way to cancel a run (the server cannot,
+    so quick switching through unrun models queues their runs); a pool of two workers for the Hodgkin-Huxley family.
+    Default: keep it to the three figures until someone needs more.
+14. **Should a run start by itself when the model is switched?** Today it does, once charts have been asked for (and
+    the stored run is shown at once when there is one). The cost is a few seconds of CPU per unrun model (10-35 s for
+    the Hodgkin-Huxley family). Default: keep, with the first open of the tab waiting for Run; revisit if it gets in the
+    way on slow models (an option "Run by itself" in the settings).
+15. **Where should the stored runs live, and for how long?** Now `<workspace>/.characterisation/`, the 100 newest,
+    never versioned or exported. Default: keep; a result could instead be kept next to the version it was made for
+    (`<id>_vN.run.json`) so that a saved version carries its figures.
+16. **Which NESTML models can the Python target simulate?** On 9.0.1 five official neurons produce no code and two
+    produce code that does not run (`random_normal`, `ln` are not defined). Default: report it ("cannot be
+    simulated") and wait for NESTML; a workaround would be to run those with the NEST target when NEST is installed.

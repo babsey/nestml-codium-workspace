@@ -108,11 +108,18 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
 12. Workbench layout (from nest-codium): DONE. Activity bar (models, library explorers), resizable explorer and findings
     panels, icon toolbar in button groups, versions menu (old versions read-only, "Edit as new version"), compare menu
     with previous/next change (`@codemirror/merge`), undo/redo. Right panel with icon bar (Findings cards, Parameters
-    editor), dock right/bottom, URL-path router and closable tabs above the editor. Browser scenarios `pnpm e2e
-layout` and `pnpm e2e tabs`.
-13. Characterisation tab (right panel): DONE. The three figures of the NESTML model pages (synaptic response, current pulse,
-    f-I curve) for the model on the screen, from the code of NESTML's Python target: `model/characterise/`, `POST
-/api/characterisation`, `ui/src/characterisation-*.ts`, `pytest tests/test_characterise.py`, `pnpm e2e characterisation`.
-    NEXT: stimulus from spike trains (rate), recording of chosen variables, export of the figures.
-14. Diagram tab (right panel): DONE. The workflow of the model (inputs, equations, update steps, output, state,
-    parameters) from its text, click to the line. `pnpm e2e diagram`.
+    editor), dock right/bottom (at the bottom the bar is a row of tabs with labels above the content), URL-path router
+    and closable tabs above the editor, a status bar under the editor (status text and the check summaries as plain
+    text). Parameters tab with a Parameters and a State section. Browser scenarios `pnpm e2e layout` and `pnpm e2e tabs`.
+13. Diagram tab (right panel): DONE. The workflow of the model from its text: with Split off one block per part (inputs,
+    equations, state, parameters, update, handlers, output) in fixed columns, with Split on a box per variable and
+    equation in code style, layered with dagre; ports (in on the left, out on the right), hover highlights the arrows,
+    Details and Left-right toggles, Copy Mermaid, drag, zoom, click to the line. `pnpm e2e diagram`.
+14. Characterisation tab (right panel): DONE. The three figures of the NESTML model pages for the model on the screen
+    (synaptic response, response to a current pulse, f-I curve with fine steps near the rheobase), from the code of
+    NESTML's Python target, no NEST: `model/characterise/` (options, experiments, worker, runner, store), `POST
+    /api/characterisation` and `/api/characterisation/stored`, `ui/src/characterisation-*.ts`, `pytest
+    tests/test_characterise.py`, `pnpm e2e characterisation`. Finished runs are files in `<workspace>/.characterisation/`,
+    the charts follow the model (a stored run at once, else a run by itself) and the width of the panel. Checked over all
+    30 official neurons: 24 run, 6 cannot (generated code that does not run or no code).
+    NEXT: stimulus from spike trains (rate), choosing the variables to plot, cancelling a run, export of the figures.

@@ -384,7 +384,11 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   peaks near 1 (in the unit of V_m) unless the Spike weight field has a value. Pulse: a current from `pulse_start` to
   `pulse_stop`; the current goes into the first continuous input port (what a `dc_generator` connects to), else into the
   parameter `I_e`; with neither, no pulse and no f-I curve (a note says so). f-I curve: constant currents from 0 to
-  `fi_max`, the spikes of each run counted per second. The defaults for the pulse (1.5x) and the top of the curve (2x) come
+  `fi_max`, the spikes of each run counted per second. **Fine steps near the onset:** when the current at which the neuron
+  starts to fire is known (`rheobase`), `fi_fine_points` currents (default 20) `fi_fine_step` apart (default 1 pA) are added
+  from that current on, and the even currents inside that stretch are left out: the rate jumps there (0 Hz at 375 pA, 16 Hz
+  at 376 pA for the example) and the even steps cannot show it. The result has the whole curve (`currents`, `rates`) and
+  the segment on its own (`fine`); the tab draws the whole curve and a zoom on the segment. 0 points turns it off. The defaults for the pulse (1.5x) and the top of the curve (2x) come
   from the current at which a leaky neuron starts to fire, `(V_th - E_L) * C_m / tau_m` (`rheobase`), else 500 and 1000.
 - **Runs are kept in files.** A finished result (`ok`, `model_errors`, `cannot_simulate`) is written to
   `<workspace>/.characterisation/<sha256 of text + settings>.json` (`store.py`: written whole and moved into place, a file
@@ -502,4 +506,8 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
 - Lines at most 120 characters, source files under 400 lines (a test enforces the file size).
 - The engine package must never import `mcp` or `nestml_mcp_server` (a test enforces it).
 - Run tests before committing: `uv run pytest -q && uv run ruff check .`, and for the UI `pnpm check`.
-- Nothing is committed yet; all files are untracked.
+- Push only when asked; `make check-all` (`--e2e` for the browser tests) before every commit.
+- Restarting the app for a look: stop only the process that listens on the app's port. `pkill -f bin/nestml-codium`
+  also kills the throw-away server of a running `pnpm e2e` / `check-all --e2e`.
+- Waiting for a background check from a shell loop: `until ! pgrep -f check-all.sh` never ends (the loop's own command line
+  matches); wait on the process id (`while kill -0 <pid>`).

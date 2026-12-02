@@ -20,4 +20,5 @@ uv workspace: `packages/nestml-codium` (engine, HTTP API, CodeMirror UI) and `pa
 - Max 120 chars per line (ruff, Prettier). Split any source file over 400 lines before adding code.
 - Never commit without running `check-all.sh`. Push only when the user asks for it.
 - Docs to update with behaviour changes: `LIMITATIONS.md`, `PLAN.md`, `THINGS_TO_KNOW.md`, `OPEN_QUESTIONS.md` (in `packages/nestml-codium/`).
-- `make check-all ARGS=--e2e` outlasts the default 120 s tool timeout: run it in the background and do not edit sources while it runs.
+- `make check-all ARGS=--e2e` outlasts the default 120 s tool timeout: run it in the background and do not edit sources while it runs. Wait for it by process id (`while kill -0 <pid>`): `until ! pgrep -f check-all.sh` matches itself and never ends.
+- Restart the app by killing only the process on its port: `pkill -f bin/nestml-codium` also kills the server of a running e2e.

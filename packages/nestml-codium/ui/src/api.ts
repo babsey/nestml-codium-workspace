@@ -46,6 +46,8 @@ export interface CharOptions {
   fi_max: number | null;
   fi_points: number;
   fi_duration: number;
+  fi_fine_points: number;
+  fi_fine_step: number;
 }
 export interface CharTrace {
   t: number[]; // ms
@@ -66,7 +68,13 @@ export interface Characterisation {
   options?: CharOptions;
   psp?: (CharTrace & { port: string; weight: number; at: number })[];
   pulse?: (CharTrace & { amplitude: number; start: number; stop: number }) | null;
-  fi?: { currents: number[]; rates: number[]; duration: number } | null;
+  fi?: {
+    currents: number[]; // the whole curve, in order
+    rates: number[];
+    duration: number;
+    /** The small steps right after the current at which the neuron starts to fire, on their own (null: none). */
+    fine: { onset: number | null; step: number; currents: number[]; rates: number[] } | null;
+  } | null;
   notes?: string[];
   duration_s: number;
   cached: boolean;

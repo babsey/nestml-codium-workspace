@@ -128,7 +128,12 @@ const RESULT: Characterisation = {
     series: { V_m: [-70, -60, -70], refr_t: [0, 0, 2] },
     spikes: [80, 120],
   },
-  fi: { currents: [0, 375, 750], rates: [0, 0, 60], duration: 500 },
+  fi: {
+    currents: [0, 375, 376, 377, 750],
+    rates: [0, 0, 16, 18, 110],
+    duration: 500,
+    fine: { onset: 375, step: 1, currents: [375, 376, 377], rates: [0, 16, 18] },
+  },
   notes: [],
   duration_s: 3.1,
   cached: false,
@@ -185,7 +190,9 @@ describe("renderResult", () => {
     ]);
     expect(parts[0].querySelectorAll("svg").length).toBeGreaterThanOrEqual(2); // V_m and refr_t
     expect(parts[1].querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(3); // V_m, refr_t, the current
-    expect(parts[2].querySelectorAll("circle")).toHaveLength(3);
+    expect(parts[2].querySelectorAll("svg.ch-chart")).toHaveLength(2); // the whole curve and the zoom on the onset
+    expect(parts[2].querySelectorAll("circle")).toHaveLength(5 + 3); // a dot for each current of the curve, then of the zoom
+    expect(parts[2].textContent).toContain("Near the rheobase: 3 currents, 1 pA apart, from 375 pA");
     expect(parts[0].querySelectorAll("line.ch-level")).toHaveLength(0); // the threshold is for the run that fires
     expect(parts[1].querySelectorAll("line.ch-level.threshold")).toHaveLength(1);
     expect(parts[1].querySelectorAll("line.ch-spike")).toHaveLength(2); // the output spikes of the pulse run
@@ -209,5 +216,14 @@ describe("renderResult", () => {
     expect(box.textContent).toContain("<b>boom</b>");
     expect(box.textContent).toContain("unit mismatch");
     expect(box.querySelector("b")).toBeNull();
+  });
+});
+
+describe("the f-I curve without a fine segment", () => {
+  it("is one chart", () => {
+    const fi = { ...RESULT.fi!, fine: null };
+    const [, , curve] = renderResult({ ...RESULT, fi });
+    expect(curve.querySelectorAll("svg.ch-chart")).toHaveLength(1);
+    expect(curve.textContent).not.toContain("Near the rheobase");
   });
 });

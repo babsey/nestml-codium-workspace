@@ -66,7 +66,7 @@ export async function characterisation({ browser, server }) {
   check(
     "the synaptic response has a chart of the membrane potential with the arrival of the spike",
     (await page.locator("#characterisation .ch-section:nth-of-type(1) svg.ch-chart").count()) >= 1 &&
-      (await page.locator("#characterisation line.ch-moment.arrival").count()) === 1,
+      (await page.locator("#characterisation .ch-section:nth-of-type(1) line.ch-moment.arrival").count()) === 1,
   );
   check(
     "the pulse response shows the threshold, the output spikes and the pulse",
@@ -74,15 +74,42 @@ export async function characterisation({ browser, server }) {
       (await page.locator("#characterisation line.ch-spike").count()) >= 1 &&
       (await page.locator("#characterisation rect.ch-band.pulse").count()) >= 1,
   );
+  const fiDots = (chart) =>
+    page.locator(`#characterisation .ch-section:nth-of-type(3) svg.ch-chart:nth-of-type(${chart}) circle.ch-dot`);
+  const curveCharts = page.locator("#characterisation .ch-section:nth-of-type(3) svg.ch-chart");
   check(
-    "the f-I curve has a dot for each current",
-    (await page.locator("#characterisation circle.ch-dot").count()) === 6,
-    String(await page.locator("#characterisation circle.ch-dot").count()),
+    "the f-I curve is a chart of the whole curve and a zoom on the onset",
+    (await curveCharts.count()) === 2,
+    String(await curveCharts.count()),
   );
-  const rates = await page.evaluate(() =>
-    [...document.querySelectorAll("#characterisation circle.ch-dot")].map((c) => Number(c.getAttribute("cy"))),
+  // 6 currents in even steps (0, 150, ... 750), none in the fine segment, plus 20 currents 1 pA apart from the onset
+  check(
+    "the whole curve has a dot for each even current and each fine one",
+    (await curveCharts.nth(0).locator("circle.ch-dot").count()) === 26,
+    String(await curveCharts.nth(0).locator("circle.ch-dot").count()),
   );
+  check(
+    "the zoom has the 20 fine currents, 1 pA apart from the rheobase",
+    (await curveCharts.nth(1).locator("circle.ch-dot").count()) === 20 &&
+      (await page.locator("#characterisation .ch-section:nth-of-type(3) .ch-note").nth(1).innerText()).includes(
+        "20 currents, 1 pA apart, from 375 pA",
+      ),
+    await page.locator("#characterisation .ch-section:nth-of-type(3) .ch-note").nth(1).innerText(),
+  );
+  const rates = await curveCharts
+    .nth(0)
+    .locator("circle.ch-dot")
+    .evaluateAll((cs) => cs.map((c) => Number(c.getAttribute("cy"))));
   check("and it rises: the last dot is the highest", rates[rates.length - 1] === Math.min(...rates), rates.join(","));
+  const fineRates = await curveCharts
+    .nth(1)
+    .locator("circle.ch-dot")
+    .evaluateAll((cs) => cs.map((c) => Number(c.getAttribute("cy"))));
+  check(
+    "the rate jumps at the first current above the rheobase (the dot of 376 pA is far above that of 375 pA)",
+    fineRates[0] - fineRates[1] > 10,
+    fineRates.slice(0, 3).join(","),
+  );
   check(
     "the empty settings show what automatic came to",
     (await page.locator('input[aria-label="Pulse current (pA)"]').getAttribute("placeholder")).startsWith("auto: "),
