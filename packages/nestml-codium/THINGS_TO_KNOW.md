@@ -156,6 +156,21 @@ Facts that cost time to find out. Read before changing the validator, the API or
   parameter editor: a number written plainly (`-70 mV`, `3`) is a number input with its unit and, while the row has
   focus and the panel is wider than 450 px, a slider; each change rewrites that one line in the editor (unit, `@`
   decorator and comment stay). An expression, a boolean or a line that declares several names is only shown.
+- **Diagram tab.** The third tab of the right panel draws the workflow of the model: input ports -> equations
+  (inlines, then the ODEs that read them) -> update steps -> output, with the state and the parameters in a row under
+  them. Built from the text only: `model-structure.ts` (blocks, equations, update steps), `diagram-model.ts` (the graph:
+  an arrow wherever a box uses a name another one defines, e.g. an inline into the ODE, `integrate_odes()` fed by the
+  ODEs and writing their variables into the state, assignments written back to the state, `emit_spike()` into the
+  output), `diagram-layout.ts` (columns, curved arrows; arrows back into the state run under the bottom row),
+  `diagram-view.ts` (SVG, textContent only). `emit_spike()` nested in an `if` is a box of its own (an `emit`
+  column between the update steps and the output): `if ...` -> `emit_spike()` -> the output. The **Split** button draws one small box
+  per variable of the state and of the parameters (kept in localStorage) under the column of the first box that uses
+  it, with an arrow from each variable to exactly what uses or writes it, instead of the two grouped boxes. A click or Enter on a box goes to its line. The panel widens while the tab is
+  shown (`diagram.css`, `diagram-open` on main) and the drawing refreshes 250 ms after an edit. The drawing is on a stage
+  that can be **dragged and zoomed** (`diagram-viewport.ts`: scale + offset): drag to move, wheel or two-finger pinch
+  to zoom around the pointer, `+` `-` `0` and Shift+arrows with the stage focused, `-`/`+`/Fit/100% buttons, a double
+  click on the background fits. It opens fitted; once the user moves or zooms, edits keep that view until Fit. A drag that
+  starts on a box moves the drawing and does not count as a click (pointer capture starts after 4 px).
 - **Model name, state and titles.** The model-name input (`#model-id`) is at the top of the Parameters tab, not in the
   header; Save refuses a name the server would refuse (`model-state.ts` `MODEL_ID`). The title of the Parameters section
   and of the browser tab is `<name> v<N>` (`<name> (not saved)` for a model that has no version yet). The model list

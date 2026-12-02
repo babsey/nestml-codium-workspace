@@ -104,3 +104,5 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
     with previous/next change (`@codemirror/merge`), undo/redo. Right panel with icon bar (Findings cards, Parameters
     editor), dock right/bottom, URL-path router and closable tabs above the editor. Browser scenarios `pnpm e2e
     layout` and `pnpm e2e tabs`.
+13. Diagram tab (right panel): DONE. The workflow of the model (inputs, equations, update steps, output, state,
+    parameters) from its text, click to the line. `pnpm e2e diagram`.

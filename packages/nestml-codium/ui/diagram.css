@@ -1,0 +1,181 @@
+/* The Diagram tab: the workflow of the model. The panel is wider while it is shown. */
+main.diagram-open {
+  --side: minmax(520px, 58%);
+}
+main.dock-bottom.diagram-open {
+  --side-h: 58%;
+}
+.diagram {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  height: 100%;
+}
+.dg-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.dg-btn {
+  min-width: 28px;
+  padding: 2px 8px;
+  font-size: 12px;
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.dg-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+.dg-hint {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.dg-note {
+  margin: 8px 0;
+  color: var(--muted);
+}
+.dg-note[hidden] {
+  display: none;
+}
+.dg-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 240px;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none; /* a drag or a pinch moves the drawing, not the page */
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 70%, var(--panel));
+}
+.dg-stage:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.dg-stage.dragging {
+  cursor: grabbing;
+}
+.dg-stage.dragging .dg-node {
+  pointer-events: none;
+}
+.dg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.side-body:has(#panel-diagram:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+}
+#panel-diagram:not([hidden]) {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.dg-edge path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+.dg-head {
+  fill: var(--muted);
+}
+.dg-edge:hover path {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.dg-label {
+  font-size: 11px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  fill: var(--muted);
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.dg-node {
+  cursor: pointer;
+  outline: none;
+}
+.dg-node.static {
+  cursor: default;
+}
+.dg-node rect {
+  stroke-width: 1.2;
+  --dg-fill: #e8eef9;
+  --dg-stroke: #9db4de;
+  fill: var(--dg-fill);
+  stroke: var(--dg-stroke);
+}
+.dg-node.input rect,
+.dg-node.output rect {
+  --dg-fill: #e8eef9;
+  --dg-stroke: #9db4de;
+}
+.dg-node.eq rect {
+  --dg-fill: #efe6fb;
+  --dg-stroke: #bda3ea;
+}
+.dg-node.update rect {
+  --dg-fill: #dcecfb;
+  --dg-stroke: #98c1ea;
+}
+.dg-node.params rect {
+  --dg-fill: #fdf0cf;
+  --dg-stroke: #dcb957;
+}
+.dg-node.state rect {
+  --dg-fill: #dcf3ec;
+  --dg-stroke: #7fc4ae;
+}
+.dg-node:hover rect,
+.dg-node:focus-visible rect {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.dg-title {
+  font-size: 13px;
+  font-weight: 600;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  fill: #1f2328;
+}
+.dg-desc {
+  font-size: 11.5px;
+  fill: #4b535c;
+}
+@media (prefers-color-scheme: dark) {
+  .dg-node.input rect,
+  .dg-node.output rect {
+    --dg-fill: #1c2740;
+    --dg-stroke: #41598d;
+  }
+  .dg-node.eq rect {
+    --dg-fill: #2a2142;
+    --dg-stroke: #6d57a3;
+  }
+  .dg-node.update rect {
+    --dg-fill: #16304a;
+    --dg-stroke: #3f78a8;
+  }
+  .dg-node.params rect {
+    --dg-fill: #3a3014;
+    --dg-stroke: #a58a2f;
+  }
+  .dg-node.state rect {
+    --dg-fill: #143a31;
+    --dg-stroke: #3a8a73;
+  }
+  .dg-title {
+    fill: #e6edf3;
+  }
+  .dg-desc {
+    fill: #b3bdc8;
+  }
+}

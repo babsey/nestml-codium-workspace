@@ -1,0 +1,246 @@
+// The Diagram tab of the right panel: the workflow of the model, built from its text.
+import { api, appendToDoc, check, docText, pageUrl, setDoc, trackProblems } from "./lib.mjs";
+
+const MODEL = `model wf:
+    state:
+        V_m mV = -70 mV
+    equations:
+        V_m' = -(V_m - E_L) / tau_m + I_e / C_m
+    parameters:
+        C_m pF = 250 pF
+        tau_m ms = 10 ms
+        E_L mV = -70 mV
+        V_th mV = -55 mV
+        I_e pA = 0 pA
+    input:
+        exc_spikes <- excitatory spike
+    output:
+        spike
+    update:
+        integrate_odes()
+        if V_m >= V_th:
+            V_m = E_L
+            emit_spike()
+`;
+
+export async function diagram({ browser, server }) {
+  console.log("\n== Diagram tab");
+  await api(server, "/api/save", { id: "wf", code: MODEL });
+  const page = await browser.newPage({ viewport: { width: 1400, height: 800 } });
+  const problems = trackProblems(page);
+  const nodes = () => page.locator("#diagram .dg-node").count();
+  const titles = () => page.locator("#diagram .dg-node .dg-title").evaluateAll((els) => els.map((e) => e.textContent));
+  const sideWidth = () => page.locator("#findings-panel").evaluate((n) => Math.round(n.getBoundingClientRect().width));
+
+  await page.goto(pageUrl(server, "wf"));
+  await page.waitForSelector("#tab-diagram");
+  const before = await sideWidth();
+  await page.locator("#tab-diagram").click();
+  await page.waitForSelector("#diagram .dg-node");
+  check("the Diagram tab draws a box per part of the model", (await nodes()) === 8, String(await nodes()));
+  const found = await titles();
+  check(
+    "inputs, equation, update steps, output, state and parameters are there",
+    [
+      "exc_spikes",
+      "V_m' =",
+      "integrate_odes()",
+      "if V_m >= V_th",
+      "emit_spike()",
+      "spike",
+      "state",
+      "parameters",
+    ].every((t) => found.includes(t)),
+    found.join("|"),
+  );
+  check("the panel makes room for it", (await sideWidth()) > before + 100, `${before} -> ${await sideWidth()}`);
+  check("and arrows join the boxes", (await page.locator("#diagram .dg-edge path").count()) >= 8);
+  check(
+    "an input that no equation uses gets no arrow",
+    (await page.locator("#diagram .dg-label", { hasText: "spikes" }).count()) === 0, // wf's equation does not use exc_spikes
+  );
+  check(
+    "a box has a tooltip with its whole text",
+    (await page.locator("#diagram .dg-node title").first().textContent()).length > 0,
+  );
+
+  // -- emit_spike() is linked to the spike output -----------------------------------------------------
+  const arrows = await page.locator("#diagram .dg-edge title").allTextContents();
+  check(
+    "the if leads to emit_spike(), which leads to the spike output",
+    arrows.some((a) => a.startsWith("up:1 → emit:1")) && arrows.some((a) => a.startsWith("emit:1 → out")),
+    arrows.join("|"),
+  );
+  check("and the if does not link to the output itself", !arrows.some((a) => a.startsWith("up:1 → out")));
+
+  // -- one box per variable (split) -----------------------------------------------------------------
+  await page.locator(".dg-btn", { hasText: "Split" }).click();
+  check("Split draws a box per state variable and parameter", (await nodes()) === 12, String(await nodes()));
+  check(
+    "and the grouped boxes are gone",
+    (await page.locator("#diagram .dg-title", { hasText: /^parameters$/ }).count()) === 0 &&
+      (await titles()).includes("V_th"),
+  );
+  check(
+    "a variable's box says its value",
+    (await page.locator("#diagram .dg-node.params", { hasText: "V_th" }).textContent()).includes("-55 mV"),
+  );
+  check(
+    "the arrows from it reach only what uses it: V_th goes to the threshold check",
+    (await page.locator("#diagram .dg-edge title", { hasText: "param:V_th →" }).allTextContents())
+      .join()
+      .includes("up:1"),
+  );
+  await page.reload();
+  const remembered = await page
+    .waitForFunction(() => document.querySelectorAll("#diagram .dg-node").length === 12, null, { timeout: 8000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  check("the choice is remembered", remembered);
+  await page.locator(".dg-btn", { hasText: "Split" }).click();
+  await page.waitForFunction(() => document.querySelectorAll("#diagram .dg-node").length === 8);
+  check("Split again goes back to the grouped boxes", (await nodes()) === 8);
+
+  // -- a click goes to the line ------------------------------------------------------------------
+  await page.locator("#diagram .dg-node.params").click();
+  check(
+    "a click on a box moves the editor to its block",
+    await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent.includes("parameters")),
+    await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent),
+  );
+  check("and the focus into the editor", await page.evaluate(() => !!document.activeElement.closest(".cm-editor")));
+  await page.locator("#diagram .dg-node.state").focus();
+  await page.keyboard.press("Enter");
+  check(
+    "Enter does the same from the keyboard",
+    await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent.includes("state")),
+  );
+
+  // -- it follows the text -----------------------------------------------------------------------
+  await page.locator("#tab-diagram").click(); // closes the panel
+  await page.locator("#tab-diagram").click(); // and opens it again
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.insertText("        refr_t = 1\n");
+  await page.waitForFunction(
+    () => [...document.querySelectorAll("#diagram .dg-title")].some((t) => t.textContent === "refr_t = 1"),
+    null,
+    {
+      timeout: 5000,
+    },
+  );
+  check("an edit adds a step to the diagram a moment later", true);
+  await setDoc(page, "model empty:\n");
+  await page.waitForFunction(() => !document.querySelector("#diagram .dg-node"), null, { timeout: 5000 });
+  check(
+    "a model without blocks says there is nothing to draw",
+    (await page.locator(".dg-note").innerText()).includes("Nothing to draw"),
+  );
+  await setDoc(page, MODEL.replace("V_th mV = -55 mV", "V_th mV = -55 mV\n        V_extra mV = 1 mV"));
+  await page.waitForFunction(
+    () => document.querySelector("#diagram .dg-node.params")?.textContent.includes("V_extra"),
+    null,
+    { timeout: 5000 },
+  );
+  check("a changed text redraws it a moment later", true);
+
+  // -- zoom and drag ---------------------------------------------------------------------------
+  const scale = () =>
+    page.locator("#diagram .dg-world").evaluate((g) => {
+      const m = /translate\(([-\d.e]+) ([-\d.e]+)\) scale\(([-\d.e]+)\)/.exec(g.getAttribute("transform"));
+      return { tx: Number(m[1]), ty: Number(m[2]), k: Number(m[3]) };
+    });
+  const stage = await page.locator("#diagram .dg-stage").boundingBox();
+  const fitted = await scale();
+  check("it opens fitted to the panel", fitted.k > 0.2 && fitted.k <= 1.25, JSON.stringify(fitted));
+  await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2);
+  await page.mouse.wheel(0, -300);
+  const zoomedIn = await scale();
+  check("the wheel zooms in", zoomedIn.k > fitted.k, `${fitted.k} -> ${zoomedIn.k}`);
+  await page.mouse.wheel(0, 600);
+  check("and out", (await scale()).k < zoomedIn.k);
+  await page.locator(".dg-btn", { hasText: "+" }).click();
+  const plus = await scale();
+  await page.locator('.dg-btn[aria-label^="Zoom out"]').click();
+  check("the buttons zoom by steps", plus.k > 0 && (await scale()).k < plus.k);
+  await page.locator(".dg-btn", { hasText: "100%" }).click();
+  check("100% shows it at full size", Math.abs((await scale()).k - 1) < 0.001);
+  check(
+    "and Fit is no longer pressed: the view is the user's now",
+    (await page.locator(".dg-btn", { hasText: "Fit" }).getAttribute("aria-pressed")) === "false",
+  );
+
+  const beforeDrag = await scale();
+  const from = { x: stage.x + 40, y: stage.y + stage.height - 40 }; // an empty corner of the stage
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 60, from.y - 30, { steps: 6 });
+  await page.mouse.up();
+  const dragged = await scale();
+  check(
+    "dragging moves the drawing",
+    Math.abs(dragged.tx - beforeDrag.tx - 60) < 2 && Math.abs(dragged.ty - beforeDrag.ty + 30) < 2,
+    JSON.stringify(dragged),
+  );
+  check("without changing the zoom", dragged.k === beforeDrag.k);
+
+  // a drag that starts on a box moves the drawing and does not jump to the line; a click still does
+  await setDoc(page, MODEL);
+  await page.waitForSelector("#diagram .dg-node.params");
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+Home");
+  const box = await page.locator("#diagram .dg-node.params rect").boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 50, box.y + box.height / 2 + 20, { steps: 6 });
+  await page.mouse.up();
+  check(
+    "dragging by a box does not jump to its line",
+    await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent.startsWith("model")),
+    await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent),
+  );
+  const moved = await page.locator("#diagram .dg-node.params rect").boundingBox();
+  await page.mouse.click(moved.x + moved.width / 2, moved.y + moved.height / 2);
+  check(
+    "a plain click after it still does",
+    await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent.includes("parameters")),
+  );
+
+  // the view stays while the text changes, until Fit
+  const kept = await scale();
+  await appendToDoc(page, "\n");
+  await page.waitForTimeout(500);
+  check("an edit does not reset the view", Math.abs((await scale()).k - kept.k) < 1e-9);
+  await page.locator("#diagram .dg-stage").focus();
+  await page.keyboard.press("0");
+  check(
+    "0 (or Fit) shows the whole drawing again",
+    Math.abs((await scale()).k - fitted.k) < 0.05,
+    JSON.stringify(await scale()),
+  );
+  await page
+    .locator("#diagram .dg-stage")
+    .evaluate((n) => n.dispatchEvent(new KeyboardEvent("keydown", { key: "+", bubbles: true })));
+  check("+ zooms from the keyboard", (await scale()).k > fitted.k);
+  await page.locator(".dg-btn", { hasText: "Fit" }).click();
+  await page.locator("#diagram .dg-stage").dblclick({ position: { x: 10, y: 10 } });
+  check("a double click on the background fits it too", Math.abs((await scale()).k - fitted.k) < 0.05);
+
+  // -- the choice of tab is remembered, and the others still work -------------------------------------
+  await page.reload();
+  await page.waitForSelector("#diagram .dg-node");
+  check(
+    "the Diagram tab is still open after a reload",
+    (await page.locator("#tab-diagram").getAttribute("aria-selected")) === "true",
+  );
+  await page.locator("#tab-findings").click();
+  check(
+    "Findings still works and the panel narrows again",
+    (await sideWidth()) < before + 100,
+    String(await sideWidth()),
+  );
+  check("no console or page errors", problems.length === 0, problems.join("; "));
+  await page.close();
+}

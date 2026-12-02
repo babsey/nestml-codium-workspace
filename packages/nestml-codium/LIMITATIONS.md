@@ -168,3 +168,10 @@ Things that do not work, or work only partly, as of the first version. Each is v
 ## Save
 - The undo copies kept before an in-place Save (`<model>/.history/v<N>/`, ten per version) cannot be restored from the
   UI; copy a file back by hand. The trash (`<workspace>/.trash/`) is never emptied by the program.
+
+## Diagram tab
+- It draws what is written and never evaluates: an arrow means "this box uses that name". Names written in strings or
+  built dynamically are not seen. `onReceive`/`onCondition` blocks are boxes of their own, not part of the update
+  sequence. The steps of the update block are its top-level `if`/`else`/loops and statements; what is nested inside
+  is listed in the box (three lines at most). Arrows are curves and can cross a box in a crowded model; use 100% and
+  the tooltip of a box for the whole text. Boxes cannot be moved by hand: dragging moves the whole drawing.

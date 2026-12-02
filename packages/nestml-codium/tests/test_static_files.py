@@ -23,6 +23,7 @@ def client(tmp_path):
         "/side-panel.css",
         "/tabs.css",
         "/model-list.css",
+        "/diagram.css",
         "/favicon.svg",
     ],
 )

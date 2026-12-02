@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/side-panel.css" />
     <link rel="stylesheet" href="/tabs.css" />
     <link rel="stylesheet" href="/model-list.css" />
+    <link rel="stylesheet" href="/diagram.css" />
   </head>
   <body>
     <header class="bar">
@@ -219,6 +220,9 @@
             <h2 id="findings-summary" class="summary" role="status" aria-live="polite"></h2>
             <ul id="findings" aria-label="Findings"></ul>
           </section>
+          <section id="panel-diagram" role="tabpanel" aria-labelledby="tab-diagram" hidden>
+            <div id="diagram" class="diagram"></div>
+          </section>
           <section id="panel-parameters" role="tabpanel" aria-labelledby="tab-parameters" hidden>
             <label class="model-name" for="model-id"
               >Model name
@@ -252,6 +256,18 @@
               aria-label="Parameters"
             >
               <span class="label">Parameters</span>
+            </button>
+            <button
+              id="tab-diagram"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-diagram"
+              data-icon="diagram"
+              title="Workflow diagram of the model"
+              aria-label="Diagram"
+            >
+              <span class="label">Diagram</span>
             </button>
           </div>
           <div class="dock" role="group" aria-label="Panel position">

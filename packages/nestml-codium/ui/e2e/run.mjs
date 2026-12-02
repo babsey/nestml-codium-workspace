@@ -1,4 +1,4 @@
-// Opt-in browser tests: `pnpm e2e` (or `pnpm e2e dialogs|completion|delete|findings|generation|highlight|hover|layout|save|static|tabs|theme` for one part).
+// Opt-in browser tests: `pnpm e2e` (or `pnpm e2e dialogs|completion|delete|diagram|findings|generation|highlight|hover|layout|save|static|tabs|theme` for one part).
 //
 // Starts a throw-away `nestml-codium` (temporary workspace and library, free port), opens the real page in
 // headless Chromium and drives it. Needs Python deps installed (`uv sync`) and a Chromium: set
@@ -6,6 +6,7 @@
 // Exit codes: 0 all passed, 1 a check failed, 2 could not run (no browser, server did not start).
 import { chromium } from "playwright-core";
 import { deleting } from "./delete.mjs";
+import { diagram } from "./diagram.mjs";
 import { dialogs } from "./dialogs.mjs";
 import { findings } from "./findings.mjs";
 import { generation } from "./generation.mjs";
@@ -23,6 +24,7 @@ const SCENARIOS = {
   dialogs,
   completion,
   delete: deleting,
+  diagram,
   findings,
   generation,
   highlight,

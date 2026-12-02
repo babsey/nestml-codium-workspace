@@ -17,6 +17,7 @@ import { Dialogs } from "./dialogs";
 import { Documents, TEMPLATE } from "./documents";
 import { PathNavigation } from "./navigation";
 import { applyIcons } from "./icons";
+import { DiagramView } from "./diagram-view";
 import { Dock } from "./dock";
 import { ActivityBar, Resizer } from "./layout";
 import { LibraryPanel } from "./library-panel";
@@ -215,6 +216,7 @@ const view = new EditorView({
         if (u.docChanged) parameters?.refresh();
         if (u.docChanged) versionBar?.syncHistory();
         if (u.docChanged) docs?.noteEdit();
+        if (u.docChanged) diagramSoon();
         if (u.selectionSet || u.docChanged) {
           void backend
             .reportState({ ...docs.current, cursor_line: u.state.doc.lineAt(u.state.selection.main.head).number })
@@ -308,7 +310,26 @@ const parameters = new ParametersPanel(
   },
   parameterRows,
 );
-new SideTabs(main, () => parameters.refresh());
+const diagram = new DiagramView($("diagram"), (line) => {
+  const doc = view.state.doc;
+  view.dispatch({
+    selection: { anchor: doc.line(Math.min(Math.max(line + 1, 1), doc.lines)).from },
+    scrollIntoView: true,
+  });
+  view.focus();
+});
+const sideTabs = new SideTabs(main, (tab) => {
+  parameters.refresh();
+  main.classList.toggle("diagram-open", tab === "diagram"); // the diagram wants room
+  if (tab === "diagram") diagram.update(docs.text());
+});
+let diagramTimer: ReturnType<typeof setTimeout> | undefined;
+/** The text changed: the diagram follows a moment later, but only while it is the tab on the screen. */
+function diagramSoon(): void {
+  if (sideTabs.shown !== "diagram") return;
+  clearTimeout(diagramTimer);
+  diagramTimer = setTimeout(() => diagram.update(docs.text()), 250);
+}
 $("model-id").addEventListener("input", () => {
   $("model-id").removeAttribute("aria-invalid");
   parameters.refresh(); // its title is the name
