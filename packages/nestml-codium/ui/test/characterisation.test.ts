@@ -11,7 +11,7 @@ import {
   unitOf,
   withUnit,
 } from "../src/characterisation-model";
-import { renderRateSweep, renderResult } from "../src/characterisation-view";
+import { renderRamp, renderRateSweep, renderResult } from "../src/characterisation-view";
 import { RESULT } from "./characterisation-fixtures";
 
 describe("plotVariables", () => {
@@ -63,23 +63,34 @@ describe("renderResult", () => {
       "Response to a spike train",
       "Output rate against input rate",
       "Response to pulse current injection",
+      "Response to a current ramp",
       "f-I curve",
     ]);
     expect(parts[0].querySelectorAll("svg").length).toBeGreaterThanOrEqual(2); // V_m and refr_t
     expect(parts[3].querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(3); // V_m, refr_t, the current
-    expect(parts[4].querySelectorAll("svg.ch-chart")).toHaveLength(2); // the whole curve and the zoom on the onset
-    expect(parts[4].querySelectorAll("circle")).toHaveLength(5 + 3); // a dot for each current of the curve, then of the zoom
-    expect(parts[4].textContent).toContain("Near the rheobase: 3 currents, 1 pA apart, from 375 to 377 pA");
+    expect(parts[5].querySelectorAll("svg.ch-chart")).toHaveLength(2); // the whole curve and the zoom on the onset
+    expect(parts[5].querySelectorAll("circle")).toHaveLength(5 + 3); // a dot for each current of the curve, then of the zoom
+    expect(parts[5].textContent).toContain("Near the rheobase: 3 currents, 1 pA apart, from 375 to 377 pA");
     expect(parts[0].querySelectorAll("line.ch-level")).toHaveLength(0); // the threshold is for the run that fires
     expect(parts[3].querySelectorAll("line.ch-level.threshold")).toHaveLength(1);
     expect(parts[3].querySelectorAll("line.ch-spike")).toHaveLength(2); // the output spikes of the pulse run
   });
   it("says why there is no figure when the model has no spike port or no current input", () => {
-    const parts = renderResult({ ...RESULT, psp: [], train: [], sweep: [], pulse: null, fi: null, current: null });
+    const parts = renderResult({
+      ...RESULT,
+      psp: [],
+      train: [],
+      sweep: [],
+      pulse: null,
+      ramp: null,
+      fi: null,
+      current: null,
+    });
     expect(parts.map((p) => p.querySelector(".ch-empty")?.textContent)).toEqual([
       "The model has no spike input port.",
       "The model has no spike input port.",
       "The model has no spike input port.",
+      "The model has no current input, so a current cannot be injected.",
       "The model has no current input, so a current cannot be injected.",
       "The model has no current input, so there is no f-I curve.",
     ]);
@@ -101,14 +112,14 @@ describe("renderResult", () => {
 describe("the f-I curve without a fine segment", () => {
   it("is one chart", () => {
     const fi = { ...RESULT.fi!, fine: null };
-    const [, , , , curve] = renderResult({ ...RESULT, fi });
+    const [, , , , , curve] = renderResult({ ...RESULT, fi });
     expect(curve.querySelectorAll("svg.ch-chart")).toHaveLength(1);
     expect(curve.textContent).not.toContain("Near the rheobase");
     expect(curve.textContent).not.toContain("did not fire");
   });
   it("says so when the neuron did not fire with any current that was tried", () => {
     const fi = { ...RESULT.fi!, fine: null, no_onset: true };
-    const [, , , , curve] = renderResult({ ...RESULT, fi });
+    const [, , , , , curve] = renderResult({ ...RESULT, fi });
     expect(curve.querySelector(".ch-note:last-of-type")?.textContent).toContain("did not fire with any current");
   });
   it("is told about it by the event that plans the curve", () => {
@@ -196,6 +207,7 @@ describe("a result that is still coming", () => {
       "Response to a spike train",
       "Output rate against input rate",
       "Response to pulse current injection",
+      "Response to a current ramp",
       "f-I curve",
     ]);
     expect(sections[0].querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(1);
@@ -213,11 +225,11 @@ describe("a result that is still coming", () => {
     applyEvent(r, { part: "fi_plan", data: { currents: [0, 100, 200, 300], duration: 500, fine: null } });
     applyEvent(r, { part: "fi_point", data: { current: 0, rate: 0 } });
     applyEvent(r, { part: "fi_point", data: { current: 100, rate: 30 } });
-    const arrived = new Set(["meta", "psp", "train", "sweep_plan", "pulse", "notes", "fi_plan"]);
-    const curve = renderResult(r, 460, { arrived, stopped: false })[4];
+    const arrived = new Set(["meta", "psp", "train", "sweep_plan", "pulse", "ramp", "notes", "fi_plan"]);
+    const curve = renderResult(r, 460, { arrived, stopped: false })[5];
     expect(curve.querySelectorAll("circle.ch-dot")).toHaveLength(2); // only the currents that are done
     expect(curve.querySelector(".ch-wait")?.textContent).toBe("Computing: 2 of 4 currents done…");
-    const stopped = renderResult(r, 460, { arrived, stopped: true })[4];
+    const stopped = renderResult(r, 460, { arrived, stopped: true })[5];
     expect(stopped.textContent).toContain("Stopped: 2 of 4 currents done.");
     expect(stopped.querySelector(".ch-wait")).toBeNull();
   });
@@ -229,6 +241,7 @@ describe("a result that is still coming", () => {
     expect(sections[3].querySelector(".ch-wait")).toBeNull();
     expect(sections[3].querySelector(".ch-empty")?.textContent).toContain("no current input");
     expect(sections[4].querySelector(".ch-wait")).toBeNull();
+    expect(sections[5].querySelector(".ch-wait")).toBeNull();
   });
 });
 
@@ -307,5 +320,20 @@ describe("an inhibitory port", () => {
     );
     const swept = renderRateSweep(RESULT); // one excitatory port: its curve only
     expect([...swept.querySelectorAll("h4")].map((h) => h.textContent)).toEqual(["spikes · weight 6.7"]);
+  });
+});
+
+describe("the ramp section", () => {
+  it("tells the top, the length and where the first spike came, with the traces and the current rising", () => {
+    const s = renderRamp(RESULT, 460);
+    expect(s.querySelector("h3")?.textContent).toBe("Response to a current ramp");
+    expect(s.textContent).toContain("from 0 to 750 pA in 500 ms");
+    expect(s.textContent).toContain("first spike at 420 pA");
+    expect(s.querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(3); // V_m, refr_t, the current
+    expect(s.querySelectorAll("line.ch-spike")).toHaveLength(2);
+  });
+  it("says when the neuron did not fire", () => {
+    const s = renderRamp({ ...RESULT, ramp: { ...RESULT.ramp!, first_spike_at: null, spikes: [] } }, 460);
+    expect(s.textContent).toContain("the neuron did not fire");
   });
 });

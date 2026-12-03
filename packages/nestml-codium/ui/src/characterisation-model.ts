@@ -31,7 +31,12 @@ export function plotVariables(
 
 /** The traces of a result: the synaptic response, the spike trains and the pulse response. */
 export function traces(result: Characterisation): CharTrace[] {
-  return [...(result.psp ?? []), ...(result.train ?? []), ...(result.pulse ? [result.pulse] : [])];
+  return [
+    ...(result.psp ?? []),
+    ...(result.train ?? []),
+    ...(result.pulse ? [result.pulse] : []),
+    ...(result.ramp ? [result.ramp] : []),
+  ];
 }
 
 /** The variables that are plotted in at least one of the traces: what the picker shows as chosen. */
@@ -62,6 +67,8 @@ export const SETTINGS: { key: SettingKey; label: string; unit: string; auto: boo
   { key: "pulse_start", label: "Pulse start", unit: "ms", auto: false, step: "any" },
   { key: "pulse_stop", label: "Pulse stop", unit: "ms", auto: false, step: "any" },
   { key: "pulse_total", label: "Pulse run", unit: "ms", auto: false, step: "any" },
+  { key: "ramp_max", label: "Ramp top current", unit: "pA", auto: true, step: "any" },
+  { key: "ramp_duration", label: "Ramp run", unit: "ms", auto: false, step: "any" },
   { key: "fi_max", label: "Largest current", unit: "pA", auto: true, step: "any" },
   { key: "fi_points", label: "Currents", unit: "", auto: false, step: "1" },
   { key: "fi_duration", label: "Run of each", unit: "ms", auto: false, step: "any" },
@@ -97,6 +104,7 @@ export function emptyResult(): Characterisation {
     train: [],
     sweep: [],
     pulse: null,
+    ramp: null,
     fi: null,
     notes: [],
     duration_s: 0,
@@ -115,6 +123,7 @@ export function applyEvent(r: Characterisation, event: CharEvent): Characterisat
     case "psp":
     case "train":
     case "pulse":
+    case "ramp":
       (r as unknown as Record<string, unknown>)[event.part] = data;
       break;
     case "notes":

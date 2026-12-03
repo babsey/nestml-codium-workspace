@@ -192,7 +192,7 @@ export class CharacterisationPanel {
     this.run.textContent = on ? "Stop" : "Run";
     this.run.title = on
       ? "Stop the simulation"
-      : "Simulate the model: synaptic response, spike train, pulse, f-I curve";
+      : "Simulate the model: synaptic response, spike train, pulse, ramp, f-I curve";
   }
 
   /**
@@ -365,6 +365,7 @@ export class CharacterisationPanel {
       weight: r.psp?.[0]?.weight,
       train_weight: r.train?.[0]?.weight,
       pulse_amplitude: r.pulse?.amplitude,
+      ramp_max: r.ramp?.maximum,
       fi_max: r.fi ? r.fi.currents[r.fi.currents.length - 1] : undefined,
       sweep_max: r.sweep?.[0]?.rates[r.sweep[0].rates.length - 1],
     };

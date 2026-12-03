@@ -56,7 +56,7 @@ export async function stored(c) {
   await idle();
   check(
     "Run makes the open figures only",
-    (await requests()).join("|") === "psp,pulse,fi",
+    (await requests()).join("|") === "psp,pulse,ramp,fi",
     (await requests()).join("|"),
   );
   check(

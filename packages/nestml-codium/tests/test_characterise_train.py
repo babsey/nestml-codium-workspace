@@ -189,7 +189,9 @@ def test_the_parts_come_in_order_and_the_slow_f_i_curve_comes_last_a_point_at_a_
     assert set(parts[5:pulse]) == {"sweep_point"}
     assert len(parts[5:pulse]) == len(events[4]["data"]["ports"][0]["rates"])
     swept = parts.index("fi_plan")
-    assert pulse == swept - 1  # the pulse, then the f-I curve last, a point at a time
+    assert (
+        parts[pulse + 1] == "ramp" and pulse == swept - 2
+    )  # the pulse, the ramp, then the f-I curve last, a point at a time
     assert set(parts[swept + 1 :]) == {"fi_point"}
     plan = events[swept]["data"]
     assert len(parts[swept + 1 :]) == len(plan["currents"]) and plan["fine"]["currents"] == [374.0, 375.0, 376.0]

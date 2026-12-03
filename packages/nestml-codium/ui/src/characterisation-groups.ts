@@ -7,7 +7,7 @@ import { addExports } from "./characterisation-export";
 import type { SettingKey } from "./characterisation-model";
 import { el } from "./dom";
 
-export type GroupId = "psp" | "train" | "sweep" | "pulse" | "fi";
+export type GroupId = "psp" | "train" | "sweep" | "pulse" | "ramp" | "fi";
 
 /** The groups in the order they are drawn, with the settings that belong to each. The titles are those of the figures. */
 export const GROUPS: { id: GroupId; title: string; keys: SettingKey[] }[] = [
@@ -23,6 +23,7 @@ export const GROUPS: { id: GroupId; title: string; keys: SettingKey[] }[] = [
     title: "Response to pulse current injection",
     keys: ["pulse_amplitude", "pulse_start", "pulse_stop", "pulse_total"],
   },
+  { id: "ramp", title: "Response to a current ramp", keys: ["ramp_max", "ramp_duration"] },
   {
     id: "fi",
     title: "f-I curve",
@@ -40,6 +41,7 @@ export const GROUP_PARTS: Record<GroupId, GroupId[]> = {
   train: ["train", "sweep"],
   sweep: ["sweep"],
   pulse: ["pulse"],
+  ramp: ["ramp"],
   fi: ["fi"],
 };
 export const ALL_PARTS: GroupId[] = GROUPS.map((g) => g.id);
@@ -50,6 +52,7 @@ export const MARKER: Record<GroupId, string> = {
   train: "train",
   sweep: "sweep_plan",
   pulse: "pulse",
+  ramp: "ramp",
   fi: "fi_plan",
 };
 

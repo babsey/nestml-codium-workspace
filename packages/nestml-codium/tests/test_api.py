@@ -385,4 +385,7 @@ def test_the_parts_of_a_stream_are_checked_and_passed_on(tmp_path, monkeypatch):
     monkeypatch.setattr(parts.core.characterise, "_events", fake)
     assert client.post(url, headers=H, json={"code": "model m:\n", "parts": ["fi", "psp"]}).status_code == 200
     assert client.post(url, headers=H, json={"code": "model m:\n"}).status_code == 200
-    assert asked == [["psp", "fi"], ["psp", "train", "sweep", "pulse", "fi"]]  # in the order they are made; none: all
+    assert asked == [
+        ["psp", "fi"],
+        ["psp", "train", "sweep", "pulse", "ramp", "fi"],
+    ]  # in the order they are made; none: all

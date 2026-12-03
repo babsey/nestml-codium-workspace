@@ -43,6 +43,8 @@ export interface CharOptions {
   pulse_start: number;
   pulse_stop: number;
   pulse_total: number;
+  ramp_max: number | null;
+  ramp_duration: number;
   fi_max: number | null;
   fi_points: number;
   fi_duration: number;
@@ -87,6 +89,8 @@ export interface Characterisation {
   /** The output rate against the input rate for a Poisson train on each spike port, a point at a time (null: not made). */
   sweep?: { port: string; weight: number; duration: number; rates: number[]; outputs: (number | null)[] }[];
   pulse?: (CharTrace & { amplitude: number; start: number; stop: number }) | null;
+  /** A current that rises in a straight line from 0 to `maximum`; `first_spike_at` is the current of the first spike. */
+  ramp?: (CharTrace & { maximum: number; duration: number; first_spike_at: number | null }) | null;
   fi?: {
     currents: number[]; // the whole curve, in order
     rates: (number | null)[]; // null: not made yet (the curve is sent a point at a time)

@@ -189,7 +189,7 @@ class Characteriser:
         ]
         for part in parts:
             data = self._lookup(part, code, effective)
-            if data is not None or part in ("pulse", "fi") and facts.get("current") is None:
+            if data is not None or part in ("pulse", "ramp", "fi") and facts.get("current") is None:
                 events.extend(events_of(part, data))
         return iter(events)
 
@@ -206,7 +206,7 @@ class Characteriser:
         if served is not None:
             yield from served
             if not missing or (
-                missing and all(p in ("pulse", "fi") for p in missing) and self._no_current(code, effective)
+                missing and all(p in ("pulse", "ramp", "fi") for p in missing) and self._no_current(code, effective)
             ):
                 yield {"part": "meta", "data": {"duration_s": round(time.monotonic() - started, 1), "cached": True}}
                 return
@@ -255,7 +255,7 @@ class Characteriser:
                 effective,
                 {**{k: v for k, v in event["data"].items() if k != "options"}, "findings": findings},
             )
-        elif part in ("psp", "train", "pulse"):
+        elif part in ("psp", "train", "pulse", "ramp"):
             self._keep(part, code, effective, result[part])
         elif part in ("sweep_plan", "sweep_point") and part_done(result, "sweep", seen):
             self._keep("sweep", code, effective, result["sweep"])
@@ -307,7 +307,8 @@ class Characteriser:
             timed_out.set()
             _kill(proc)
 
-        threading.Thread(target=drain, daemon=True).start()
+        reader = threading.Thread(target=drain, daemon=True)
+        reader.start()
         timer = threading.Timer(self._timeout, expire)
         timer.daemon = True
         timer.start()
@@ -330,6 +331,7 @@ class Characteriser:
                     seen += 1
                 yield event
             proc.wait()
+            reader.join(timeout=2)  # what the worker said last is read before the verdict is made of it
             if timed_out.is_set():
                 yield _verdict("timeout", f"the simulation did not finish within {self._timeout:.0f} s")
             elif proc.returncode is not None and proc.returncode < 0:  # a native crash, not the model

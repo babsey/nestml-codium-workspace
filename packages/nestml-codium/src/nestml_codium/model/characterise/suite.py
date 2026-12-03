@@ -1,8 +1,8 @@
 """All the experiments for one model, a part at a time (see ``events``), with what the plots need to label them.
 
 ``characterise_events`` makes the parts it is asked for and no others: the facts about the model (``meta``) and the
-notes always, then, in this order, the synaptic response, the spike train, the rate sweep, the pulse response and the
-f-I curve.
+notes always, then, in this order, the synaptic response, the spike train, the rate sweep, the pulse response, the
+response to a ramp and the f-I curve.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from nestml_codium.model.characterise.experiments import (
     parameters,
     primary_variable,
     pulse_response,
+    ramp_response,
     rheobase,
     state_names,
     synaptic_response,
@@ -80,7 +81,7 @@ def characterise_events(model: Model, opts: dict, parts: list[str] | None = None
         for point in sweep_points(model, opts, plan):
             yield {"part": "sweep_point", "data": point}
     if current is None:
-        return  # no pulse and no f-I curve: the notes say so
+        return  # no pulse, no ramp and no f-I curve: the notes say so
     found: dict[str, Any] | None | bool = False  # the onset, once looked for (None: there is none)
 
     def onset() -> float | None:
@@ -92,6 +93,9 @@ def characterise_events(model: Model, opts: dict, parts: list[str] | None = None
     if "pulse" in wanted:
         default_pulse = _nice(1.5 * onset()) if onset() else 500.0
         yield {"part": "pulse", "data": pulse_response(model, opts, names, current, default_pulse)}
+    if "ramp" in wanted:
+        default_ramp = _nice(2.0 * onset()) if onset() else 1000.0
+        yield {"part": "ramp", "data": ramp_response(model, opts, names, current, default_ramp)}
     if "fi" in wanted:
         start = onset()
         amplitudes, fine = fi_plan(opts, _nice(2.0 * start) if start else 1000.0, start)

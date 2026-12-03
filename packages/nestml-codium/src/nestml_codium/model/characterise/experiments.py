@@ -220,6 +220,31 @@ def pulse_response(model: Model, opts: dict, names: list[str], current: dict, de
     }
 
 
+def ramp_response(model: Model, opts: dict, names: list[str], current: dict, default_maximum: float) -> dict:
+    """A current that rises in a straight line from 0 to its largest value: the response, and the current at which the
+    neuron fires its first spike (the onset as a slow rise finds it; None when it does not fire)."""
+    maximum = opts["ramp_max"]
+    maximum = default_maximum if maximum is None else float(maximum)
+    duration = float(opts["ramp_duration"])
+    trace = simulate(
+        model,
+        float(opts["step"]),
+        duration,
+        current=current,
+        drive=lambda t: maximum * t / duration,
+        record=names,
+    )
+    first = _sig(maximum * trace.spikes[0] / duration) if trace.spikes else None
+    return {
+        "maximum": maximum,
+        "duration": duration,
+        "first_spike_at": first,
+        "t": trace.t,
+        "series": trace.series,
+        "spikes": trace.spikes,
+    }
+
+
 def _rate(model: Model, opts: dict, current: dict, amplitude: float) -> float:
     """The spikes per second of a run with a constant current."""
     duration = float(opts["fi_duration"])

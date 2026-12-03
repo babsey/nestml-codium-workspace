@@ -207,6 +207,53 @@ export function renderPulse(
   return s;
 }
 
+export function renderRamp(
+  r: Characterisation,
+  width = DEFAULT_WIDTH,
+  selected: readonly string[] | null = null,
+): HTMLElement {
+  const s = section("Response to a current ramp");
+  const p = r.ramp;
+  if (!p || !r.current) {
+    s.append(el("p", "ch-empty", "The model has no current input, so a current cannot be injected."));
+    return s;
+  }
+  const unit = r.current.unit;
+  s.append(
+    el(
+      "p",
+      "ch-note",
+      `The current rises in a straight line from 0 to ${formatTick(p.maximum)} ${unit} in ${formatTick(p.duration)} ms, into ${r.current.name}` +
+        (p.first_spike_at === null
+          ? ": the neuron did not fire."
+          : `: the neuron fires its first spike at ${formatTick(p.first_spike_at)} ${unit}.`),
+    ),
+  );
+  s.append(traceCharts(r, p, { threshold: true }, width, selected));
+  const current = el("div", "ch-charts");
+  current.append(
+    drawChart({
+      width,
+      height: tall(80, width),
+      xLabel: "t (ms)",
+      yLabel: withUnit(r.current.name, unit),
+      lines: [
+        {
+          points: [
+            [0, 0],
+            [p.duration, p.maximum],
+          ],
+          cls: "current",
+          name: "current",
+        },
+      ],
+      xDomain: [0, p.duration],
+    }),
+  );
+  s.append(current);
+  return s;
+}
+
 /** The points of a curve that have been made: a rate that is null is not there yet. */
 const made = (xs: number[], ys: (number | null)[]): [number, number][] =>
   xs.flatMap((x, i) => (ys[i] === null || ys[i] === undefined ? [] : [[x, ys[i] as number] as [number, number]]));
@@ -325,6 +372,7 @@ export function renderResult(
     wait("train") ? waiting("Response to a spike train", stopped) : renderSpikeTrain(r, width, selected),
     wait("sweep_plan") ? waiting("Output rate against input rate", stopped) : renderRateSweep(r, width, stopped),
     wait("pulse", true) ? waiting("Response to pulse current injection", stopped) : renderPulse(r, width, selected),
+    wait("ramp", true) ? waiting("Response to a current ramp", stopped) : renderRamp(r, width, selected),
     wait("fi_plan", true) ? waiting("f-I curve", stopped) : renderFiCurve(r, width, stopped),
   ];
   for (const note of r.notes ?? []) out.push(el("p", "ch-note", note));

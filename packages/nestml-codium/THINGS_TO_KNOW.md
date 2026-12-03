@@ -415,6 +415,14 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   (`how: "measured"`). None when no current fires it or it fires with none: the plan of the f-I curve then has `no_onset: true`, no `fine`,
   and the tab says so (the old note "not known" is gone). It depends on the step only, so no part key changed; the engine number
   in the keys of the files (`ENGINE` in `version.py`) went up, so results made with the formula are not served.
+- **The current ramp** (part `ramp`, `experiments.ramp_response`, `renderRamp`): a current that rises in a straight line from 0 to
+  `ramp_max` (default 2x the onset, the group's "Ramp top current") in `ramp_duration` ms (500). The result is a trace like the pulse's with
+  `maximum`, `duration` and `first_spike_at` (the current at the time of the first spike, None when it did not fire: a slow rise finds the onset
+  a little above the true one, because the membrane lags). It depends on `step`, `ramp_max`, `ramp_duration` only (`PART_KEYS`), runs after
+  the pulse and before the f-I curve, needs a current input like the pulse (`runner` treats `ramp` with `pulse` and `fi` when the model has
+  none), and its traces are in the variable picker (`traces()`). Adding a part means: `PARTS`, `PART_KEYS`, `suite`, `events`
+  (`fresh`, `merge`, `events_of`, `part_done`), `runner` (kept parts, no-current), `ENGINE`, and in the UI `GROUPS`/`GROUP_PARTS`/`MARKER`,
+  `SETTINGS`, `emptyResult`/`applyEvent`, `renderResult` (the section order is the group order) and the e2e lists of requests.
 - **The parts come one at a time** (`events.py`, `suite.characterise_events`, `runner.stream`): the worker writes one JSON
   event a line to stdout as soon as a part is ready: `stage` (`generating`, `simulating`), `verdict`, `meta`, `psp`, `train`,
   `pulse`, `notes`, then `fi_plan` and a `fi_point` for each current, the slow one last (a curve of 40 currents with long runs

@@ -11,6 +11,8 @@ DEFAULTS: dict[str, float | int | None] = {
     "pulse_start": 50.0,  # ms
     "pulse_stop": 150.0,  # ms
     "pulse_total": 250.0,  # ms, the length of the run of the pulse experiment
+    "ramp_max": None,  # the largest current of the ramp; None: twice the current at which the neuron starts to fire
+    "ramp_duration": 500.0,  # ms, the current rises in a straight line from 0 to ramp_max in this time
     "fi_max": None,  # the largest current of the f-I curve; None: twice the current at which the neuron starts to fire
     "fi_points": 21,  # currents of the curve, from 0 to fi_max
     "fi_duration": 500.0,  # ms of each run of the curve
@@ -33,6 +35,8 @@ LIMITS: dict[str, tuple[float, float]] = {
     "pulse_start": (0.0, 5000.0),
     "pulse_stop": (0.0, 5000.0),
     "pulse_total": (10.0, 2000.0),
+    "ramp_max": (-1e6, 1e6),
+    "ramp_duration": (50.0, 5000.0),
     "fi_max": (0.0, 1e6),
     "fi_points": (2, 41),
     "fi_duration": (50.0, 2000.0),
@@ -51,6 +55,7 @@ INTEGERS = {"fi_points", "fi_fine_before", "fi_fine_after", "train_seed", "sweep
 OPTIONAL = {
     "weight",
     "pulse_amplitude",
+    "ramp_max",
     "fi_max",
     "train_weight",
     "sweep_max",
@@ -86,7 +91,7 @@ def parse_options(raw: object) -> dict[str, float | int | None]:
 
 # The parts of a characterisation, in the order they are made, and the settings each of them depends on. A part is kept
 # (and found again) by these settings alone, so changing one setting makes only the parts that depend on it again.
-PARTS = ["psp", "train", "sweep", "pulse", "fi"]
+PARTS = ["psp", "train", "sweep", "pulse", "ramp", "fi"]
 PART_KEYS: dict[str, list[str]] = {
     "meta": ["step"],  # the facts about the model: variables, ports, the current input
     "psp": ["step", "weight"],
@@ -94,6 +99,7 @@ PART_KEYS: dict[str, list[str]] = {
     # the sweep takes the weights (and the default top rate) of the trains, and their seeds
     "sweep": ["step", "train_rate", "train_weight", "train_seed", "sweep_points", "sweep_max", "sweep_duration"],
     "pulse": ["step", "pulse_amplitude", "pulse_start", "pulse_stop", "pulse_total"],
+    "ramp": ["step", "ramp_max", "ramp_duration"],
     "fi": ["step", "fi_max", "fi_points", "fi_duration", "fi_fine_before", "fi_fine_after", "fi_fine_step"],
 }
 

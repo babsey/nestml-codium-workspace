@@ -7,7 +7,7 @@ result that one call of ``suite.characterise`` returns. The parts, in the order 
 - ``verdict``: the model cannot be simulated (``verdict``, ``detail``, ``findings``): the end;
 - ``meta``: the facts about the model (variables, threshold, ports and whether each excites or inhibits, the current
   input, the current at which it starts to fire, the settings, ``verdict`` ``ok``);
-- ``psp``, ``train``, ``pulse``: the figures that are quick;
+- ``psp``, ``train``, ``pulse``, ``ramp``: the figures that are quick;
 - ``sweep_plan`` (the input rates of the sweep for each spike port, with the weight of its train) and a ``sweep_point``
   for each input rate (its output rate), a point at a time: ``sweep[i].outputs`` hold ``None`` for a rate not done yet;
 - ``fi_plan`` (the currents of the curve) and then a ``fi_point`` for each current (its rate): the slow one, a point at
@@ -34,6 +34,7 @@ def fresh() -> dict[str, Any]:
         "train": [],
         "sweep": [],
         "pulse": None,
+        "ramp": None,
         "fi": None,
         "notes": [],
     }
@@ -52,7 +53,7 @@ def merge(result: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
     part, data = event["part"], event.get("data")
     if part in ("verdict", "meta"):
         result.update(data)
-    elif part in ("psp", "train", "pulse"):
+    elif part in ("psp", "train", "pulse", "ramp"):
         result[part] = data
     elif part == "notes":
         result["notes"] = list(data)  # derived from the facts and the settings: the last word is the whole list
@@ -108,7 +109,7 @@ def notes_for(meta: dict[str, Any], opts: dict[str, Any]) -> list[str]:
 
 def events_of(part: str, data: Any) -> Iterator[dict[str, Any]]:
     """The events that make up a part, from the part as it is kept (a part that was made before, shown again)."""
-    if part in ("psp", "train", "pulse"):
+    if part in ("psp", "train", "pulse", "ramp"):
         yield {"part": part, "data": data}
     elif part == "sweep":
         duration = data[0]["duration"] if data else 0.0
@@ -133,7 +134,7 @@ def events_of(part: str, data: Any) -> Iterator[dict[str, Any]]:
 def part_done(result: dict[str, Any], part: str, seen: set[str]) -> bool:
     """Whether a part is all there: its event has come (``seen`` has the names of the events that did), and for a curve
     every point of it."""
-    if part in ("psp", "train", "pulse"):
+    if part in ("psp", "train", "pulse", "ramp"):
         return part in seen
     if part == "sweep":
         return "sweep_plan" in seen and all(x is not None for run in result["sweep"] for x in run["outputs"])

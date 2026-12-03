@@ -98,7 +98,7 @@ export async function changes(c) {
   await setting("Time step (ms)", "0.2", { settle: true });
   check(
     "the time step is for every figure: all of them again",
-    (await waited()) === "fi|psp|pulse|sweep|train",
+    (await waited()) === "fi|psp|pulse|ramp|sweep|train",
     await waited(),
   );
   await setting("Time step (ms)", "", { settle: true });
@@ -107,6 +107,24 @@ export async function changes(c) {
   await setting("Spike weight", "", { settle: true });
   await setting("Train rate (Hz)", "", { settle: true });
   await setting("Train run (ms)", "", { settle: true });
+
+  // the ramp is a figure of its own
+  await forget();
+  await setting("Ramp top current (pA)", "900", { settle: true });
+  check(
+    "changing the top of the ramp makes the ramp again and no other figure",
+    (await waited()) === "ramp",
+    await waited(),
+  );
+  check(
+    "the ramp says its new top and where the first spike came",
+    await page
+      .locator("#characterisation .ch-group[data-part='ramp'] .ch-note")
+      .first()
+      .innerText()
+      .then((t) => /from 0 to 900 pA in 500 ms, into \w+: the neuron fires its first spike at \d+/.test(t)),
+  );
+  await setting("Ramp top current (pA)", "", { settle: true });
 
   // the bar with Run and the status stays at the top while the charts scroll
   const barTop = () =>

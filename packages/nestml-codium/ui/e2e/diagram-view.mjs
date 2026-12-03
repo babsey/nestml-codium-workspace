@@ -2,6 +2,16 @@
 import { appendToDoc, check, setDoc } from "./lib.mjs";
 import { MODEL } from "./diagram-model.mjs";
 
+/** The box of an element. The diagram is drawn again a moment after the text changes, which takes the element away. */
+async function boxOf(locator) {
+  for (let i = 0; i < 30; i++) {
+    const box = await locator.boundingBox();
+    if (box) return box;
+    await locator.page().waitForTimeout(100);
+  }
+  return null;
+}
+
 export async function view(c) {
   const { page } = c;
   // -- zoom and drag ---------------------------------------------------------------------------
@@ -50,7 +60,7 @@ export async function view(c) {
   await page.locator(".cm-content").click();
   await page.keyboard.press("ControlOrMeta+Home");
   await page.locator(".dg-btn", { hasText: "Fit" }).click();
-  const box = await page.locator("#diagram .dg-node.block.params-block .dg-block-frame").boundingBox();
+  const box = await boxOf(page.locator("#diagram .dg-node.block.params-block .dg-block-frame"));
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 50, box.y + box.height / 2 + 20, { steps: 6 });
@@ -61,7 +71,7 @@ export async function view(c) {
     await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent),
   );
   await page.locator(".dg-btn", { hasText: "Fit" }).click(); // the box may be out of sight after the zooming above
-  const moved = await page.locator("#diagram .dg-node.block.params-block .dg-block-title").boundingBox();
+  const moved = await boxOf(page.locator("#diagram .dg-node.block.params-block .dg-block-title"));
   await page.mouse.click(moved.x + moved.width / 2, moved.y + moved.height / 2);
   check(
     "a plain click after it still does",
@@ -108,7 +118,7 @@ export async function view(c) {
   const viewBefore = await scale();
   const target = ".dg-node.block.state-block";
   const at = await place(target);
-  const rect = await page.locator(`${target} .dg-block-frame`).boundingBox();
+  const rect = await boxOf(page.locator(`${target} .dg-block-frame`));
   await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
   await page.mouse.down();
   await page.mouse.move(rect.x + rect.width / 2 - 90, rect.y + rect.height / 2, { steps: 8 });

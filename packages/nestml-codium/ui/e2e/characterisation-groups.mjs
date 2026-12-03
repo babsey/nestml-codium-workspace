@@ -74,7 +74,7 @@ export async function groups(c) {
   requests();
   await page.locator("#characterisation .ch-run").click();
   await idle();
-  check("the first run makes only the figures that are open", (await requests()).join("|") === "psp,train,pulse");
+  check("the first run makes only the figures that are open", (await requests()).join("|") === "psp,train,pulse,ramp");
   check(
     "the closed figures are empty",
     (await bodyOf("sweep")) === 0 && (await bodyOf("fi")) === 0 && (await bodyOf("pulse")) > 0,
