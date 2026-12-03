@@ -1,7 +1,7 @@
 """One-shot worker: ``{"code": ..., "options": {...}}`` on stdin, ``{"characterisation": {...}}`` on stdout.
 
 It asks NESTML for the pure-Python code of the model (as the generation check does), imports the neuron class and runs
-the experiments of ``experiments.py`` on it. Verdicts: ``ok``; ``model_errors`` (NESTML logged an error about the
+the experiments of ``suite.py`` on it. Verdicts: ``ok``; ``model_errors`` (NESTML logged an error about the
 model); ``cannot_simulate`` (no code, code that does not run, or no neuron class in it: the Python target does not
 handle every model, and a synapse model has no neuron to drive); ``internal`` (the worker itself failed).
 
@@ -19,8 +19,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-from nestml_codium.model.characterise.experiments import Model, characterise
+from nestml_codium.model.characterise.experiments import Model
 from nestml_codium.model.characterise.options import parse_options
+from nestml_codium.model.characterise.suite import characterise
 from nestml_codium.model.validate.generate_worker import MODEL_RE, classify
 from nestml_codium.model.validate.worker import findings_from_log
 

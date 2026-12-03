@@ -27,6 +27,10 @@ export type SettingKey = keyof CharOptions;
 /** The fields of the settings form: a key, a label, a unit, and whether an empty field means "work it out". */
 export const SETTINGS: { key: SettingKey; label: string; unit: string; auto: boolean; step: string }[] = [
   { key: "weight", label: "Spike weight", unit: "", auto: true, step: "any" },
+  { key: "train_rate", label: "Train rate", unit: "Hz", auto: false, step: "any" },
+  { key: "train_weight", label: "Train weight", unit: "", auto: true, step: "any" },
+  { key: "train_duration", label: "Train run", unit: "ms", auto: false, step: "any" },
+  { key: "train_seed", label: "Train seed", unit: "", auto: false, step: "1" },
   { key: "pulse_amplitude", label: "Pulse current", unit: "pA", auto: true, step: "any" },
   { key: "pulse_start", label: "Pulse start", unit: "ms", auto: false, step: "any" },
   { key: "pulse_stop", label: "Pulse stop", unit: "ms", auto: false, step: "any" },

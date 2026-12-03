@@ -17,6 +17,10 @@ DEFAULTS: dict[str, float | int | None] = {
     "fi_fine_before": 10,  # currents of the fine segment below the current at which the neuron starts to fire
     "fi_fine_after": 10,  # and above it (both 0: no fine segment)
     "fi_fine_step": 1.0,  # between them, in the unit of the current (pA)
+    "train_rate": 200.0,  # Hz, the rate of the Poisson spike train on each spike port
+    "train_weight": None,  # the weight of its spikes; None: so that the neuron is driven to about 0.9 of its threshold
+    "train_duration": 500.0,  # ms
+    "train_seed": 1,  # the same seed gives the same train
 }
 
 LIMITS: dict[str, tuple[float, float]] = {
@@ -32,9 +36,13 @@ LIMITS: dict[str, tuple[float, float]] = {
     "fi_fine_before": (0, 50),
     "fi_fine_after": (0, 50),
     "fi_fine_step": (0.001, 100.0),
+    "train_rate": (0.1, 1e5),
+    "train_weight": (-1e6, 1e6),
+    "train_duration": (50.0, 2000.0),
+    "train_seed": (0, 1_000_000),
 }
-INTEGERS = {"fi_points", "fi_fine_before", "fi_fine_after"}
-OPTIONAL = {"weight", "pulse_amplitude", "fi_max"}  # None means "work it out from the model"
+INTEGERS = {"fi_points", "fi_fine_before", "fi_fine_after", "train_seed"}
+OPTIONAL = {"weight", "pulse_amplitude", "fi_max", "train_weight"}  # None means "work it out from the model"
 
 
 def parse_options(raw: object) -> dict[str, float | int | None]:

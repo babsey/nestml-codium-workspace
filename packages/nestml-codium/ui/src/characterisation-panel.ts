@@ -185,6 +185,7 @@ export class CharacterisationPanel {
     if (!o) return;
     const worked: Record<string, number | null | undefined> = {
       weight: r.psp?.[0]?.weight,
+      train_weight: r.train?.[0]?.weight,
       pulse_amplitude: r.pulse?.amplitude,
       fi_max: r.fi ? r.fi.currents[r.fi.currents.length - 1] : undefined,
     };

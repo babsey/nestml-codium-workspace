@@ -116,11 +116,11 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
     equation in code style, layered with dagre; ports (in on the left, out on the right), hover highlights the arrows,
     Details and Left-right toggles, Copy Mermaid, drag, zoom, click to the line. `pnpm e2e diagram`.
 14. Characterisation tab (right panel): DONE. The three figures of the NESTML model pages for the model on the screen
-    (synaptic response, response to a current pulse, f-I curve with a fine segment of 10 currents below and 10 above the
-    rheobase, 1 pA apart, shown as a zoom), from the code of
+    (synaptic response, response to a Poisson spike train at a rate, response to a current pulse, f-I curve with a fine
+    segment of 10 currents below and 10 above the rheobase, 1 pA apart, shown as a zoom), from the code of
     NESTML's Python target, no NEST: `model/characterise/` (options, experiments, worker, runner, store), `POST
     /api/characterisation` and `/api/characterisation/stored`, `ui/src/characterisation-*.ts`, `pytest
     tests/test_characterise.py`, `pnpm e2e characterisation`. Finished runs are files in `<workspace>/.characterisation/`,
     the charts follow the model (a stored run at once, else a run by itself) and the width of the panel. Checked over all
     30 official neurons: 24 run, 6 cannot (generated code that does not run or no code).
-    NEXT: stimulus from spike trains (rate), choosing the variables to plot, cancelling a run, export of the figures.
+    NEXT: a rate sweep (output rate against input rate), choosing the variables to plot, cancelling a run, export of the figures.

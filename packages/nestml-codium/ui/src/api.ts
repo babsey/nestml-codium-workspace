@@ -48,6 +48,10 @@ export interface CharOptions {
   fi_duration: number;
   fi_fine_before: number;
   fi_fine_after: number;
+  train_rate: number;
+  train_weight: number | null;
+  train_duration: number;
+  train_seed: number;
   fi_fine_step: number;
 }
 export interface CharTrace {
@@ -68,6 +72,8 @@ export interface Characterisation {
   current?: { name: string; unit: string; via: "port" | "parameter" } | null;
   options?: CharOptions;
   psp?: (CharTrace & { port: string; weight: number; at: number })[];
+  /** A Poisson spike train on each spike port: its spikes (ms), the response and the neuron's own spikes. */
+  train?: (CharTrace & { port: string; rate: number; weight: number; seed: number; inputs: number[] })[];
   pulse?: (CharTrace & { amplitude: number; start: number; stop: number }) | null;
   fi?: {
     currents: number[]; // the whole curve, in order

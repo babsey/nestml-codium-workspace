@@ -5,10 +5,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from nestml_codium.model.characterise.experiments import Model, characterise, fi_curve, rheobase, simulate
+from nestml_codium.model.characterise.experiments import Model, fi_curve, rheobase, simulate
 from nestml_codium.model.characterise.options import DEFAULTS, parse_options
 from nestml_codium.model.characterise.runner import Characteriser
 from nestml_codium.model.characterise.store import ResultStore, result_key
+from nestml_codium.model.characterise.suite import characterise
+from nestml_codium.model.characterise.train import auto_weight, poisson_times, train_response, unit_area
 
 EXAMPLE = Path(__file__).parents[3] / "examples" / "iaf_psc_delta.nestml"
 
@@ -289,6 +291,10 @@ def test_the_example_neuron_is_characterised_by_the_code_nestml_generates(charac
     assert r["pulse"]["spikes"] and all(r["pulse"]["start"] <= s for s in r["pulse"]["spikes"])
     rates = r["fi"]["rates"]
     assert rates[0] == 0 and rates[-1] > 0 and rates == sorted(rates)
+    [train] = r["train"]  # a Poisson train at 200 Hz on the spike port, for 500 ms
+    assert train["port"] == "spikes" and train["rate"] == 200.0 and train["weight"] > 0
+    assert 60 < len(train["inputs"]) < 140 and train["inputs"] == sorted(train["inputs"])  # about 100 spikes
+    assert train["spikes"] and len(train["series"]["V_m"]) == len(train["t"])  # the train makes the neuron fire
 
 
 def test_the_same_request_is_answered_from_the_cache_and_another_setting_is_not(characterised):
@@ -475,3 +481,81 @@ def test_a_bad_fine_setting_is_refused():
     for bad in ({"fi_fine_before": 51}, {"fi_fine_after": -1}, {"fi_fine_step": 0}, {"fi_fine_after": 2.5 + 1e999}):
         with pytest.raises(ValueError):
             parse_options(bad)
+
+
+# -- the spike train at a rate ------------------------------------------------------------------------
+
+
+def test_a_poisson_train_has_about_rate_times_duration_spikes_inside_the_run_and_the_same_seed_gives_the_same_train():
+    times = poisson_times(200.0, 5000.0, seed=3)
+    assert 850 < len(times) < 1150  # 1000 expected
+    assert times == sorted(times) and all(0 <= t < 5000 for t in times)
+    assert times == poisson_times(200.0, 5000.0, seed=3) and times != poisson_times(200.0, 5000.0, seed=4)
+    assert poisson_times(0.0, 100.0, seed=1) == [] and poisson_times(-5.0, 100.0, seed=1) == []
+
+
+def test_a_train_is_limited_so_that_the_result_stays_small():
+    assert len(poisson_times(1e5, 2000.0, seed=1)) == 5000
+
+
+def test_the_automatic_weight_drives_the_neuron_to_nine_tenths_of_the_way_to_its_threshold():
+    assert auto_weight(0.1, 15.0, 200.0) == 670.0  # 0.9 * 15 / (0.2 per ms * 0.1 mV ms) = 675, to two digits
+    assert auto_weight(-0.1, 15.0, 200.0) == 670.0  # an inhibitory response: the same size
+    assert auto_weight(0.0, 15.0, 200.0) == 1.0 and auto_weight(0.1, None, 200.0) == 1.0
+    assert auto_weight(0.1, -3.0, 200.0) == 1.0 and auto_weight(0.1, 15.0, 0.0) == 1.0
+    assert auto_weight(1e9, 15.0, 200.0) >= 1e-3 and auto_weight(1e-9, 15.0, 200.0) == 1e5  # clamped
+
+
+def test_the_area_under_the_response_to_one_spike_is_measured_by_a_run():
+    assert unit_area(model(), 0.1, "V_m", "spikes") == pytest.approx(0.1, rel=0.2)  # jump 0.01 mV, tau 10 ms
+
+
+def test_the_train_response_uses_the_weight_that_is_given_or_works_one_out_and_is_the_same_every_time():
+    opts = parse_options({"train_rate": 300.0, "train_duration": 400.0})
+    names = ["V_m", "refr_t"]
+    [auto] = train_response(model(), opts, "V_m", names, ["spikes"], -55.0)
+    assert auto["weight"] > 100 and auto["rate"] == 300.0 and auto["seed"] == 1  # a tiny jump per unit: scaled up
+    assert auto["spikes"] and all(0 <= t < 400 for t in auto["inputs"])
+    assert train_response(model(), opts, "V_m", names, ["spikes"], -55.0)[0]["spikes"] == auto["spikes"]
+    given = parse_options({"train_rate": 300.0, "train_duration": 400.0, "train_weight": 7.0})
+    assert train_response(model(), given, "V_m", names, ["spikes"], -55.0)[0]["weight"] == 7.0
+    seeded = parse_options({"train_rate": 300.0, "train_duration": 400.0, "train_seed": 9})
+    assert train_response(model(), seeded, "V_m", names, ["spikes"], -55.0)[0]["inputs"] != auto["inputs"]
+
+
+def test_each_spike_port_gets_a_train_of_its_own():
+    class Two(Leaky):
+        def get_spiking_input_ports(self):
+            return ["exc", "inh"]
+
+    opts = parse_options({"train_rate": 100.0, "train_duration": 300.0})
+    exc, inh = train_response(Model(make=Two, name="two"), opts, "V_m", ["V_m"], ["exc", "inh"], -55.0)
+    assert exc["port"] == "exc" and inh["port"] == "inh" and exc["seed"] != inh["seed"]
+    assert exc["inputs"] != inh["inputs"]
+
+
+def test_the_settings_of_the_train_are_checked_and_the_weight_may_be_left_to_the_model():
+    assert parse_options({"train_weight": None})["train_weight"] is None
+    assert parse_options({"train_seed": 5.0})["train_seed"] == 5
+    for bad in (
+        {"train_rate": 0},
+        {"train_rate": 1e6},
+        {"train_duration": 10},
+        {"train_seed": -1},
+        {"train_seed": 1e9},
+    ):
+        with pytest.raises(ValueError):
+            parse_options(bad)
+
+
+def test_the_characterisation_has_a_train_for_each_spike_port_and_none_without_one():
+    r = characterise(model(), parse_options({"fi_points": 2, "fi_duration": 50.0}))
+    assert [t["port"] for t in r["train"]] == ["spikes"]
+
+    class NoPort(Leaky):
+        def get_spiking_input_ports(self):
+            return []
+
+    assert (
+        characterise(Model(make=NoPort, name="n"), parse_options({"fi_points": 2, "fi_duration": 50.0}))["train"] == []
+    )

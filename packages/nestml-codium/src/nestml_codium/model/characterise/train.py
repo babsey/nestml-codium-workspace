@@ -1,0 +1,80 @@
+"""A spike train at a rate: the response of the neuron to a Poisson train on each of its spike ports.
+
+The weight of a spike is the setting, or, when there is none, worked out so that the neuron is driven to about nine
+tenths of the way to its threshold on average: the mean depolarisation of a train at rate *r* is ``r * w * A``, with *A*
+the area under the response to one spike of weight 1 (measured by a run of its own), so ``w = 0.9 * gap / (r * A)``.
+The neuron then fires now and then, when the train happens to bunch up, as a neuron driven by many inputs does. It is a
+first-order estimate (a linear neuron): a conductance-based neuron gets the same weight and behaves as it behaves.
+"""
+
+from __future__ import annotations
+
+import random
+
+from nestml_codium.model.characterise.experiments import Model, read_state, simulate
+
+MAX_SPIKES = 5000  # of a train: more would not be seen on a plot and would make the result large
+PROBE_MS = 200.0  # the run that measures the response to one spike
+TARGET_SHARE = 0.9  # of the way to the threshold, on average, for the automatic weight
+
+
+def poisson_times(rate: float, duration: float, seed: int) -> list[float]:
+    """Spike times (ms) of a Poisson train of *rate* Hz over *duration* ms; the same seed gives the same train."""
+    if rate <= 0:
+        return []
+    rng = random.Random(seed)
+    mean = 1000.0 / rate
+    times: list[float] = []
+    t = rng.expovariate(1.0 / mean)
+    while t < duration and len(times) < MAX_SPIKES:
+        times.append(round(t, 3))
+        t += rng.expovariate(1.0 / mean)
+    return times
+
+
+def unit_area(model: Model, step: float, variable: str, port: str) -> float:
+    """The area (unit of the variable times ms) between the response to one spike of weight 1 and where it started."""
+    probe = simulate(model, step, PROBE_MS, spikes=[(10.0, 1.0, port)], record=[variable])
+    values = probe.series[variable]
+    dt = probe.t[1] - probe.t[0] if len(probe.t) > 1 else step
+    return sum(v - values[0] for v in values) * dt
+
+
+def auto_weight(area: float, gap: float | None, rate: float) -> float:
+    """The weight that takes a train of *rate* Hz to about nine tenths of *gap* (threshold minus rest), or 1."""
+    if not gap or gap <= 0 or not area or rate <= 0:
+        return 1.0
+    weight = TARGET_SHARE * gap / ((rate / 1000.0) * abs(area))
+    return min(max(float(f"{weight:.2g}"), 1e-3), 1e5)
+
+
+def train_response(
+    model: Model, opts: dict, primary: str, names: list[str], ports: list[str], threshold: float | None
+) -> list[dict]:
+    """One run for each spike port: a Poisson train at ``train_rate`` Hz for ``train_duration`` ms."""
+    step = float(opts["step"])
+    rate = float(opts["train_rate"])
+    duration = float(opts["train_duration"])
+    out = []
+    for i, port in enumerate(ports):
+        seed = int(opts["train_seed"]) + i  # the ports get trains of their own
+        times = poisson_times(rate, duration, seed)
+        weight = opts["train_weight"]
+        if weight is None:
+            rest = model.make(step)
+            gap = None if threshold is None else threshold - read_state(rest, primary)
+            weight = auto_weight(unit_area(model, step, primary, port), gap, rate)
+        trace = simulate(model, step, duration, spikes=[(t, float(weight), port) for t in times], record=names)
+        out.append(
+            {
+                "port": port,
+                "rate": rate,
+                "weight": weight,
+                "seed": seed,
+                "inputs": times,
+                "t": trace.t,
+                "series": trace.series,
+                "spikes": trace.spikes,
+            }
+        )
+    return out

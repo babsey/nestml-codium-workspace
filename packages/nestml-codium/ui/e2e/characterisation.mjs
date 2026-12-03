@@ -39,7 +39,7 @@ export async function characterisation({ browser, server }) {
     await page.locator("#characterisation .ch-run").isDisabled(),
   );
   const done = await page
-    .waitForFunction(() => document.querySelectorAll("#characterisation .ch-section").length === 3, null, {
+    .waitForFunction(() => document.querySelectorAll("#characterisation .ch-section").length === 4, null, {
       timeout: 90_000,
     })
     .then(
@@ -53,8 +53,8 @@ export async function characterisation({ browser, server }) {
   }
   const titles = await page.locator("#characterisation .ch-section h3").allTextContents();
   check(
-    "the synaptic response, the pulse response and the f-I curve",
-    titles.join("|") === "Synaptic response|Response to pulse current injection|f-I curve",
+    "the synaptic response, the spike train, the pulse response and the f-I curve",
+    titles.join("|") === "Synaptic response|Response to a spike train|Response to pulse current injection|f-I curve",
     titles.join("|"),
   );
   check("Run is on again", !(await page.locator("#characterisation .ch-run").isDisabled()));
@@ -68,15 +68,37 @@ export async function characterisation({ browser, server }) {
     (await page.locator("#characterisation .ch-section:nth-of-type(1) svg.ch-chart").count()) >= 1 &&
       (await page.locator("#characterisation .ch-section:nth-of-type(1) line.ch-moment.arrival").count()) === 1,
   );
+  const trainSection = "#characterisation .ch-section:nth-of-type(2)";
+  const trainNote = await page.locator(`${trainSection} .ch-note`).first().innerText();
+  check(
+    "the spike train says its rate and what went in and out",
+    /^Poisson train \(seed 1\): \d+ spikes in/.test(trainNote) &&
+      (await page.locator(`${trainSection} h4`).innerText()).includes("200 Hz"),
+    trainNote,
+  );
+  const marks = await page.locator(`${trainSection} line.ch-input`).count();
+  check(
+    "the spikes that go in are marked at the bottom of the plot: about rate times duration, 200 Hz for 500 ms",
+    marks > 60 && marks < 140,
+    String(marks),
+  );
+  check(
+    "and the neuron answers with spikes of its own",
+    (await page.locator(`${trainSection} line.ch-spike`).count()) >= 1,
+  );
+  check(
+    "the automatic weight of the train is shown in its empty field",
+    (await page.locator('input[aria-label="Train weight"]').getAttribute("placeholder")).startsWith("auto: "),
+  );
   check(
     "the pulse response shows the threshold, the output spikes and the pulse",
-    (await page.locator("#characterisation line.ch-level.threshold").count()) === 1 &&
-      (await page.locator("#characterisation line.ch-spike").count()) >= 1 &&
-      (await page.locator("#characterisation rect.ch-band.pulse").count()) >= 1,
+    (await page.locator("#characterisation .ch-section:nth-of-type(3) line.ch-level.threshold").count()) === 1 &&
+      (await page.locator("#characterisation .ch-section:nth-of-type(3) line.ch-spike").count()) >= 1 &&
+      (await page.locator("#characterisation .ch-section:nth-of-type(3) rect.ch-band.pulse").count()) >= 1,
   );
   const fiDots = (chart) =>
-    page.locator(`#characterisation .ch-section:nth-of-type(3) svg.ch-chart:nth-of-type(${chart}) circle.ch-dot`);
-  const curveCharts = page.locator("#characterisation .ch-section:nth-of-type(3) svg.ch-chart");
+    page.locator(`#characterisation .ch-section:nth-of-type(4) svg.ch-chart:nth-of-type(${chart}) circle.ch-dot`);
+  const curveCharts = page.locator("#characterisation .ch-section:nth-of-type(4) svg.ch-chart");
   check(
     "the f-I curve is a chart of the whole curve and a zoom on the onset",
     (await curveCharts.count()) === 2,
@@ -91,10 +113,10 @@ export async function characterisation({ browser, server }) {
   check(
     "the zoom has the 21 fine currents: 10 below the rheobase, the rheobase, 10 above",
     (await curveCharts.nth(1).locator("circle.ch-dot").count()) === 21 &&
-      (await page.locator("#characterisation .ch-section:nth-of-type(3) .ch-note").nth(1).innerText()).includes(
+      (await page.locator("#characterisation .ch-section:nth-of-type(4) .ch-note").nth(1).innerText()).includes(
         "21 currents, 1 pA apart, from 365 to 385 pA",
       ),
-    await page.locator("#characterisation .ch-section:nth-of-type(3) .ch-note").nth(1).innerText(),
+    await page.locator("#characterisation .ch-section:nth-of-type(4) .ch-note").nth(1).innerText(),
   );
   const zoomEdges = await curveCharts.nth(1).evaluate((svg) => {
     const frame = svg.querySelector("rect.ch-frame");
@@ -203,7 +225,7 @@ export async function characterisation({ browser, server }) {
   await seedModel(server, "ch_b", NEURON.replace("model iaf_psc_delta_example", "model ch_b_neuron"));
   await page.goto(pageUrl(server, "ch_a"));
   await page.locator("#characterisation .ch-run").click();
-  await page.waitForFunction(() => document.querySelectorAll("#characterisation .ch-section").length === 3, null, {
+  await page.waitForFunction(() => document.querySelectorAll("#characterisation .ch-section").length === 4, null, {
     timeout: 90_000,
   });
   const stored = (await api(server, "/api/characterisation/stored", { code: NEURON, options: {} })).data;
@@ -229,7 +251,7 @@ export async function characterisation({ browser, server }) {
   );
   check("and no chart of the other model stays meanwhile", (await page.locator("#characterisation svg").count()) === 0);
   const followed = await page
-    .waitForFunction(() => document.querySelectorAll("#characterisation .ch-section").length === 3, null, {
+    .waitForFunction(() => document.querySelectorAll("#characterisation .ch-section").length === 4, null, {
       timeout: 90_000,
     })
     .then(
@@ -243,7 +265,7 @@ export async function characterisation({ browser, server }) {
   const back = await page
     .waitForFunction(
       () =>
-        document.querySelectorAll("#characterisation .ch-section").length === 3 &&
+        document.querySelectorAll("#characterisation .ch-section").length === 4 &&
         document.querySelector("#characterisation .ch-status")?.textContent.includes("stored run"),
       null,
       { timeout: 5000 },
@@ -259,7 +281,7 @@ export async function characterisation({ browser, server }) {
   check(
     "after a reload the stored run is there too",
     await page
-      .waitForFunction(() => document.querySelectorAll("#characterisation .ch-section").length === 3, null, {
+      .waitForFunction(() => document.querySelectorAll("#characterisation .ch-section").length === 4, null, {
         timeout: 8000,
       })
       .then(

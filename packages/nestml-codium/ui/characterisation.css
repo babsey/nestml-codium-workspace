@@ -145,6 +145,11 @@
   fill: #d98a2b;
   opacity: 0.14;
 }
+.ch-input {
+  stroke: var(--accent);
+  stroke-width: 1;
+  opacity: 0.8;
+}
 .ch-spike {
   stroke: var(--err);
   stroke-width: 1.5;

@@ -144,6 +144,18 @@ const RESULT: Characterisation = {
       spikes: [],
     },
   ],
+  train: [
+    {
+      port: "spikes",
+      rate: 200,
+      weight: 6.7,
+      seed: 1,
+      inputs: [5, 12, 30, 41, 77],
+      t: [0, 50, 100],
+      series: { V_m: [-70, -60, -66], refr_t: [0, 1, 0] },
+      spikes: [44, 91],
+    },
+  ],
   pulse: {
     amplitude: 560,
     start: 50,
@@ -209,21 +221,23 @@ describe("renderResult", () => {
     const parts = renderResult(RESULT);
     expect(parts.map((p) => p.querySelector("h3")?.textContent)).toEqual([
       "Synaptic response",
+      "Response to a spike train",
       "Response to pulse current injection",
       "f-I curve",
     ]);
     expect(parts[0].querySelectorAll("svg").length).toBeGreaterThanOrEqual(2); // V_m and refr_t
-    expect(parts[1].querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(3); // V_m, refr_t, the current
-    expect(parts[2].querySelectorAll("svg.ch-chart")).toHaveLength(2); // the whole curve and the zoom on the onset
-    expect(parts[2].querySelectorAll("circle")).toHaveLength(5 + 3); // a dot for each current of the curve, then of the zoom
-    expect(parts[2].textContent).toContain("Near the rheobase: 3 currents, 1 pA apart, from 375 to 377 pA");
+    expect(parts[2].querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(3); // V_m, refr_t, the current
+    expect(parts[3].querySelectorAll("svg.ch-chart")).toHaveLength(2); // the whole curve and the zoom on the onset
+    expect(parts[3].querySelectorAll("circle")).toHaveLength(5 + 3); // a dot for each current of the curve, then of the zoom
+    expect(parts[3].textContent).toContain("Near the rheobase: 3 currents, 1 pA apart, from 375 to 377 pA");
     expect(parts[0].querySelectorAll("line.ch-level")).toHaveLength(0); // the threshold is for the run that fires
-    expect(parts[1].querySelectorAll("line.ch-level.threshold")).toHaveLength(1);
-    expect(parts[1].querySelectorAll("line.ch-spike")).toHaveLength(2); // the output spikes of the pulse run
+    expect(parts[2].querySelectorAll("line.ch-level.threshold")).toHaveLength(1);
+    expect(parts[2].querySelectorAll("line.ch-spike")).toHaveLength(2); // the output spikes of the pulse run
   });
   it("says why there is no figure when the model has no spike port or no current input", () => {
-    const parts = renderResult({ ...RESULT, psp: [], pulse: null, fi: null, current: null });
+    const parts = renderResult({ ...RESULT, psp: [], train: [], pulse: null, fi: null, current: null });
     expect(parts.map((p) => p.querySelector(".ch-empty")?.textContent)).toEqual([
+      "The model has no spike input port.",
       "The model has no spike input port.",
       "The model has no current input, so a current cannot be injected.",
       "The model has no current input, so there is no f-I curve.",
@@ -246,8 +260,26 @@ describe("renderResult", () => {
 describe("the f-I curve without a fine segment", () => {
   it("is one chart", () => {
     const fi = { ...RESULT.fi!, fine: null };
-    const [, , curve] = renderResult({ ...RESULT, fi });
+    const [, , , curve] = renderResult({ ...RESULT, fi });
     expect(curve.querySelectorAll("svg.ch-chart")).toHaveLength(1);
     expect(curve.textContent).not.toContain("Near the rheobase");
+  });
+});
+
+describe("the spike train section", () => {
+  const [, train] = renderResult(RESULT);
+  it("tells the rate, the weight, the seed and what went in and out", () => {
+    expect(train.querySelector("h3")?.textContent).toBe("Response to a spike train");
+    expect(train.querySelector("h4")?.textContent).toBe("spikes · 200 Hz · weight 6.7");
+    expect(train.textContent).toContain(
+      "Poisson train (seed 1): 5 spikes in (marks at the bottom), 2 out (red marks), 20 Hz.",
+    );
+  });
+  it("marks each input spike along the bottom of the membrane potential, and the neuron's own spikes along the top", () => {
+    const first = train.querySelector("svg.ch-chart")!;
+    expect(first.querySelectorAll("line.ch-input")).toHaveLength(5);
+    expect(first.querySelectorAll("line.ch-spike")).toHaveLength(2);
+    expect(first.querySelectorAll("line.ch-level.threshold")).toHaveLength(1);
+    expect(train.querySelectorAll("svg.ch-chart")[1].querySelectorAll("line.ch-input")).toHaveLength(0); // the main plot only
   });
 });

@@ -190,6 +190,11 @@ Things that do not work, or work only partly, as of the first version. Each is v
   the Fine step larger, or the largest current and the number of currents, to look for it). Each fine current is a run of
   its own: 21 more runs of the length of each run (about 21 x 0.1 s for a simple neuron, more for the
   Hodgkin-Huxley family).
+- **One kind of spike train: Poisson at one rate**, the same rate and weight on every spike port (an inhibitory port with
+  the same weight is the mirror image). No regular or bursting trains, no rate sweep (output rate against input rate), no
+  mix of an excitatory and an inhibitory train at once. The automatic weight is a first-order estimate for a linear
+  neuron: a conductance-based neuron or one with adaptation gets the same weight and is driven more or less strongly than
+  nine tenths of the way to its threshold.
 - **The current input is guessed:** the first continuous input port, else the parameter `I_e`. A model that takes its
   current some other way (a conductance port, a spike-driven current only) gets no pulse and no f-I curve. The unit is the
   unit of that port (shown); the automatic amplitudes assume pA with `C_m` in pF, `tau_m` in ms and `V_th`, `E_L` in mV.

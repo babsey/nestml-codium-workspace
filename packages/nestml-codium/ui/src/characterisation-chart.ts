@@ -16,6 +16,7 @@ export interface ChartSpec {
   vlines?: { x: number; cls: string }[]; // a moment, like the arrival of a spike
   bands?: { from: number; to: number; cls: string }[]; // a stretch of x, like the pulse
   ticks?: number[]; // x of marks along the top, like the output spikes
+  marks?: number[]; // x of marks along the bottom, like the spikes that go in
   dots?: boolean; // a dot on each point (the f-I curve)
   xDomain?: [number, number];
   yDomain?: [number, number];
@@ -135,6 +136,10 @@ export function drawChart(spec: ChartSpec): SVGSVGElement {
   }
   for (const t of spec.ticks ?? [])
     inside.append(el("line", { class: "ch-spike", x1: sx(t), x2: sx(t), y1: plot.y, y2: plot.y + 7 }));
+  for (const m of spec.marks ?? [])
+    inside.append(
+      el("line", { class: "ch-input", x1: sx(m), x2: sx(m), y1: plot.y + plot.h - 7, y2: plot.y + plot.h }),
+    );
   svg.append(inside, ...dots);
   for (const h of spec.hlines ?? []) {
     if (h.label)

@@ -27,6 +27,7 @@ function traceCharts(
     vlines?: { x: number; cls: string }[];
     bands?: { from: number; to: number; cls: string }[];
     threshold?: boolean; // the spike threshold as a level on the main plot: for the run that makes the neuron fire
+    inputs?: number[]; // the spikes that go in, as marks along the bottom of the main plot
   },
   width: number,
 ): HTMLElement {
@@ -49,6 +50,7 @@ function traceCharts(
         hlines:
           main && extras.threshold && r.threshold != null ? [{ y: r.threshold, label: "V_th", cls: "threshold" }] : [],
         ticks: main ? trace.spikes : [],
+        marks: main ? extras.inputs : [],
         xDomain: [0, total],
         vlines: extras.vlines,
         bands: extras.bands,
@@ -67,6 +69,30 @@ export function renderSynapticResponse(r: Characterisation, width = DEFAULT_WIDT
   for (const psp of r.psp) {
     s.append(el("h4", "", `${psp.port} · weight ${formatTick(psp.weight)}`));
     s.append(traceCharts(r, psp, { vlines: [{ x: psp.at, cls: "arrival" }] }, width));
+  }
+  return s;
+}
+
+/** The response to a Poisson spike train on each spike port: the spikes that go in, and the ones the neuron answers with. */
+export function renderSpikeTrain(r: Characterisation, width = DEFAULT_WIDTH): HTMLElement {
+  const s = section("Response to a spike train");
+  if (!r.train?.length) {
+    s.append(el("p", "ch-empty", "The model has no spike input port."));
+    return s;
+  }
+  for (const run of r.train) {
+    const seconds = (run.t.length ? run.t[run.t.length - 1] : 0) / 1000;
+    const out = seconds > 0 ? run.spikes.length / seconds : 0;
+    s.append(el("h4", "", `${run.port} · ${formatTick(run.rate)} Hz · weight ${formatTick(run.weight)}`));
+    s.append(
+      el(
+        "p",
+        "ch-note",
+        `Poisson train (seed ${run.seed}): ${run.inputs.length} spikes in (marks at the bottom), ` +
+          `${run.spikes.length} out (red marks), ${formatTick(out)} Hz.`,
+      ),
+    );
+    s.append(traceCharts(r, run, { threshold: true, inputs: run.inputs }, width));
   }
   return s;
 }
@@ -183,7 +209,12 @@ export function renderResult(r: Characterisation, width = DEFAULT_WIDTH): HTMLEl
       box.append(el("p", "ch-detail", f.message));
     return [box];
   }
-  const out = [renderSynapticResponse(r, width), renderPulse(r, width), renderFiCurve(r, width)];
+  const out = [
+    renderSynapticResponse(r, width),
+    renderSpikeTrain(r, width),
+    renderPulse(r, width),
+    renderFiCurve(r, width),
+  ];
   for (const note of r.notes ?? []) out.push(el("p", "ch-note", note));
   return out;
 }

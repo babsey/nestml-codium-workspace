@@ -380,6 +380,14 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   `get_spiking_input_ports`, `emit_spike`), so `tests/test_characterise.py` tests it on a fake neuron and with real NESTML.
   Units are not in the generated objects: they are read from the `# type: mV` comments of the generated source, and the
   continuous input ports from the model text.
+- **Spike train at a rate** (`train.py`): a Poisson train of `train_rate` Hz (default 200) for `train_duration` ms (500) on each
+  spike port, from a seed (`train_seed`, 1; the ports use seed, seed + 1, ...), so the same settings give the same train. The
+  spike weight is `train_weight`, or worked out (`auto_weight`): a train of rate r has the mean depolarisation `r * w * A`,
+  with A the area under the response to one spike of weight 1 (measured by a run of its own), so the weight that takes the
+  neuron to 0.9 of the way to its threshold is `0.9 * gap / (r * A)` (a linear-neuron estimate): the neuron then fires
+  now and then, when the train bunches up. The plot has the input spikes as marks along the bottom of the membrane
+  potential and the neuron's own spikes along the top; the note counts both and gives the output rate. At most 5000
+  spikes of a train. `suite.py` runs everything for a model (it was in `experiments.py`).
 - **The experiments.** Synaptic response: one spike at 10 ms on each spike port; the weight is chosen so that the response
   peaks near 1 (in the unit of V_m) unless the Spike weight field has a value. Pulse: a current from `pulse_start` to
   `pulse_stop`; the current goes into the first continuous input port (what a `dc_generator` connects to), else into the
