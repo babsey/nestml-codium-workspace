@@ -23,7 +23,7 @@ export interface ChartSpec {
 }
 
 const NS = "http://www.w3.org/2000/svg";
-const MARGIN = { left: 52, right: 10, top: 8, bottom: 26 };
+const MARGIN = { left: 52, right: 10, top: 8, bottom: 34 };
 
 /** A value as short text: at most 4 significant digits, no trailing zeros, no exponent for ordinary sizes. */
 export function formatTick(v: number): string {
@@ -148,7 +148,7 @@ export function drawChart(spec: ChartSpec): SVGSVGElement {
       );
   }
   svg.append(
-    el("text", { class: "ch-axis", x: plot.x + plot.w / 2, y: height - 3, "text-anchor": "middle" }, spec.xLabel),
+    el("text", { class: "ch-axis", x: plot.x + plot.w / 2, y: height - 4, "text-anchor": "middle" }, spec.xLabel),
   );
   const yl = el(
     "text",

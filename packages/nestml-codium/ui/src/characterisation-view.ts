@@ -97,6 +97,50 @@ export function renderSpikeTrain(r: Characterisation, width = DEFAULT_WIDTH): HT
   return s;
 }
 
+/** The output rate against the input rate: a Poisson train of each rate on a spike port, with the weight of its train. */
+export function renderRateSweep(r: Characterisation, width = DEFAULT_WIDTH, stopped = false): HTMLElement {
+  const s = section("Output rate against input rate");
+  if (!r.sweep?.length) {
+    s.append(el("p", "ch-empty", "The model has no spike input port."));
+    return s;
+  }
+  for (const run of r.sweep) {
+    const top = run.rates[run.rates.length - 1] ?? 1;
+    const left = run.outputs.filter((x) => x === null).length;
+    s.append(el("h4", "", `${run.port} · weight ${formatTick(run.weight)}`));
+    s.append(
+      el(
+        "p",
+        `ch-note${left > 0 && !stopped ? " ch-wait" : ""}`,
+        `Poisson trains of ${run.rates.length} rates from 0 to ${formatTick(top)} Hz, each for ${formatTick(run.duration)} ms, ` +
+          `all with this weight. ` +
+          (left === 0
+            ? ""
+            : stopped
+              ? `Stopped: ${run.rates.length - left} of ${run.rates.length} rates done.`
+              : `Computing: ${run.rates.length - left} of ${run.rates.length} rates done…`),
+      ),
+    );
+    const train = r.train?.find((t) => t.port === run.port);
+    const box = el("div", "ch-charts");
+    box.append(
+      drawChart({
+        width,
+        height: tall(130, width),
+        xLabel: "input rate (Hz)",
+        yLabel: "output rate (Hz)",
+        lines: [{ points: made(run.rates, run.outputs), cls: "main" }],
+        dots: true,
+        vlines: train ? [{ x: train.rate, cls: "arrival" }] : [], // the rate of the spike train above
+        xDomain: [run.rates[0] ?? 0, top],
+        yDomain: [0, Math.max(1, ...known(run.outputs)) * 1.08],
+      }),
+    );
+    s.append(box);
+  }
+  return s;
+}
+
 export function renderPulse(r: Characterisation, width = DEFAULT_WIDTH): HTMLElement {
   const s = section("Response to pulse current injection");
   const p = r.pulse;
@@ -239,13 +283,15 @@ export function renderResult(
   }
   // with no current input the pulse and the f-I curve never come: the notes (which come after the pulse) settle it
   const settled = progress?.arrived.has("notes") && !r.current;
-  const wait = (part: string): boolean => progress !== null && !progress.arrived.has(part) && !settled;
+  const wait = (part: string, settles = false): boolean =>
+    progress !== null && !progress.arrived.has(part) && !(settles && settled);
   const stopped = progress?.stopped ?? false;
   const out = [
     wait("psp") ? waiting("Synaptic response", stopped) : renderSynapticResponse(r, width),
     wait("train") ? waiting("Response to a spike train", stopped) : renderSpikeTrain(r, width),
-    wait("pulse") ? waiting("Response to pulse current injection", stopped) : renderPulse(r, width),
-    wait("fi_plan") ? waiting("f-I curve", stopped) : renderFiCurve(r, width, stopped),
+    wait("sweep_plan") ? waiting("Output rate against input rate", stopped) : renderRateSweep(r, width, stopped),
+    wait("pulse", true) ? waiting("Response to pulse current injection", stopped) : renderPulse(r, width),
+    wait("fi_plan", true) ? waiting("f-I curve", stopped) : renderFiCurve(r, width, stopped),
   ];
   for (const note of r.notes ?? []) out.push(el("p", "ch-note", note));
   return out;

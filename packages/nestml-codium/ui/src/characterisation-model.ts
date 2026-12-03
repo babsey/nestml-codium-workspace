@@ -31,6 +31,9 @@ export const SETTINGS: { key: SettingKey; label: string; unit: string; auto: boo
   { key: "train_weight", label: "Train weight", unit: "", auto: true, step: "any" },
   { key: "train_duration", label: "Train run", unit: "ms", auto: false, step: "any" },
   { key: "train_seed", label: "Train seed", unit: "", auto: false, step: "1" },
+  { key: "sweep_points", label: "Sweep rates", unit: "", auto: false, step: "1" },
+  { key: "sweep_max", label: "Sweep top rate", unit: "Hz", auto: true, step: "any" },
+  { key: "sweep_duration", label: "Sweep run", unit: "ms", auto: false, step: "any" },
   { key: "pulse_amplitude", label: "Pulse current", unit: "pA", auto: true, step: "any" },
   { key: "pulse_start", label: "Pulse start", unit: "ms", auto: false, step: "any" },
   { key: "pulse_stop", label: "Pulse stop", unit: "ms", auto: false, step: "any" },
@@ -68,6 +71,7 @@ export function emptyResult(): Characterisation {
     findings: [],
     psp: [],
     train: [],
+    sweep: [],
     pulse: null,
     fi: null,
     notes: [],
@@ -92,6 +96,23 @@ export function applyEvent(r: Characterisation, event: CharEvent): Characterisat
     case "notes":
       r.notes = [...(r.notes ?? []), ...(data as string[])];
       break;
+    case "sweep_plan": {
+      const plan = data as { duration: number; ports: { port: string; weight: number; rates: number[] }[] };
+      r.sweep = plan.ports.map((p) => ({
+        port: p.port,
+        weight: p.weight,
+        duration: plan.duration,
+        rates: [...p.rates],
+        outputs: p.rates.map(() => null),
+      }));
+      break;
+    }
+    case "sweep_point": {
+      const point = data as { port: string; rate: number; out: number };
+      const run = r.sweep?.find((s) => s.port === point.port);
+      if (run) run.outputs[run.rates.indexOf(point.rate)] = point.out;
+      break;
+    }
     case "fi_plan": {
       const plan = data as {
         currents: number[];
@@ -121,6 +142,13 @@ export function applyEvent(r: Characterisation, event: CharEvent): Characterisat
       break; // a stage: not part of the result
   }
   return r;
+}
+
+/** How far the rate sweep is, over all the spike ports: the input rates done and all of them (null: no sweep). */
+export function sweepProgress(r: Characterisation): { done: number; total: number } | null {
+  if (!r.sweep?.length) return null;
+  const all = r.sweep.flatMap((s) => s.outputs);
+  return { done: all.filter((x) => x !== null).length, total: all.length };
 }
 
 /** How far the f-I curve is: the currents done and all of them (null: no curve). */

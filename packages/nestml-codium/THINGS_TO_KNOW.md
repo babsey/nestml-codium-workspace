@@ -388,6 +388,14 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   now and then, when the train bunches up. The plot has the input spikes as marks along the bottom of the membrane
   potential and the neuron's own spikes along the top; the note counts both and gives the output rate. At most 5000
   spikes of a train. `suite.py` runs everything for a model (it was in `experiments.py`).
+- **Rate sweep** (`train.py` `sweep_plan`, `sweep_points`): the output rate against the input rate. For each spike port,
+  `sweep_points` Poisson trains (default 11) of rates from 0 to `sweep_max` Hz (default twice `train_rate`), each for
+  `sweep_duration` ms (1000), all with the weight of that port's train, so the curve shows how the neuron answers a stronger
+  drive; each run has a seed of its own (`train_seed + 100 * (port + 1) + k`): the same settings give the same curve. It needs
+  no current input. The events are `sweep_plan` and a `sweep_point` for each rate (`sweep[i].outputs` hold `None` until done),
+  after the quick figures and before the f-I curve; the plot marks the rate of the spike train above. The output rate is the
+  spike count of the run per second, so it is noisy (a run of 1 s has about the square root of the count as its error) and
+  saturates at about 1 / (refractory period).
 - **The experiments.** Synaptic response: one spike at 10 ms on each spike port; the weight is chosen so that the response
   peaks near 1 (in the unit of V_m) unless the Spike weight field has a value. Pulse: a current from `pulse_start` to
   `pulse_stop`; the current goes into the first continuous input port (what a `dc_generator` connects to), else into the

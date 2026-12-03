@@ -11,7 +11,14 @@ from nestml_codium.model.characterise.options import DEFAULTS, parse_options
 from nestml_codium.model.characterise.runner import Characteriser
 from nestml_codium.model.characterise.store import ResultStore, result_key
 from nestml_codium.model.characterise.suite import characterise, characterise_events
-from nestml_codium.model.characterise.train import auto_weight, poisson_times, train_response, unit_area
+from nestml_codium.model.characterise.train import (
+    auto_weight,
+    poisson_times,
+    sweep_plan,
+    sweep_points,
+    train_response,
+    unit_area,
+)
 
 EXAMPLE = Path(__file__).parents[3] / "examples" / "iaf_psc_delta.nestml"
 posix_only = pytest.mark.skipif(sys.platform == "win32", reason="the fake interpreters are shell scripts")
@@ -120,14 +127,21 @@ def test_a_long_run_is_thinned_to_what_a_plot_can_show():
 
 def test_the_f_i_curve_is_zero_below_the_threshold_current_and_rises_above_it():
     cur = {"name": "I_stim", "via": "port"}
-    fi = fi_curve(model(), {**DEFAULTS, "fi_points": 9, "fi_duration": 300.0}, cur, 800.0)
+    fi = fi_curve(
+        model(),
+        {**DEFAULTS, "fi_points": 9, "fi_duration": 300.0, "sweep_points": 3, "sweep_duration": 100.0},
+        cur,
+        800.0,
+    )
     assert fi["currents"][0] == 0 and fi["currents"][-1] == 800
     assert fi["rates"][0] == 0 and fi["rates"][1] == 0  # 100 pA is below the 375 pA that this neuron needs
     assert fi["rates"] == sorted(fi["rates"]) and fi["rates"][-1] > 0
 
 
 def test_characterise_gives_the_three_experiments_with_defaults_worked_out_from_the_model():
-    r = characterise(model(), parse_options({"fi_points": 5, "fi_duration": 200.0}))
+    r = characterise(
+        model(), parse_options({"fi_points": 5, "fi_duration": 200.0, "sweep_points": 3, "sweep_duration": 100.0})
+    )
     assert r["primary"] == "V_m" and r["threshold"] == -55.0 and r["spike_ports"] == ["spikes"]
     assert r["current"] == {"name": "I_stim", "unit": "pA", "via": "port"}
     assert [v["name"] for v in r["variables"]] == ["V_m", "refr_t"]
@@ -140,7 +154,10 @@ def test_characterise_gives_the_three_experiments_with_defaults_worked_out_from_
 
 
 def test_a_weight_that_is_given_is_used_as_it_is():
-    r = characterise(model(), parse_options({"weight": 7.0, "fi_points": 2, "fi_duration": 50.0}))
+    r = characterise(
+        model(),
+        parse_options({"weight": 7.0, "fi_points": 2, "fi_duration": 50.0, "sweep_points": 3, "sweep_duration": 100.0}),
+    )
     assert r["psp"][0]["weight"] == 7.0
 
 
@@ -162,7 +179,10 @@ def test_the_parameter_i_e_is_the_current_when_there_is_no_continuous_port():
             super().__init__(dt)
             self.B_ = SimpleNamespace()
 
-    r = characterise(Model(make=OnlyIe, name="n"), parse_options({"fi_points": 2, "fi_duration": 50.0}))
+    r = characterise(
+        Model(make=OnlyIe, name="n"),
+        parse_options({"fi_points": 2, "fi_duration": 50.0, "sweep_points": 3, "sweep_duration": 100.0}),
+    )
     assert r["current"] == {"name": "I_e", "unit": "pA", "via": "parameter"} and r["fi"]["currents"][-1] > 0
 
 
@@ -286,7 +306,7 @@ SYNAPSE = (
 @pytest.fixture(scope="module")
 def characterised():
     runner = Characteriser(sys.executable)
-    options = {"fi_points": 6, "fi_duration": 200.0}
+    options = {"fi_points": 6, "fi_duration": 200.0, "sweep_points": 3, "sweep_duration": 100.0}
     return runner, options, runner.run(EXAMPLE.read_text(encoding="utf-8"), options)
 
 
@@ -329,7 +349,9 @@ def test_a_model_with_a_unit_error_is_reported_as_the_models_fault():
 
 
 def test_a_conductance_based_neuron_is_characterised_too():
-    r = Characteriser(sys.executable).run(COND, {"fi_points": 4, "fi_duration": 200.0})
+    r = Characteriser(sys.executable).run(
+        COND, {"fi_points": 4, "fi_duration": 200.0, "sweep_points": 3, "sweep_duration": 100.0}
+    )
     assert r["verdict"] == "ok", r["detail"]
     assert [v["name"] for v in r["variables"]] == ["V_m", "refr_t"]  # the solver's g_exc__X__exc_spikes is not shown
     assert {v["name"]: v["unit"] for v in r["variables"]}["V_m"] == "mV"
@@ -407,7 +429,7 @@ def test_a_result_that_cannot_be_written_does_not_fail_the_run(tmp_path):
 
 def test_a_result_is_kept_in_a_file_and_found_again_by_another_server_without_running_anything(tmp_path):
     code = EXAMPLE.read_text(encoding="utf-8")
-    options = {"fi_points": 3, "fi_duration": 100.0}
+    options = {"fi_points": 3, "fi_duration": 100.0, "sweep_points": 3, "sweep_duration": 100.0}
     first = Characteriser(sys.executable, store=ResultStore(tmp_path)).run(code, options)
     assert first["verdict"] == "ok" and first["cached"] is False
     # a new server: no memory of it, and no Python to run anything with, so only the file can answer
@@ -435,7 +457,9 @@ def test_a_failed_run_is_not_stored(tmp_path):
 
 
 def test_the_f_i_curve_has_a_fine_segment_of_small_steps_around_the_current_at_which_the_neuron_starts_to_fire():
-    opts = parse_options({"fi_points": 5, "fi_duration": 300.0})  # 10 below, the onset, 10 above: 1 pA apart
+    opts = parse_options(
+        {"fi_points": 5, "fi_duration": 300.0, "sweep_points": 3, "sweep_duration": 100.0}
+    )  # 10 below, the onset, 10 above: 1 pA apart
     cur = {"name": "I_stim", "via": "port"}
     fi = fi_curve(model(), opts, cur, 750.0, onset=375.0)
     fine = fi["fine"]
@@ -455,7 +479,7 @@ def test_the_f_i_curve_has_a_fine_segment_of_small_steps_around_the_current_at_w
 
 def test_the_step_and_the_number_below_and_above_are_settings_and_zero_and_zero_leaves_the_segment_out():
     cur = {"name": "I_stim", "via": "port"}
-    base = {"fi_points": 3, "fi_duration": 100.0}
+    base = {"fi_points": 3, "fi_duration": 100.0, "sweep_points": 3, "sweep_duration": 100.0}
     opts = parse_options({**base, "fi_fine_before": 2, "fi_fine_after": 3, "fi_fine_step": 0.5})
     fi = fi_curve(model(), opts, cur, 750.0, onset=375.0)
     assert fi["fine"]["currents"] == [374.0, 374.5, 375.0, 375.5, 376.0, 376.5]
@@ -467,7 +491,9 @@ def test_the_step_and_the_number_below_and_above_are_settings_and_zero_and_zero_
 
 def test_the_fine_segment_does_not_go_below_zero_current():
     cur = {"name": "I_stim", "via": "port"}
-    opts = parse_options({"fi_points": 2, "fi_duration": 50.0, "fi_fine_step": 2.0})
+    opts = parse_options(
+        {"fi_points": 2, "fi_duration": 50.0, "sweep_points": 3, "sweep_duration": 100.0, "fi_fine_step": 2.0}
+    )
     fi = fi_curve(model(), opts, cur, 100.0, onset=5.0)
     assert fi["fine"]["currents"][0] == 1.0 and min(fi["currents"]) == 0.0  # 5 - 2*4 would be -3, -1: left out
 
@@ -560,7 +586,9 @@ def test_the_settings_of_the_train_are_checked_and_the_weight_may_be_left_to_the
 
 
 def test_the_characterisation_has_a_train_for_each_spike_port_and_none_without_one():
-    r = characterise(model(), parse_options({"fi_points": 2, "fi_duration": 50.0}))
+    r = characterise(
+        model(), parse_options({"fi_points": 2, "fi_duration": 50.0, "sweep_points": 3, "sweep_duration": 100.0})
+    )
     assert [t["port"] for t in r["train"]] == ["spikes"]
 
     class NoPort(Leaky):
@@ -568,7 +596,11 @@ def test_the_characterisation_has_a_train_for_each_spike_port_and_none_without_o
             return []
 
     assert (
-        characterise(Model(make=NoPort, name="n"), parse_options({"fi_points": 2, "fi_duration": 50.0}))["train"] == []
+        characterise(
+            Model(make=NoPort, name="n"),
+            parse_options({"fi_points": 2, "fi_duration": 50.0, "sweep_points": 3, "sweep_duration": 100.0}),
+        )["train"]
+        == []
     )
 
 
@@ -576,18 +608,32 @@ def test_the_characterisation_has_a_train_for_each_spike_port_and_none_without_o
 
 
 def test_the_parts_come_in_order_and_the_slow_f_i_curve_comes_last_a_point_at_a_time():
-    opts = parse_options({"fi_points": 3, "fi_duration": 100.0, "fi_fine_before": 1, "fi_fine_after": 1})
+    opts = parse_options(
+        {
+            "fi_points": 3,
+            "fi_duration": 100.0,
+            "sweep_points": 3,
+            "sweep_duration": 100.0,
+            "fi_fine_before": 1,
+            "fi_fine_after": 1,
+        }
+    )
     events = list(characterise_events(model(), opts))
     parts = [e["part"] for e in events]
-    assert parts[:5] == ["meta", "psp", "train", "pulse", "notes"]  # everything but the f-I curve first
-    assert parts[5] == "fi_plan" and set(parts[6:]) == {"fi_point"}
-    plan = events[5]["data"]
-    assert len(parts[6:]) == len(plan["currents"]) and plan["fine"]["currents"] == [374.0, 375.0, 376.0]
-    assert [e["data"]["current"] for e in events[6:]] == plan["currents"]  # one point for each current, in order
+    assert parts[:5] == ["meta", "psp", "train", "pulse", "notes"]  # the quick figures first
+    assert parts[5] == "sweep_plan"  # then the rate sweep, a point for each input rate and spike port
+    swept = parts.index("fi_plan")
+    assert set(parts[6:swept]) == {"sweep_point"} and len(parts[6:swept]) == len(events[5]["data"]["ports"][0]["rates"])
+    assert set(parts[swept + 1 :]) == {"fi_point"}  # the f-I curve last, a point at a time
+    plan = events[swept]["data"]
+    assert len(parts[swept + 1 :]) == len(plan["currents"]) and plan["fine"]["currents"] == [374.0, 375.0, 376.0]
+    assert [e["data"]["current"] for e in events[swept + 1 :]] == plan[
+        "currents"
+    ]  # one point for each current, in order
 
 
 def test_adding_up_the_events_gives_the_result_and_a_current_not_done_yet_has_no_rate():
-    opts = parse_options({"fi_points": 3, "fi_duration": 100.0})
+    opts = parse_options({"fi_points": 3, "fi_duration": 100.0, "sweep_points": 3, "sweep_duration": 100.0})
     result = fresh()
     seen = []
     for event in characterise_events(model(), opts):
@@ -623,14 +669,15 @@ def test_a_model_without_a_current_input_has_no_f_i_events_at_all():
             del self.P_.I_e
 
     parts = [e["part"] for e in characterise_events(Model(make=NoCurrent, name="n"), parse_options({}))]
-    assert parts == ["meta", "psp", "train", "notes"]
+    assert parts[:4] == ["meta", "psp", "train", "notes"] and "pulse" not in parts and "fi_plan" not in parts
+    assert parts[4] == "sweep_plan"  # a sweep needs no current: only spike input
 
 
 @pytest.fixture(scope="module")
 def streamed():
     runner = Characteriser(sys.executable)
     code = EXAMPLE.read_text(encoding="utf-8")
-    options = {"fi_points": 3, "fi_duration": 100.0}
+    options = {"fi_points": 3, "fi_duration": 100.0, "sweep_points": 3, "sweep_duration": 100.0}
     return runner, code, options, list(runner.stream(code, options))
 
 
@@ -641,8 +688,8 @@ def test_the_real_worker_tells_what_it_is_doing_and_sends_the_quick_figures_befo
         "generating",
         "simulating",
     ]
-    assert parts.index("psp") < parts.index("train") < parts.index("pulse") < parts.index("fi_plan")
-    assert parts.index("fi_plan") < parts.index("fi_point") and parts[-1] == "meta"  # the time it took comes last
+    assert parts.index("psp") < parts.index("train") < parts.index("pulse") < parts.index("sweep_plan")
+    assert parts.index("sweep_point") < parts.index("fi_plan") < parts.index("fi_point") and parts[-1] == "meta"
     assert events[-1]["data"]["cached"] is False
 
 
@@ -659,7 +706,14 @@ def test_a_finished_stream_is_kept_and_the_next_one_is_a_single_full_event(strea
 def test_closing_the_stream_stops_the_worker_and_keeps_nothing(tmp_path):
     runner = Characteriser(sys.executable, store=ResultStore(tmp_path))
     code = EXAMPLE.read_text(encoding="utf-8")
-    options = {"fi_points": 41, "fi_duration": 2000.0, "fi_fine_before": 0, "fi_fine_after": 0}
+    options = {
+        "fi_points": 41,
+        "fi_duration": 2000.0,
+        "sweep_points": 3,
+        "sweep_duration": 100.0,
+        "fi_fine_before": 0,
+        "fi_fine_after": 0,
+    }
     stream = runner.stream(code, options)
     for event in stream:
         if event["part"] == "fi_point":
@@ -754,3 +808,59 @@ def test_a_run_that_is_cancelled_before_it_starts_starts_nothing(tmp_path):
     stream = runner.stream("model m:\n")
     stream.cancel()
     assert list(stream) == []
+
+
+# -- the rate sweep: output rate against input rate ---------------------------------------------------------
+
+
+def test_the_sweep_goes_from_zero_to_twice_the_rate_of_the_train_by_default_with_the_weight_of_the_train():
+    train = [{"port": "exc", "weight": 7.0}, {"port": "inh", "weight": 3.0}]
+    plan = sweep_plan(parse_options({"train_rate": 150.0, "sweep_points": 4, "sweep_duration": 400.0}), train)
+    assert plan["duration"] == 400.0
+    assert [p["rates"] for p in plan["ports"]] == [[0.0, 100.0, 200.0, 300.0]] * 2
+    assert [(p["port"], p["weight"]) for p in plan["ports"]] == [("exc", 7.0), ("inh", 3.0)]
+    top = sweep_plan(parse_options({"sweep_max": 50.0, "sweep_points": 3}), train)
+    assert top["ports"][0]["rates"] == [0.0, 25.0, 50.0]
+
+
+def test_the_sweep_answers_with_more_spikes_for_a_higher_input_rate_and_is_the_same_every_time():
+    opts = parse_options({"train_rate": 200.0, "sweep_points": 5, "sweep_duration": 500.0})
+    names = ["V_m", "refr_t"]
+    train = train_response(model(), opts, "V_m", names, ["spikes"], -55.0)
+    plan = sweep_plan(opts, train)
+    points = list(sweep_points(model(), opts, plan))
+    assert [p["rate"] for p in points] == plan["ports"][0]["rates"] and {p["port"] for p in points} == {"spikes"}
+    outs = [p["out"] for p in points]
+    assert outs[0] == 0 and outs[-1] > 0 and outs == sorted(outs)
+    assert list(sweep_points(model(), opts, plan)) == points  # the seeds are fixed: the same curve
+
+
+def test_the_sweep_events_add_up_to_a_curve_for_each_port_and_a_rate_not_done_has_no_output():
+    result = fresh()
+    plan = {
+        "duration": 500.0,
+        "ports": [
+            {"port": "a", "weight": 2.0, "rates": [0.0, 50.0]},
+            {"port": "b", "weight": 1.0, "rates": [0.0, 50.0]},
+        ],
+    }
+    merge(result, {"part": "sweep_plan", "data": plan})
+    assert result["sweep"][1] == {
+        "port": "b",
+        "weight": 1.0,
+        "duration": 500.0,
+        "rates": [0.0, 50.0],
+        "outputs": [None, None],
+    }
+    merge(result, {"part": "sweep_point", "data": {"port": "b", "rate": 50.0, "out": 12.0}})
+    assert result["sweep"][1]["outputs"] == [None, 12.0] and result["sweep"][0]["outputs"] == [None, None]
+
+
+def test_the_settings_of_the_sweep_are_checked():
+    assert (
+        parse_options({"sweep_max": None})["sweep_max"] is None
+        and parse_options({"sweep_points": 5.0})["sweep_points"] == 5
+    )
+    for bad in ({"sweep_points": 1}, {"sweep_points": 42}, {"sweep_max": 0}, {"sweep_duration": 50}):
+        with pytest.raises(ValueError):
+            parse_options(bad)

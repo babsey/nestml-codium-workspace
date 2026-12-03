@@ -9,10 +9,11 @@ import {
   fiProgress,
   plotVariables,
   readSettings,
+  sweepProgress,
   unitOf,
   withUnit,
 } from "../src/characterisation-model";
-import { renderResult } from "../src/characterisation-view";
+import { renderRateSweep, renderResult } from "../src/characterisation-view";
 
 describe("formatTick", () => {
   it("is short and plain for ordinary sizes", () => {
@@ -165,6 +166,7 @@ const RESULT: Characterisation = {
       spikes: [44, 91],
     },
   ],
+  sweep: [{ port: "spikes", weight: 6.7, duration: 1000, rates: [0, 200, 400], outputs: [0, 20, 80] }],
   pulse: {
     amplitude: 560,
     start: 50,
@@ -231,21 +233,23 @@ describe("renderResult", () => {
     expect(parts.map((p) => p.querySelector("h3")?.textContent)).toEqual([
       "Synaptic response",
       "Response to a spike train",
+      "Output rate against input rate",
       "Response to pulse current injection",
       "f-I curve",
     ]);
     expect(parts[0].querySelectorAll("svg").length).toBeGreaterThanOrEqual(2); // V_m and refr_t
-    expect(parts[2].querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(3); // V_m, refr_t, the current
-    expect(parts[3].querySelectorAll("svg.ch-chart")).toHaveLength(2); // the whole curve and the zoom on the onset
-    expect(parts[3].querySelectorAll("circle")).toHaveLength(5 + 3); // a dot for each current of the curve, then of the zoom
-    expect(parts[3].textContent).toContain("Near the rheobase: 3 currents, 1 pA apart, from 375 to 377 pA");
+    expect(parts[3].querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(3); // V_m, refr_t, the current
+    expect(parts[4].querySelectorAll("svg.ch-chart")).toHaveLength(2); // the whole curve and the zoom on the onset
+    expect(parts[4].querySelectorAll("circle")).toHaveLength(5 + 3); // a dot for each current of the curve, then of the zoom
+    expect(parts[4].textContent).toContain("Near the rheobase: 3 currents, 1 pA apart, from 375 to 377 pA");
     expect(parts[0].querySelectorAll("line.ch-level")).toHaveLength(0); // the threshold is for the run that fires
-    expect(parts[2].querySelectorAll("line.ch-level.threshold")).toHaveLength(1);
-    expect(parts[2].querySelectorAll("line.ch-spike")).toHaveLength(2); // the output spikes of the pulse run
+    expect(parts[3].querySelectorAll("line.ch-level.threshold")).toHaveLength(1);
+    expect(parts[3].querySelectorAll("line.ch-spike")).toHaveLength(2); // the output spikes of the pulse run
   });
   it("says why there is no figure when the model has no spike port or no current input", () => {
-    const parts = renderResult({ ...RESULT, psp: [], train: [], pulse: null, fi: null, current: null });
+    const parts = renderResult({ ...RESULT, psp: [], train: [], sweep: [], pulse: null, fi: null, current: null });
     expect(parts.map((p) => p.querySelector(".ch-empty")?.textContent)).toEqual([
+      "The model has no spike input port.",
       "The model has no spike input port.",
       "The model has no spike input port.",
       "The model has no current input, so a current cannot be injected.",
@@ -269,7 +273,7 @@ describe("renderResult", () => {
 describe("the f-I curve without a fine segment", () => {
   it("is one chart", () => {
     const fi = { ...RESULT.fi!, fine: null };
-    const [, , , curve] = renderResult({ ...RESULT, fi });
+    const [, , , , curve] = renderResult({ ...RESULT, fi });
     expect(curve.querySelectorAll("svg.ch-chart")).toHaveLength(1);
     expect(curve.textContent).not.toContain("Near the rheobase");
   });
@@ -349,6 +353,7 @@ describe("a result that is still coming", () => {
     expect(sections.map((s) => s.querySelector("h3")?.textContent)).toEqual([
       "Synaptic response",
       "Response to a spike train",
+      "Output rate against input rate",
       "Response to pulse current injection",
       "f-I curve",
     ]);
@@ -359,7 +364,7 @@ describe("a result that is still coming", () => {
     }
   });
   it("says that a section was not made when the run was stopped", () => {
-    expect(some([], true)[3].querySelector(".ch-wait")?.textContent).toBe("Not made: the run was stopped.");
+    expect(some([], true)[4].querySelector(".ch-wait")?.textContent).toBe("Not made: the run was stopped.");
   });
   it("draws the f-I curve with the points it has, over the whole axis, and counts the currents done", () => {
     const r = emptyResult();
@@ -367,11 +372,11 @@ describe("a result that is still coming", () => {
     applyEvent(r, { part: "fi_plan", data: { currents: [0, 100, 200, 300], duration: 500, fine: null } });
     applyEvent(r, { part: "fi_point", data: { current: 0, rate: 0 } });
     applyEvent(r, { part: "fi_point", data: { current: 100, rate: 30 } });
-    const arrived = new Set(["meta", "psp", "train", "pulse", "notes", "fi_plan"]);
-    const curve = renderResult(r, 460, { arrived, stopped: false })[3];
+    const arrived = new Set(["meta", "psp", "train", "sweep_plan", "pulse", "notes", "fi_plan"]);
+    const curve = renderResult(r, 460, { arrived, stopped: false })[4];
     expect(curve.querySelectorAll("circle.ch-dot")).toHaveLength(2); // only the currents that are done
     expect(curve.querySelector(".ch-wait")?.textContent).toBe("Computing: 2 of 4 currents done…");
-    const stopped = renderResult(r, 460, { arrived, stopped: true })[3];
+    const stopped = renderResult(r, 460, { arrived, stopped: true })[4];
     expect(stopped.textContent).toContain("Stopped: 2 of 4 currents done.");
     expect(stopped.querySelector(".ch-wait")).toBeNull();
   });
@@ -379,8 +384,65 @@ describe("a result that is still coming", () => {
     const r = emptyResult();
     applyEvent(r, { part: "meta", data: { primary: "V_m", variables: RESULT.variables, current: null } });
     const sections = renderResult(r, 460, { arrived: new Set(["meta", "psp", "train", "notes"]), stopped: false });
-    expect(sections[2].querySelector(".ch-wait")).toBeNull();
-    expect(sections[2].querySelector(".ch-empty")?.textContent).toContain("no current input");
+    expect(sections[2].querySelector(".ch-wait")?.textContent).toBe("Computing…"); // the sweep needs no current: it comes
     expect(sections[3].querySelector(".ch-wait")).toBeNull();
+    expect(sections[3].querySelector(".ch-empty")?.textContent).toContain("no current input");
+    expect(sections[4].querySelector(".ch-wait")).toBeNull();
+  });
+});
+
+describe("applyEvent and the rate sweep", () => {
+  const plan = {
+    duration: 1000,
+    ports: [
+      { port: "exc", weight: 5, rates: [0, 100, 200] },
+      { port: "inh", weight: 2, rates: [0, 100, 200] },
+    ],
+  };
+  it("makes a curve for each port, a point at a time, and counts the rates done", () => {
+    const r = emptyResult();
+    expect(sweepProgress(r)).toBeNull();
+    applyEvent(r, { part: "sweep_plan", data: plan });
+    expect(r.sweep).toHaveLength(2);
+    expect(r.sweep![1]).toEqual({
+      port: "inh",
+      weight: 2,
+      duration: 1000,
+      rates: [0, 100, 200],
+      outputs: [null, null, null],
+    });
+    expect(sweepProgress(r)).toEqual({ done: 0, total: 6 });
+    applyEvent(r, { part: "sweep_point", data: { port: "inh", rate: 100, out: 12 } });
+    expect(r.sweep![1].outputs).toEqual([null, 12, null]);
+    expect(r.sweep![0].outputs).toEqual([null, null, null]);
+    expect(sweepProgress(r)).toEqual({ done: 1, total: 6 });
+  });
+  it("is drawn with the points it has, over the whole axis, with the rate of the train marked", () => {
+    const r = { ...emptyResult(), train: RESULT.train };
+    applyEvent(r, {
+      part: "sweep_plan",
+      data: { duration: 1000, ports: [{ port: "spikes", weight: 6.7, rates: [0, 200, 400] }] },
+    });
+    applyEvent(r, { part: "sweep_point", data: { port: "spikes", rate: 0, out: 0 } });
+    applyEvent(r, { part: "sweep_point", data: { port: "spikes", rate: 200, out: 42 } });
+    const section = renderRateSweep(r, 460);
+    expect(section.querySelector("h3")?.textContent).toBe("Output rate against input rate");
+    expect(section.querySelector("h4")?.textContent).toBe("spikes · weight 6.7");
+    expect(section.querySelectorAll("circle.ch-dot")).toHaveLength(2); // the rates that are done
+    expect(section.querySelector(".ch-wait")?.textContent).toContain("Computing: 2 of 3 rates done…");
+    expect(section.querySelectorAll("line.ch-moment.arrival")).toHaveLength(1); // the rate of the spike train
+    expect(renderRateSweep(r, 460, true).textContent).toContain("Stopped: 2 of 3 rates done.");
+    applyEvent(r, { part: "sweep_point", data: { port: "spikes", rate: 400, out: 100 } });
+    const done = renderRateSweep(r, 460);
+    expect(done.querySelectorAll("circle.ch-dot")).toHaveLength(3);
+    expect(done.querySelector(".ch-wait")).toBeNull();
+    expect(done.textContent).toContain(
+      "Poisson trains of 3 rates from 0 to 400 Hz, each for 1000 ms, all with this weight.",
+    );
+  });
+  it("says there is no spike port when the model has none", () => {
+    expect(renderRateSweep({ ...emptyResult(), sweep: [] }).querySelector(".ch-empty")?.textContent).toBe(
+      "The model has no spike input port.",
+    );
   });
 });

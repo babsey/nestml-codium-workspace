@@ -3,7 +3,7 @@
 // text it ran for is remembered so the tab can say when the model has changed since.
 
 import type { CharEvent, CharOptions, Characterisation } from "./api";
-import { applyEvent, emptyResult, fiProgress, readSettings, SETTINGS } from "./characterisation-model";
+import { applyEvent, emptyResult, fiProgress, readSettings, SETTINGS, sweepProgress } from "./characterisation-model";
 import { DEFAULT_WIDTH, renderResult } from "./characterisation-view";
 import { el } from "./dom";
 
@@ -216,6 +216,10 @@ export class CharacterisationPanel {
           applyEvent(partial, event);
           this.arrived?.add(event.part);
           const fi = fiProgress(partial);
+          const sweep = sweepProgress(partial);
+          if (event.part === "sweep_point" && sweep) {
+            this.status.textContent = `Rate sweep: ${sweep.done} of ${sweep.total} rates…`;
+          }
           if (event.part === "fi_point" && fi)
             this.status.textContent = `f-I curve: ${fi.done} of ${fi.total} currents…`;
           this.soon();
@@ -250,6 +254,7 @@ export class CharacterisationPanel {
       train_weight: r.train?.[0]?.weight,
       pulse_amplitude: r.pulse?.amplitude,
       fi_max: r.fi ? r.fi.currents[r.fi.currents.length - 1] : undefined,
+      sweep_max: r.sweep?.[0]?.rates[r.sweep[0].rates.length - 1],
     };
     for (const [key, field] of this.fields) {
       if (key in worked) field.placeholder = worked[key] == null ? "auto" : `auto: ${worked[key]}`;

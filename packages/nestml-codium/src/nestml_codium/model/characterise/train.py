@@ -10,6 +10,7 @@ first-order estimate (a linear neuron): a conductance-based neuron gets the same
 from __future__ import annotations
 
 import random
+from collections.abc import Iterator
 
 from nestml_codium.model.characterise.experiments import Model, read_state, simulate
 
@@ -78,3 +79,31 @@ def train_response(
             }
         )
     return out
+
+
+def sweep_plan(opts: dict, train: list[dict]) -> dict:
+    """The input rates of the sweep, for each spike port, with the weight the train of that port was given."""
+    top = opts["sweep_max"]
+    top = 2.0 * float(opts["train_rate"]) if top is None else float(top)
+    n = int(opts["sweep_points"])
+    rates = [float(f"{top * k / (n - 1):.6g}") for k in range(n)]
+    return {
+        "duration": float(opts["sweep_duration"]),
+        "ports": [{"port": t["port"], "weight": t["weight"], "rates": rates} for t in train],
+    }
+
+
+def sweep_points(model: Model, opts: dict, plan: dict) -> Iterator[dict]:
+    """The output rate for each input rate, one after the other (a generator: the curve can grow on the screen).
+
+    The weight is the same all along (that of the train), so the curve shows how the neuron answers a stronger drive;
+    each run is a Poisson train of its own (seeds of their own, so the same settings give the same curve)."""
+    step = float(opts["step"])
+    duration = float(plan["duration"])
+    for i, port in enumerate(plan["ports"]):
+        for k, rate in enumerate(port["rates"]):
+            seed = int(opts["train_seed"]) + 100 * (i + 1) + k
+            times = poisson_times(rate, duration, seed)
+            spikes = [(t, float(port["weight"]), port["port"]) for t in times]
+            trace = simulate(model, step, duration, spikes=spikes, record=[])
+            yield {"port": port["port"], "rate": rate, "out": float(f"{len(trace.spikes) / (duration / 1000.0):.6g}")}

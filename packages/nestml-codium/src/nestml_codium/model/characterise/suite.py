@@ -19,7 +19,7 @@ from nestml_codium.model.characterise.experiments import (
     state_names,
     synaptic_response,
 )
-from nestml_codium.model.characterise.train import train_response
+from nestml_codium.model.characterise.train import sweep_plan, sweep_points, train_response
 
 
 def characterise_events(model: Model, opts: dict) -> Iterator[dict[str, Any]]:
@@ -52,20 +52,25 @@ def characterise_events(model: Model, opts: dict) -> Iterator[dict[str, Any]]:
         },
     }
     yield {"part": "psp", "data": synaptic_response(model, opts, primary, names, ports)}
-    yield {"part": "train", "data": train_response(model, opts, primary, names, ports, params.get("V_th"))}
+    train = train_response(model, opts, primary, names, ports, params.get("V_th"))
+    yield {"part": "train", "data": train}
+    if current is not None:
+        default_pulse = _nice(1.5 * estimate) if estimate else 500.0
+        yield {"part": "pulse", "data": pulse_response(model, opts, names, current, default_pulse)}
+        if estimate is None and int(opts["fi_fine_before"]) + int(opts["fi_fine_after"]) > 0:
+            notes.append("The current at which the neuron starts to fire is not known: no fine steps near it.")
+    yield {"part": "notes", "data": notes}  # the pulse and the f-I curve will not come, when there is no current
+    plan = sweep_plan(opts, train)  # the same weights as the trains; the output rate for each input rate
+    yield {"part": "sweep_plan", "data": plan}
+    for point in sweep_points(model, opts, plan):
+        yield {"part": "sweep_point", "data": point}
     if current is None:
-        yield {"part": "notes", "data": notes}
         return
-    default_pulse = _nice(1.5 * estimate) if estimate else 500.0
-    yield {"part": "pulse", "data": pulse_response(model, opts, names, current, default_pulse)}
-    if estimate is None and int(opts["fi_fine_before"]) + int(opts["fi_fine_after"]) > 0:
-        notes.append("The current at which the neuron starts to fire is not known: no fine steps near it.")
-    yield {"part": "notes", "data": notes}
     amplitudes, fine = fi_plan(opts, _nice(2.0 * estimate) if estimate else 1000.0, estimate)
-    plan: dict[str, Any] = {"currents": amplitudes, "duration": float(opts["fi_duration"]), "fine": None}
+    curve: dict[str, Any] = {"currents": amplitudes, "duration": float(opts["fi_duration"]), "fine": None}
     if fine:
-        plan["fine"] = {"onset": estimate, "step": float(opts["fi_fine_step"]), "currents": fine}
-    yield {"part": "fi_plan", "data": plan}
+        curve["fine"] = {"onset": estimate, "step": float(opts["fi_fine_step"]), "currents": fine}
+    yield {"part": "fi_plan", "data": curve}
     for amplitude, rate in fi_points(model, opts, current, amplitudes):
         yield {"part": "fi_point", "data": {"current": amplitude, "rate": rate}}
 
