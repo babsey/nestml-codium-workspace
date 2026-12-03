@@ -77,14 +77,19 @@ export interface Characterisation {
   pulse?: (CharTrace & { amplitude: number; start: number; stop: number }) | null;
   fi?: {
     currents: number[]; // the whole curve, in order
-    rates: number[];
+    rates: (number | null)[]; // null: not made yet (the curve is sent a point at a time)
     duration: number;
     /** The small steps right after the current at which the neuron starts to fire, on their own (null: none). */
-    fine: { onset: number | null; step: number; currents: number[]; rates: number[] } | null;
+    fine: { onset: number | null; step: number; currents: number[]; rates: (number | null)[] } | null;
   } | null;
   notes?: string[];
   duration_s: number;
   cached: boolean;
+}
+/** One part of a characterisation, sent as soon as it is made (`stage` tells what is going on and is not part of it). */
+export interface CharEvent {
+  part: string;
+  data?: unknown;
 }
 export interface NestmlEnvironment {
   version: string | null;
@@ -125,6 +130,13 @@ export interface Backend {
   generation(code: string): Promise<GenerationReport>;
   /** The synaptic response, the pulse response and the f-I curve of the model (seconds: it generates and runs code). */
   characterisation(code: string, options: Partial<CharOptions>): Promise<Characterisation>;
+  /** The parts of a characterisation as they are made (the f-I curve last, a point at a time); stops when *signal* aborts. */
+  characterisationStream(
+    code: string,
+    options: Partial<CharOptions>,
+    onEvent: (event: CharEvent) => void,
+    signal: AbortSignal,
+  ): Promise<void>;
   /** The result of an earlier run of this text with these settings (kept in files on the server), or null: no run starts. */
   characterisationStored(code: string, options: Partial<CharOptions>): Promise<Characterisation | null>;
   /** Save as the next version; with *overwriteHash* rewrite the newest version (the file must still hash to it). */
@@ -182,6 +194,45 @@ export class HttpBackend implements Backend {
   }
   check(code: string) {
     return this.call<Finding[]>("/api/check", { code });
+  }
+  async characterisationStream(
+    code: string,
+    options: Partial<CharOptions>,
+    onEvent: (event: CharEvent) => void,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const path = "/api/characterisation/stream";
+    const res = await fetch(path, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ code, options }),
+      signal,
+    });
+    if (!res.ok || !res.body) {
+      let message = `${path} answered HTTP ${res.status}`;
+      try {
+        message = (await res.json()).message ?? message; // our envelope: the reason (a bad setting)
+      } catch {
+        if (res.status === 404) message += " (the server may be outdated: restart nestml-codium)";
+      }
+      throw new ApiError(res.status, "http", message);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let pending = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      pending += decoder.decode(value, { stream: !done });
+      const lines = pending.split("\n");
+      pending = lines.pop() ?? ""; // the last piece may be half a line
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const env = JSON.parse(line);
+        if (!env.ok) throw new ApiError(res.status, env.kind, env.message);
+        onEvent(env.data as CharEvent);
+      }
+      if (done) return;
+    }
   }
   characterisationStored(code: string, options: Partial<CharOptions>) {
     return this.call<Characterisation | null>("/api/characterisation/stored", { code, options });

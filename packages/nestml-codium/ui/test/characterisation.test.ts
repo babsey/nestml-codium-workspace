@@ -2,7 +2,16 @@
 import { describe, expect, it } from "vitest";
 import type { Characterisation } from "../src/api";
 import { drawChart, extent, formatTick, niceTicks } from "../src/characterisation-chart";
-import { MAX_EXTRA_PLOTS, plotVariables, readSettings, unitOf, withUnit } from "../src/characterisation-model";
+import {
+  MAX_EXTRA_PLOTS,
+  applyEvent,
+  emptyResult,
+  fiProgress,
+  plotVariables,
+  readSettings,
+  unitOf,
+  withUnit,
+} from "../src/characterisation-model";
 import { renderResult } from "../src/characterisation-view";
 
 describe("formatTick", () => {
@@ -281,5 +290,97 @@ describe("the spike train section", () => {
     expect(first.querySelectorAll("line.ch-spike")).toHaveLength(2);
     expect(first.querySelectorAll("line.ch-level.threshold")).toHaveLength(1);
     expect(train.querySelectorAll("svg.ch-chart")[1].querySelectorAll("line.ch-input")).toHaveLength(0); // the main plot only
+  });
+});
+
+describe("applyEvent: the parts add up to the result", () => {
+  const plan = { currents: [0, 100, 200], duration: 500, fine: { onset: 100, step: 1, currents: [100] } };
+  it("takes the facts, the figures and the notes as they come, and ignores a stage", () => {
+    const r = emptyResult();
+    applyEvent(r, { part: "stage", data: "generating" });
+    expect(r).toEqual(emptyResult());
+    applyEvent(r, { part: "meta", data: { model: "m", primary: "V_m", threshold: -55 } });
+    applyEvent(r, { part: "psp", data: RESULT.psp });
+    applyEvent(r, { part: "train", data: RESULT.train });
+    applyEvent(r, { part: "pulse", data: RESULT.pulse });
+    applyEvent(r, { part: "notes", data: ["a"] });
+    applyEvent(r, { part: "notes", data: ["b"] });
+    expect(r).toMatchObject({ model: "m", primary: "V_m", threshold: -55, notes: ["a", "b"] });
+    expect(r.psp).toBe(RESULT.psp);
+    expect(r.pulse).toBe(RESULT.pulse);
+  });
+  it("makes the f-I curve a point at a time: a current that is not done has no rate", () => {
+    const r = emptyResult();
+    applyEvent(r, { part: "fi_plan", data: plan });
+    expect(r.fi).toMatchObject({ currents: [0, 100, 200], rates: [null, null, null], duration: 500 });
+    expect(r.fi!.fine!.rates).toEqual([null]);
+    expect(fiProgress(r)).toEqual({ done: 0, total: 3 });
+    applyEvent(r, { part: "fi_point", data: { current: 100, rate: 16 } });
+    expect(r.fi!.rates).toEqual([null, 16, null]);
+    expect(r.fi!.fine!.rates).toEqual([16]); // the segment follows the curve
+    expect(fiProgress(r)).toEqual({ done: 1, total: 3 });
+    applyEvent(r, { part: "fi_point", data: { current: 0, rate: 0 } });
+    applyEvent(r, { part: "fi_point", data: { current: 200, rate: 90 } });
+    expect(r.fi!.rates).toEqual([0, 16, 90]);
+    expect(fiProgress(r)).toEqual({ done: 3, total: 3 });
+  });
+  it("takes a verdict that says the model cannot be simulated, and a result that was kept as a whole", () => {
+    const r = emptyResult();
+    applyEvent(r, { part: "verdict", data: { verdict: "cannot_simulate", detail: "x", findings: [] } });
+    expect(r).toMatchObject({ verdict: "cannot_simulate", detail: "x" });
+    applyEvent(r, { part: "full", data: RESULT });
+    expect(r).toEqual(RESULT);
+    expect(fiProgress(emptyResult())).toBeNull();
+  });
+});
+
+describe("a result that is still coming", () => {
+  const some = (parts: string[], stopped = false) => {
+    const r = emptyResult();
+    applyEvent(r, {
+      part: "meta",
+      data: { primary: "V_m", variables: RESULT.variables, threshold: -55, current: RESULT.current },
+    });
+    applyEvent(r, { part: "psp", data: RESULT.psp });
+    return renderResult(r, 460, { arrived: new Set(["meta", "psp", ...parts]), stopped });
+  };
+  it("draws what has come and says 'Computing…' for the rest", () => {
+    const sections = some([]);
+    expect(sections.map((s) => s.querySelector("h3")?.textContent)).toEqual([
+      "Synaptic response",
+      "Response to a spike train",
+      "Response to pulse current injection",
+      "f-I curve",
+    ]);
+    expect(sections[0].querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(1);
+    for (const waiting of sections.slice(1)) {
+      expect(waiting.querySelector(".ch-wait")?.textContent).toBe("Computing…");
+      expect(waiting.querySelector("svg")).toBeNull();
+    }
+  });
+  it("says that a section was not made when the run was stopped", () => {
+    expect(some([], true)[3].querySelector(".ch-wait")?.textContent).toBe("Not made: the run was stopped.");
+  });
+  it("draws the f-I curve with the points it has, over the whole axis, and counts the currents done", () => {
+    const r = emptyResult();
+    applyEvent(r, { part: "meta", data: { primary: "V_m", variables: RESULT.variables, current: RESULT.current } });
+    applyEvent(r, { part: "fi_plan", data: { currents: [0, 100, 200, 300], duration: 500, fine: null } });
+    applyEvent(r, { part: "fi_point", data: { current: 0, rate: 0 } });
+    applyEvent(r, { part: "fi_point", data: { current: 100, rate: 30 } });
+    const arrived = new Set(["meta", "psp", "train", "pulse", "notes", "fi_plan"]);
+    const curve = renderResult(r, 460, { arrived, stopped: false })[3];
+    expect(curve.querySelectorAll("circle.ch-dot")).toHaveLength(2); // only the currents that are done
+    expect(curve.querySelector(".ch-wait")?.textContent).toBe("Computing: 2 of 4 currents done…");
+    const stopped = renderResult(r, 460, { arrived, stopped: true })[3];
+    expect(stopped.textContent).toContain("Stopped: 2 of 4 currents done.");
+    expect(stopped.querySelector(".ch-wait")).toBeNull();
+  });
+  it("is settled by the notes when the model has no current input: the pulse and the curve do not wait for ever", () => {
+    const r = emptyResult();
+    applyEvent(r, { part: "meta", data: { primary: "V_m", variables: RESULT.variables, current: null } });
+    const sections = renderResult(r, 460, { arrived: new Set(["meta", "psp", "train", "notes"]), stopped: false });
+    expect(sections[2].querySelector(".ch-wait")).toBeNull();
+    expect(sections[2].querySelector(".ch-empty")?.textContent).toContain("no current input");
+    expect(sections[3].querySelector(".ch-wait")).toBeNull();
   });
 });

@@ -281,7 +281,7 @@ def test_a_bad_setting_over_http_is_a_400_not_a_crash(tmp_path):
 def test_stored_characterisation_over_http_is_a_look_that_never_runs(tmp_path, monkeypatch):
     parts = build_parts(tmp_path)
     client = TestClient(create_app(parts.core, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}")
-    monkeypatch.setattr(parts.core.characterise, "_run", lambda *a, **k: pytest.fail("a look must not run anything"))
+    monkeypatch.setattr(parts.core.characterise, "_events", lambda *a, **k: pytest.fail("a look must not run anything"))
     body = {"code": "model m:\n", "options": {"step": 0.2}}
     response = client.post("/api/characterisation/stored", headers=H, json=body)
     assert response.status_code == 200 and response.json() == {"ok": True, "data": None}  # nothing stored: null
@@ -300,3 +300,70 @@ def test_the_files_of_the_results_are_in_the_workspace_and_do_not_show_up_as_mod
     parts.core.characterise._store.put("0" * 64, {"verdict": "ok"})
     assert (parts.core.workspace.root / ".characterisation" / ("0" * 64 + ".json")).is_file()
     assert parts.core.models() == []
+
+
+def test_the_stream_of_a_characterisation_is_one_event_a_line_and_the_parts_come_as_they_are_made(
+    tmp_path, monkeypatch
+):
+    import json
+
+    parts = build_parts(tmp_path)
+    client = TestClient(create_app(parts.core, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}")
+    sent = [
+        {"part": "meta", "data": {"verdict": "ok", "model": "m"}},
+        {"part": "psp", "data": []},
+        {"part": "end"},
+    ]
+    monkeypatch.setattr(parts.core.characterise, "_events", lambda code, options, state: iter(sent))
+    response = client.post("/api/characterisation/stream", headers=H, json={"code": "model m:\n", "options": {}})
+    assert response.status_code == 200 and response.headers["content-type"].startswith("application/x-ndjson")
+    lines = [json.loads(x) for x in response.text.splitlines()]
+    assert all(x["ok"] is True for x in lines)
+    assert [x["data"]["part"] for x in lines] == [
+        "meta",
+        "psp",
+        "meta",
+    ]  # the last is the time it took; "end" is not sent
+    assert lines[-1]["data"]["data"]["cached"] is False
+
+
+def test_the_stream_is_guarded_and_a_bad_request_is_a_400_before_any_event(tmp_path):
+    client = TestClient(create_app(build_parts(tmp_path).core, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}")
+    url = "/api/characterisation/stream"
+    assert client.post(url, headers={"Host": H["Host"]}, json={"code": "x"}).status_code == 401
+    assert client.post(url, headers={**H, "Origin": "http://evil.com"}, json={"code": "x"}).status_code == 403
+    assert client.post(url, headers=H, json=[1]).status_code == 400
+    bad = client.post(url, headers=H, json={"code": "model m:\n", "options": {"step": -1}})
+    assert bad.status_code == 400 and bad.json()["kind"] == "invalid"
+    assert client.post(url, headers=H, json={"code": 5}).status_code == 400
+    assert client.get(url, headers=H).status_code in (404, 405)
+
+
+def test_the_run_behind_a_stream_is_cancelled_and_closed_when_the_response_ends(tmp_path, monkeypatch):
+    """So that a client that goes away (Stop, another model) does not leave the worker running and the lock held."""
+    parts = build_parts(tmp_path)
+    client = TestClient(create_app(parts.core, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}")
+    calls = []
+
+    class FakeRun:
+        def __init__(self):
+            self._events = iter([{"part": "meta", "data": {"verdict": "ok"}}, {"part": "psp", "data": []}])
+
+        def __iter__(self):
+            return self
+
+        def __next__(self):
+            return next(self._events)
+
+        def cancel(self):
+            calls.append("cancel")
+
+        def close(self):
+            calls.append("close")
+
+    monkeypatch.setattr(parts.core, "characterisation_stream", lambda code, options=None: FakeRun())
+    response = client.post("/api/characterisation/stream", headers=H, json={"code": "model m:\n"})
+    assert response.status_code == 200 and len(response.text.splitlines()) == 2
+    assert (
+        "cancel" in calls and calls[-1] == "close"
+    )  # cancelled when the stream ended, closed at the end of the response

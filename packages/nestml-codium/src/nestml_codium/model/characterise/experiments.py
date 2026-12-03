@@ -224,15 +224,14 @@ def _rate(model: Model, opts: dict, current: dict, amplitude: float) -> float:
     return _sig(len(trace.spikes) / (duration / 1000.0))
 
 
-def fi_curve(model: Model, opts: dict, current: dict, default_max: float, onset: float | None = None) -> dict:
-    """Rates for currents from 0 to the top in even steps and, when the current at which the neuron starts to fire
-    (*onset*) is known, a fine segment around it: ``fi_fine_before`` currents below it, the onset itself and
-    ``fi_fine_after`` above it, ``fi_fine_step`` apart. The rate rises steeply there, and the even steps are too coarse
-    to show how. ``currents`` and ``rates`` are the whole curve in order; ``fine`` is the segment on its own."""
+def fi_plan(opts: dict, default_max: float, onset: float | None) -> tuple[list[float], list[float]]:
+    """The currents of the f-I curve, in order, and those of its fine segment: currents from 0 to the top in even steps
+    and, when the current at which the neuron starts to fire (*onset*) is known, a fine segment around it:
+    ``fi_fine_before`` currents below it, the onset itself and ``fi_fine_after`` above it, ``fi_fine_step`` apart. The
+    rate rises steeply there, and the even steps are too coarse to show how. No even current lies inside the segment."""
     top = opts["fi_max"]
     top = default_max if top is None else float(top)
     n = int(opts["fi_points"])
-    duration = float(opts["fi_duration"])
     coarse = [_sig(top * k / (n - 1)) for k in range(n)]
     fine: list[float] = []
     before, after = int(opts["fi_fine_before"]), int(opts["fi_fine_after"])
@@ -240,12 +239,23 @@ def fi_curve(model: Model, opts: dict, current: dict, default_max: float, onset:
         step = float(opts["fi_fine_step"])
         fine = [_sig(onset + k * step) for k in range(-before, after + 1) if onset + k * step >= 0]
     low, high = (fine[0], fine[-1]) if fine else (0.0, -1.0)
-    amplitudes = sorted({*[c for c in coarse if not low <= c <= high], *fine})  # no coarse current inside the segment
-    rates = {a: _rate(model, opts, current, a) for a in amplitudes}
+    return sorted({*[c for c in coarse if not low <= c <= high], *fine}), fine
+
+
+def fi_points(model: Model, opts: dict, current: dict, amplitudes: list[float]):
+    """The rate for each current, one after the other (a generator: the first ones can be shown while the rest run)."""
+    for amplitude in amplitudes:
+        yield amplitude, _rate(model, opts, current, amplitude)
+
+
+def fi_curve(model: Model, opts: dict, current: dict, default_max: float, onset: float | None = None) -> dict:
+    """The whole f-I curve at once: ``currents`` and ``rates`` in order, and ``fine``, the fine segment on its own."""
+    amplitudes, fine = fi_plan(opts, default_max, onset)
+    rates = dict(fi_points(model, opts, current, amplitudes))
     return {
         "currents": amplitudes,
         "rates": [rates[a] for a in amplitudes],
-        "duration": duration,
+        "duration": float(opts["fi_duration"]),
         "fine": {
             "onset": onset,
             "step": float(opts["fi_fine_step"]),

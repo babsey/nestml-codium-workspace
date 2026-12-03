@@ -5,14 +5,24 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from nestml_codium.model.characterise.events import fresh, merge
 from nestml_codium.model.characterise.experiments import Model, fi_curve, rheobase, simulate
 from nestml_codium.model.characterise.options import DEFAULTS, parse_options
 from nestml_codium.model.characterise.runner import Characteriser
 from nestml_codium.model.characterise.store import ResultStore, result_key
-from nestml_codium.model.characterise.suite import characterise
+from nestml_codium.model.characterise.suite import characterise, characterise_events
 from nestml_codium.model.characterise.train import auto_weight, poisson_times, train_response, unit_area
 
 EXAMPLE = Path(__file__).parents[3] / "examples" / "iaf_psc_delta.nestml"
+posix_only = pytest.mark.skipif(sys.platform == "win32", reason="the fake interpreters are shell scripts")
+
+
+def fake_python(tmp_path, body):
+    """An 'interpreter' that is a shell script: stands in for the real worker to test timeouts and crashes."""
+    path = tmp_path / "fake-python"
+    path.write_text(f"#!/bin/sh\n{body}\n")
+    path.chmod(0o755)
+    return str(path)
 
 
 # -- the settings --------------------------------------------------------------------------------------
@@ -333,8 +343,9 @@ def test_generated_code_that_fails_to_run_is_reported_as_one_the_target_cannot_h
 
     def boom(model, options):
         raise NameError("name 'ln' is not defined")
+        yield  # a generator, as the real one is
 
-    monkeypatch.setattr(worker, "characterise", boom)
+    monkeypatch.setattr(worker, "characterise_events", boom)
     r = worker.characterisation(EXAMPLE.read_text(encoding="utf-8"), {})
     assert r["verdict"] == "cannot_simulate"
     assert r["detail"] == "the generated code failed: NameError: name 'ln' is not defined"
@@ -559,3 +570,187 @@ def test_the_characterisation_has_a_train_for_each_spike_port_and_none_without_o
     assert (
         characterise(Model(make=NoPort, name="n"), parse_options({"fi_points": 2, "fi_duration": 50.0}))["train"] == []
     )
+
+
+# -- the parts one at a time: the quick figures are there while the f-I curve is still being made ---------------
+
+
+def test_the_parts_come_in_order_and_the_slow_f_i_curve_comes_last_a_point_at_a_time():
+    opts = parse_options({"fi_points": 3, "fi_duration": 100.0, "fi_fine_before": 1, "fi_fine_after": 1})
+    events = list(characterise_events(model(), opts))
+    parts = [e["part"] for e in events]
+    assert parts[:5] == ["meta", "psp", "train", "pulse", "notes"]  # everything but the f-I curve first
+    assert parts[5] == "fi_plan" and set(parts[6:]) == {"fi_point"}
+    plan = events[5]["data"]
+    assert len(parts[6:]) == len(plan["currents"]) and plan["fine"]["currents"] == [374.0, 375.0, 376.0]
+    assert [e["data"]["current"] for e in events[6:]] == plan["currents"]  # one point for each current, in order
+
+
+def test_adding_up_the_events_gives_the_result_and_a_current_not_done_yet_has_no_rate():
+    opts = parse_options({"fi_points": 3, "fi_duration": 100.0})
+    result = fresh()
+    seen = []
+    for event in characterise_events(model(), opts):
+        merge(result, event)
+        if event["part"] == "fi_plan":
+            assert result["fi"]["rates"] == [None] * len(result["fi"]["currents"])
+        if event["part"] == "fi_point":
+            seen.append(len([r for r in result["fi"]["rates"] if r is not None]))
+    assert seen == list(range(1, len(seen) + 1))  # the curve grows by a point
+    assert None not in result["fi"]["rates"] and None not in result["fi"]["fine"]["rates"]
+    assert result == characterise(model(), opts)
+    assert result["psp"] and result["train"] and result["pulse"]["spikes"]
+
+
+def test_merge_handles_every_kind_of_event():
+    result = fresh()
+    merge(result, {"part": "stage", "data": "generating"})  # not part of the result
+    assert result == fresh()
+    merge(result, {"part": "verdict", "data": {"verdict": "cannot_simulate", "detail": "x", "findings": []}})
+    assert result["verdict"] == "cannot_simulate" and result["detail"] == "x"
+    merge(result, {"part": "notes", "data": ["a", "b"]})
+    merge(result, {"part": "notes", "data": ["c"]})
+    assert result["notes"] == ["a", "b", "c"]
+    merge(result, {"part": "full", "data": {"verdict": "ok", "fi": None}})
+    assert result == {"verdict": "ok", "fi": None}  # a kept result replaces everything
+
+
+def test_a_model_without_a_current_input_has_no_f_i_events_at_all():
+    class NoCurrent(Leaky):
+        def __init__(self, dt):
+            super().__init__(dt)
+            self.B_ = SimpleNamespace()
+            del self.P_.I_e
+
+    parts = [e["part"] for e in characterise_events(Model(make=NoCurrent, name="n"), parse_options({}))]
+    assert parts == ["meta", "psp", "train", "notes"]
+
+
+@pytest.fixture(scope="module")
+def streamed():
+    runner = Characteriser(sys.executable)
+    code = EXAMPLE.read_text(encoding="utf-8")
+    options = {"fi_points": 3, "fi_duration": 100.0}
+    return runner, code, options, list(runner.stream(code, options))
+
+
+def test_the_real_worker_tells_what_it_is_doing_and_sends_the_quick_figures_before_the_f_i_curve(streamed):
+    _, _, _, events = streamed
+    parts = [e["part"] for e in events]
+    assert parts[:3] == ["stage", "stage", "verdict"] and [e["data"] for e in events[:2]] == [
+        "generating",
+        "simulating",
+    ]
+    assert parts.index("psp") < parts.index("train") < parts.index("pulse") < parts.index("fi_plan")
+    assert parts.index("fi_plan") < parts.index("fi_point") and parts[-1] == "meta"  # the time it took comes last
+    assert events[-1]["data"]["cached"] is False
+
+
+def test_a_finished_stream_is_kept_and_the_next_one_is_a_single_full_event(streamed):
+    runner, code, options, events = streamed
+    again = list(runner.stream(code, options))
+    assert [e["part"] for e in again] == ["full"] and again[0]["data"]["cached"] is True
+    merged = fresh()
+    for event in events:
+        merge(merged, event)
+    assert again[0]["data"]["fi"] == merged["fi"] and again[0]["data"]["psp"] == merged["psp"]
+
+
+def test_closing_the_stream_stops_the_worker_and_keeps_nothing(tmp_path):
+    runner = Characteriser(sys.executable, store=ResultStore(tmp_path))
+    code = EXAMPLE.read_text(encoding="utf-8")
+    options = {"fi_points": 41, "fi_duration": 2000.0, "fi_fine_before": 0, "fi_fine_after": 0}
+    stream = runner.stream(code, options)
+    for event in stream:
+        if event["part"] == "fi_point":
+            break  # the first point of a long curve is in: nobody wants the rest
+    stream.close()
+    assert runner._run_lock.acquire(blocking=False), "the run must be over (the lock free) once the stream is closed"
+    runner._run_lock.release()
+    assert runner.stored(code, options) is None and ResultStore(tmp_path).count() == 0  # an unfinished run is not kept
+
+
+@posix_only
+def test_a_worker_that_takes_too_long_is_stopped_and_the_stream_says_so(tmp_path):
+    runner = Characteriser(fake_python(tmp_path, "sleep 30"), timeout=0.5)
+    events = list(runner.stream("model m:\n"))
+    assert [e["data"]["verdict"] for e in events if e["part"] == "verdict"] == ["timeout"]
+    assert runner.run("model m:\n")["verdict"] == "timeout"
+
+
+@posix_only
+def test_a_worker_that_dies_says_why_after_the_parts_it_sent(tmp_path):
+    body = 'echo \'{"part":"stage","data":"generating"}\'; echo "boom" >&2; exit 3'
+    events = list(Characteriser(fake_python(tmp_path, body)).stream("model m:\n"))
+    assert events[0] == {"part": "stage", "data": "generating"}
+    assert events[1]["data"] == {"verdict": "internal", "detail": "boom", "findings": []}
+    assert events[1]["part"] == "verdict"
+
+
+@posix_only
+def test_lines_that_are_not_events_are_ignored(tmp_path):
+    body = 'echo "some log"; echo \'{"part":"notes","data":["a"]}\''
+    result = Characteriser(fake_python(tmp_path, body)).run("model m:\n")
+    assert result["notes"] == ["a"]
+
+
+# -- cancelling a run: the worker is killed, wherever the stream is waiting ----------------------------------
+
+
+def _drain_in_thread(stream):
+    import threading
+
+    seen = []
+    thread = threading.Thread(target=lambda: seen.extend(stream), daemon=True)
+    thread.start()
+    return thread, seen
+
+
+@posix_only
+def test_cancelling_a_run_from_another_thread_kills_the_worker_and_ends_the_stream_at_once(tmp_path):
+    import time
+
+    runner = Characteriser(
+        fake_python(tmp_path, 'echo \'{"part":"stage","data":"generating"}\'; sleep 60'), timeout=100
+    )
+    stream = runner.stream("model m:\n")
+    thread, seen = _drain_in_thread(stream)  # blocked on the worker's output, as a server thread would be
+    deadline = time.monotonic() + 5
+    while not seen and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert seen == [{"part": "stage", "data": "generating"}]
+    began = time.monotonic()
+    stream.cancel()
+    thread.join(5)
+    assert not thread.is_alive() and time.monotonic() - began < 3  # not the 60 s of the worker
+    assert runner._run_lock.acquire(blocking=False)  # the next run is not kept waiting
+    runner._run_lock.release()
+    assert runner.stored("model m:\n") is None  # a run that did not finish is not kept
+
+
+@posix_only
+def test_a_run_that_waits_behind_another_can_be_cancelled_while_it_waits(tmp_path):
+    import time
+
+    runner = Characteriser(fake_python(tmp_path, "sleep 60"), timeout=100)
+    first = runner.stream("model a:\n")
+    thread_a, _ = _drain_in_thread(first)
+    time.sleep(0.5)  # the first holds the lock
+    second = runner.stream("model b:\n")
+    thread_b, seen_b = _drain_in_thread(second)
+    time.sleep(0.5)
+    began = time.monotonic()
+    second.cancel()
+    thread_b.join(5)
+    assert not thread_b.is_alive() and time.monotonic() - began < 3 and seen_b == []  # it never started
+    assert thread_a.is_alive()  # the first one runs on
+    first.cancel()
+    thread_a.join(5)
+    assert not thread_a.is_alive()
+
+
+def test_a_run_that_is_cancelled_before_it_starts_starts_nothing(tmp_path):
+    runner = Characteriser("/nonexistent/python", store=ResultStore(tmp_path))
+    stream = runner.stream("model m:\n")
+    stream.cancel()
+    assert list(stream) == []

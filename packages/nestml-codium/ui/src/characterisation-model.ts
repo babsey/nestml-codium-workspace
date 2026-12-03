@@ -1,6 +1,6 @@
 // The characterisation tab without the DOM: which variables are plotted, what a setting field means, how a value reads.
 
-import type { CharOptions, CharTrace, Characterisation } from "./api";
+import type { CharEvent, CharOptions, CharTrace, Characterisation } from "./api";
 
 export const MAX_EXTRA_PLOTS = 3; // besides the main variable, so a model with twenty state variables stays readable
 
@@ -58,4 +58,73 @@ export function readSettings(values: Record<string, string>): { options: Partial
     options[s.key] = n;
   }
   return { options: options as Partial<CharOptions>, error: null };
+}
+
+/** The result before any part has come. */
+export function emptyResult(): Characterisation {
+  return {
+    verdict: "ok",
+    detail: null,
+    findings: [],
+    psp: [],
+    train: [],
+    pulse: null,
+    fi: null,
+    notes: [],
+    duration_s: 0,
+    cached: false,
+  };
+}
+
+/** Add one event to the result (in place), as the server adds them up (`model/characterise/events.py`). */
+export function applyEvent(r: Characterisation, event: CharEvent): Characterisation {
+  const data = event.data as never;
+  switch (event.part) {
+    case "verdict":
+    case "meta":
+      Object.assign(r, data);
+      break;
+    case "psp":
+    case "train":
+    case "pulse":
+      (r as unknown as Record<string, unknown>)[event.part] = data;
+      break;
+    case "notes":
+      r.notes = [...(r.notes ?? []), ...(data as string[])];
+      break;
+    case "fi_plan": {
+      const plan = data as {
+        currents: number[];
+        duration: number;
+        fine: { onset: number | null; step: number; currents: number[] } | null;
+      };
+      r.fi = {
+        currents: [...plan.currents],
+        rates: plan.currents.map(() => null),
+        duration: plan.duration,
+        fine: plan.fine ? { ...plan.fine, rates: plan.fine.currents.map(() => null) } : null,
+      };
+      break;
+    }
+    case "fi_point": {
+      const fi = r.fi!;
+      const point = data as { current: number; rate: number };
+      fi.rates[fi.currents.indexOf(point.current)] = point.rate;
+      if (fi.fine) fi.fine.rates = fi.fine.currents.map((c) => fi.rates[fi.currents.indexOf(c)]);
+      break;
+    }
+    case "full":
+      for (const key of Object.keys(r)) delete (r as unknown as Record<string, unknown>)[key];
+      Object.assign(r, data);
+      break;
+    default:
+      break; // a stage: not part of the result
+  }
+  return r;
+}
+
+/** How far the f-I curve is: the currents done and all of them (null: no curve). */
+export function fiProgress(r: Characterisation): { done: number; total: number } | null {
+  const fi = r.fi;
+  return fi ? { done: fi.rates.filter((x) => x !== null).length, total: fi.rates.length } : null;
 }

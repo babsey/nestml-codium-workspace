@@ -15,10 +15,12 @@ from nestml_codium.knowledge.models_fetch import (
     list_library,
     read_library_model,
 )
+from nestml_codium.model.characterise.options import parse_options
 from nestml_codium.model.characterise.runner import Characteriser
 from nestml_codium.model.characterise.store import ResultStore
 from nestml_codium.model.spec.completions import complete, hover, vocabulary
 from nestml_codium.model.spec.load import SECTIONS, load_best_spec
+from nestml_codium.model.validate.checker import ensure_checkable
 from nestml_codium.model.validate.generation import GenerationChecker
 from nestml_codium.model.validate.warm import WarmValidator
 from nestml_codium.workbench.environment import describe
@@ -88,6 +90,13 @@ class WorkbenchCore:
     def characterisation(self, code: str, options: object = None) -> dict:
         """How the neuron behaves (synaptic response, current pulse, f-I curve), like NESTML's model pages."""
         return self.characterise.run(code, options)
+
+    def characterisation_stream(self, code: str, options: object = None):
+        """The events of a characterisation as they come (the quick figures first, the f-I curve a point at a time).
+        The text and the settings are checked at once, before the first event; closing the stream stops the run."""
+        ensure_checkable(code)
+        parse_options(options)
+        return self.characterise.stream(code, options)
 
     def characterisation_stored(self, code: str, options: object = None) -> dict | None:
         """The characterisation of this text from an earlier run (kept in files), or None: it never starts a run."""

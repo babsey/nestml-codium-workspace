@@ -2,15 +2,21 @@
 // to a current pulse, f-I curve). It runs on demand (it generates code and simulates: seconds), never while typing; the
 // text it ran for is remembered so the tab can say when the model has changed since.
 
-import type { CharOptions, Characterisation } from "./api";
-import { readSettings, SETTINGS } from "./characterisation-model";
+import type { CharEvent, CharOptions, Characterisation } from "./api";
+import { applyEvent, emptyResult, fiProgress, readSettings, SETTINGS } from "./characterisation-model";
 import { DEFAULT_WIDTH, renderResult } from "./characterisation-view";
 import { el } from "./dom";
 
 export interface CharacterisationHost {
   text(): string;
   model(): string; // the id of the model on the screen: a change of it is a switch of model
-  run(code: string, options: Partial<CharOptions>): Promise<Characterisation>;
+  /** The parts of a characterisation as they are made; stops (rejects) when *signal* aborts. */
+  stream(
+    code: string,
+    options: Partial<CharOptions>,
+    onEvent: (event: CharEvent) => void,
+    signal: AbortSignal,
+  ): Promise<void>;
   /** A result of an earlier run of this text (kept in files), or null; it never starts a run. */
   stored(code: string, options: Partial<CharOptions>): Promise<Characterisation | null>;
 }
@@ -22,6 +28,9 @@ export class CharacterisationPanel {
   private readonly fields = new Map<string, HTMLInputElement>();
   private ranFor: string | null = null;
   private summaryText = ""; // what the status says about the last run, while the model is as it was
+  private running: { stop: AbortController; model: string } | null = null; // the run that is going
+  private arrived: Set<string> | null = null; // the parts that have come, while a run is going or was stopped
+  private frame = 0; // the animation frame that will draw what has come
   private token = 0; // a result that arrives after a newer run was started is ignored
   private looking = 0; // the same for a look at the stored runs
   private shownModel: string | null = null; // the model of the charts on the screen
@@ -34,8 +43,8 @@ export class CharacterisationPanel {
     private readonly host: CharacterisationHost,
   ) {
     this.run.type = "button";
-    this.run.title = "Simulate the model: synaptic response, current pulse, f-I curve";
-    this.run.addEventListener("click", () => void this.start());
+    this.setRunning(false);
+    this.run.addEventListener("click", () => (this.running ? this.abort("Stopped.") : void this.start()));
     const bar = el("div", "ch-bar");
     bar.append(this.run, this.status);
     const settings = el("details", "ch-settings");
@@ -78,7 +87,7 @@ export class CharacterisationPanel {
 
   /** The editor's text changed: say so when the charts are for another text. */
   markStale(): void {
-    if (this.ranFor === null || this.run.disabled) return;
+    if (this.ranFor === null || this.running) return;
     this.status.textContent =
       this.host.text() === this.ranFor ? this.summaryText : "The model has changed since this run.";
   }
@@ -94,32 +103,61 @@ export class CharacterisationPanel {
   }
 
   private draw(): void {
+    this.frame = 0;
     if (!this.shown) return;
     this.drawnAt = this.width();
-    this.body.replaceChildren(...renderResult(this.shown, this.drawnAt));
+    const progress = this.arrived ? { arrived: this.arrived, stopped: this.running === null } : null;
+    this.body.replaceChildren(...renderResult(this.shown, this.drawnAt, progress));
   }
 
-  /** Put a result on the screen for the text (and the model) it was made from. */
+  /** Draw at the next frame, once for all the events that came meanwhile (the f-I curve sends a point at a time). */
+  private soon(): void {
+    if (!this.frame) this.frame = requestAnimationFrame(() => this.draw());
+  }
+
+  /** Put a finished result on the screen for the text (and the model) it was made from. */
   private show(result: Characterisation, code: string, model: string, note = ""): void {
     this.ranFor = code;
     this.shownModel = model;
     this.active = true;
     this.shown = result;
+    this.arrived = null;
     this.draw();
     this.summaryText = note ? this.summary({ ...result, cached: false }) + note : this.summary(result);
     this.status.textContent = this.summaryText;
     this.fillPlaceholders(result);
   }
 
+  /** Stop the run that is going: the server stops the worker when the request is given up. */
+  private abort(message: string): void {
+    if (!this.running) return;
+    this.running.stop.abort();
+    this.running = null;
+    this.token++; // what is still on its way is not wanted
+    this.setRunning(false);
+    this.status.textContent = message;
+    this.draw(); // the parts that came stay, the others say they were not made
+  }
+
+  private setRunning(on: boolean): void {
+    this.run.textContent = on ? "Stop" : "Run";
+    this.run.title = on
+      ? "Stop the simulation"
+      : "Simulate the model: synaptic response, spike train, pulse, f-I curve";
+  }
+
   /**
    * Bring the charts to the model on the screen. The stored run of its text is shown at once (the server keeps the runs in
    * files). When there is none and the charts are of another model, the model was just switched to: the charts of the old
-   * one are dropped and the new one is run, so the charts follow the model (once charts have been asked for: the first
-   * open of the tab only explains, and waits for Run). When the model is the same (its text was
-   * edited) nothing is replaced: the charts stay, marked as old, until Run.
+   * one are dropped, a run for the old model that is still going is stopped, and the new one is run, so the charts follow
+   * the model (once charts have been asked for: the first open of the tab only explains, and waits for Run). When the
+   * model is the same (its text was edited) nothing is replaced: the charts stay, marked as old, until Run.
    */
   async restore(): Promise<void> {
-    if (this.run.disabled) return; // a run is going: when it is over, the charts are brought to the model again
+    if (this.running) {
+      if (this.running.model === this.host.model()) return; // a run for this model is going
+      this.abort(""); // another model was switched to: its charts are wanted, not the ones that are being made
+    }
     const { options, error } = this.settings();
     if (error) return;
     const code = this.host.text();
@@ -131,20 +169,22 @@ export class CharacterisationPanel {
     } catch {
       return; // the look is only a shortcut: Run still works
     }
-    if (mine !== this.looking || this.run.disabled || this.host.text() !== code) return;
+    if (mine !== this.looking || this.running || this.host.text() !== code) return;
     if (found) this.show(found, code, model, " (stored run)");
     else if (this.active && this.shownModel !== model) {
       this.ranFor = null;
       this.shownModel = null;
       this.shown = null;
+      this.arrived = null;
       this.summaryText = "";
       this.body.replaceChildren(this.intro());
       await this.start();
     }
   }
 
+  /** Run, and show each part as it comes: the quick figures first, the f-I curve growing a point at a time. */
   private async start(): Promise<void> {
-    if (this.run.disabled) return;
+    if (this.running) return;
     const { options, error } = this.settings();
     if (error) {
       this.status.textContent = error;
@@ -153,25 +193,47 @@ export class CharacterisationPanel {
     const code = this.host.text();
     const model = this.host.model();
     const mine = ++this.token;
+    const stop = new AbortController();
+    this.running = { stop, model };
     this.active = true;
     this.looking++; // a look that is still on its way must not replace this run
-    this.run.disabled = true;
-    this.status.textContent = "Running…";
-    let moved = false;
+    const partial = emptyResult();
+    this.shown = partial;
+    this.arrived = new Set();
+    this.setRunning(true);
+    this.status.textContent = "Starting…";
+    this.draw();
     try {
-      const result = await this.host.run(code, options);
+      await this.host.stream(
+        code,
+        options,
+        (event) => {
+          if (mine !== this.token) return;
+          if (event.part === "stage") {
+            this.status.textContent = event.data === "generating" ? "Generating the code…" : "Simulating…";
+            return;
+          }
+          applyEvent(partial, event);
+          this.arrived?.add(event.part);
+          const fi = fiProgress(partial);
+          if (event.part === "fi_point" && fi)
+            this.status.textContent = `f-I curve: ${fi.done} of ${fi.total} currents…`;
+          this.soon();
+        },
+        stop.signal,
+      );
       if (mine !== this.token) return;
-      moved = this.host.model() !== model;
-      if (!moved) this.show(result, code, model);
+      this.running = null;
+      this.setRunning(false);
+      this.show(partial, code, model);
+      this.markStale();
     } catch (e) {
-      if (mine !== this.token) return;
+      if (mine !== this.token || stop.signal.aborted) return;
+      this.running = null;
+      this.setRunning(false);
       this.status.textContent = `failed: ${(e as Error).message}`;
-    } finally {
-      if (mine === this.token) this.run.disabled = false;
+      this.draw();
     }
-    if (moved)
-      await this.restore(); // another model was switched to meanwhile: these charts are not for it
-    else this.markStale();
   }
 
   private summary(r: Characterisation): string {

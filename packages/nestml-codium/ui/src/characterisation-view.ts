@@ -138,7 +138,12 @@ export function renderPulse(r: Characterisation, width = DEFAULT_WIDTH): HTMLEle
   return s;
 }
 
-export function renderFiCurve(r: Characterisation, width = DEFAULT_WIDTH): HTMLElement {
+/** The points of a curve that have been made: a rate that is null is not there yet. */
+const made = (xs: number[], ys: (number | null)[]): [number, number][] =>
+  xs.flatMap((x, i) => (ys[i] === null || ys[i] === undefined ? [] : [[x, ys[i] as number] as [number, number]]));
+const known = (ys: (number | null)[]): number[] => ys.filter((y): y is number => y !== null);
+
+export function renderFiCurve(r: Characterisation, width = DEFAULT_WIDTH, stopped = false): HTMLElement {
   const s = section("f-I curve");
   const fi = r.fi;
   if (!fi || !r.current) {
@@ -148,6 +153,13 @@ export function renderFiCurve(r: Characterisation, width = DEFAULT_WIDTH): HTMLE
   s.append(
     el("p", "ch-note", `Spikes per second for a constant current, each held for ${formatTick(fi.duration)} ms.`),
   );
+  const left = fi.rates.filter((x) => x === null).length;
+  if (left > 0) {
+    const done = `${fi.rates.length - left} of ${fi.rates.length} currents`;
+    s.append(
+      stopped ? el("p", "ch-note", `Stopped: ${done} done.`) : el("p", "ch-note ch-wait", `Computing: ${done} done…`),
+    );
+  }
   const box = el("div", "ch-charts");
   box.append(
     drawChart({
@@ -155,9 +167,10 @@ export function renderFiCurve(r: Characterisation, width = DEFAULT_WIDTH): HTMLE
       height: tall(150, width),
       xLabel: withUnit("current", r.current.unit),
       yLabel: "rate (Hz)",
-      lines: [{ points: fi.currents.map((c, i) => [c, fi.rates[i]] as [number, number]), cls: "main" }],
+      lines: [{ points: made(fi.currents, fi.rates), cls: "main" }],
       dots: true,
-      yDomain: [0, Math.max(1, ...fi.rates) * 1.08],
+      xDomain: [fi.currents[0] ?? 0, fi.currents[fi.currents.length - 1] ?? 1], // the whole axis from the start
+      yDomain: [0, Math.max(1, ...known(fi.rates)) * 1.08],
     }),
   );
   s.append(box);
@@ -181,11 +194,11 @@ export function renderFiCurve(r: Characterisation, width = DEFAULT_WIDTH): HTMLE
         height: tall(130, width),
         xLabel: withUnit("current", unit),
         yLabel: "rate (Hz)",
-        lines: [{ points: fine.currents.map((c, k) => [c, fine.rates[k]] as [number, number]), cls: "main" }],
+        lines: [{ points: made(fine.currents, fine.rates), cls: "main" }],
         dots: true,
         vlines: fine.onset === null ? [] : [{ x: fine.onset, cls: "arrival" }],
         xDomain: [first, last], // the axis runs from the smallest to the largest current
-        yDomain: [0, Math.max(1, ...fine.rates) * 1.08],
+        yDomain: [0, Math.max(1, ...known(fine.rates)) * 1.08],
       }),
     );
     s.append(zoom);
@@ -193,8 +206,23 @@ export function renderFiCurve(r: Characterisation, width = DEFAULT_WIDTH): HTMLE
   return s;
 }
 
-/** The whole result, drawn for a panel *width* pixels wide, or the reason there is none. */
-export function renderResult(r: Characterisation, width = DEFAULT_WIDTH): HTMLElement[] {
+/** A section whose part has not come yet. */
+function waiting(title: string, stopped: boolean): HTMLElement {
+  const s = section(title);
+  s.append(el("p", "ch-note ch-wait", stopped ? "Not made: the run was stopped." : "Computing…"));
+  return s;
+}
+
+/**
+ * The whole result, drawn for a panel *width* pixels wide, or the reason there is none. While the parts are still coming,
+ * *progress* says which have (`arrived`) and whether the run was `stopped`: a section that has not arrived is "Computing…",
+ * the f-I curve is drawn with the points it has.
+ */
+export function renderResult(
+  r: Characterisation,
+  width = DEFAULT_WIDTH,
+  progress: { arrived: ReadonlySet<string>; stopped: boolean } | null = null,
+): HTMLElement[] {
   if (r.verdict !== "ok") {
     const box = el("div", "ch-problem");
     const why: Record<string, string> = {
@@ -209,11 +237,15 @@ export function renderResult(r: Characterisation, width = DEFAULT_WIDTH): HTMLEl
       box.append(el("p", "ch-detail", f.message));
     return [box];
   }
+  // with no current input the pulse and the f-I curve never come: the notes (which come after the pulse) settle it
+  const settled = progress?.arrived.has("notes") && !r.current;
+  const wait = (part: string): boolean => progress !== null && !progress.arrived.has(part) && !settled;
+  const stopped = progress?.stopped ?? false;
   const out = [
-    renderSynapticResponse(r, width),
-    renderSpikeTrain(r, width),
-    renderPulse(r, width),
-    renderFiCurve(r, width),
+    wait("psp") ? waiting("Synaptic response", stopped) : renderSynapticResponse(r, width),
+    wait("train") ? waiting("Response to a spike train", stopped) : renderSpikeTrain(r, width),
+    wait("pulse") ? waiting("Response to pulse current injection", stopped) : renderPulse(r, width),
+    wait("fi_plan") ? waiting("f-I curve", stopped) : renderFiCurve(r, width, stopped),
   ];
   for (const note of r.notes ?? []) out.push(el("p", "ch-note", note));
   return out;

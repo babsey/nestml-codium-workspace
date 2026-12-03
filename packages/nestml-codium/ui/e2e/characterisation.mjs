@@ -13,6 +13,13 @@ export async function characterisation({ browser, server }) {
   console.log("\n== Characterisation tab");
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   const problems = trackProblems(page);
+  // a run is over when Run is back, the four sections are there and none of them is waiting ("Computing…")
+  await page.addInitScript(() => {
+    window.__charDone = () =>
+      document.querySelector("#characterisation .ch-run")?.textContent === "Run" &&
+      document.querySelectorAll("#characterisation .ch-section").length === 4 &&
+      !document.querySelector("#characterisation .ch-wait");
+  });
   const status = () => page.locator("#characterisation .ch-status").innerText();
   await page.goto(pageUrl(server));
   await page.waitForSelector("#tab-characterisation");
@@ -35,11 +42,12 @@ export async function characterisation({ browser, server }) {
   await page.locator('input[aria-label="Run of each (ms)"]').fill("200");
   await page.locator("#characterisation .ch-run").click();
   check(
-    "while it runs, Run is off and the status says so",
-    await page.locator("#characterisation .ch-run").isDisabled(),
+    "while it runs, Run is a Stop button",
+    (await page.locator("#characterisation .ch-run").innerText()) === "Stop",
+    await page.locator("#characterisation .ch-run").innerText(),
   );
   const done = await page
-    .waitForFunction(() => document.querySelectorAll("#characterisation .ch-section").length === 4, null, {
+    .waitForFunction(() => window.__charDone(), null, {
       timeout: 90_000,
     })
     .then(
@@ -57,7 +65,7 @@ export async function characterisation({ browser, server }) {
     titles.join("|") === "Synaptic response|Response to a spike train|Response to pulse current injection|f-I curve",
     titles.join("|"),
   );
-  check("Run is on again", !(await page.locator("#characterisation .ch-run").isDisabled()));
+  check("Run is back when it is done", (await page.locator("#characterisation .ch-run").innerText()) === "Run");
   check(
     "the status names the model and the time",
     /^iaf_psc_delta_example: [\d.]+ s/.test(await status()),
@@ -225,7 +233,7 @@ export async function characterisation({ browser, server }) {
   await seedModel(server, "ch_b", NEURON.replace("model iaf_psc_delta_example", "model ch_b_neuron"));
   await page.goto(pageUrl(server, "ch_a"));
   await page.locator("#characterisation .ch-run").click();
-  await page.waitForFunction(() => document.querySelectorAll("#characterisation .ch-section").length === 4, null, {
+  await page.waitForFunction(() => window.__charDone(), null, {
     timeout: 90_000,
   });
   const stored = (await api(server, "/api/characterisation/stored", { code: NEURON, options: {} })).data;
@@ -238,9 +246,9 @@ export async function characterisation({ browser, server }) {
   };
   await openModel("ch_b");
   check(
-    "switching to a model that was never run drops the charts of the other one and runs it by itself",
+    "switching to a model that was never run runs it by itself (Run becomes Stop)",
     await page
-      .waitForFunction(() => document.querySelector("#characterisation .ch-status")?.textContent === "Running…", null, {
+      .waitForFunction(() => document.querySelector("#characterisation .ch-run")?.textContent === "Stop", null, {
         timeout: 5000,
       })
       .then(
@@ -249,9 +257,12 @@ export async function characterisation({ browser, server }) {
       ),
     await status(),
   );
-  check("and no chart of the other model stays meanwhile", (await page.locator("#characterisation svg").count()) === 0);
+  check(
+    "and the charts of the other model are gone: the parts that are not made yet say so",
+    (await page.locator("#characterisation .ch-wait").count()) >= 1 || (await status()).includes("f-I curve:"),
+  );
   const followed = await page
-    .waitForFunction(() => document.querySelectorAll("#characterisation .ch-section").length === 4, null, {
+    .waitForFunction(() => window.__charDone(), null, {
       timeout: 90_000,
     })
     .then(
@@ -265,7 +276,7 @@ export async function characterisation({ browser, server }) {
   const back = await page
     .waitForFunction(
       () =>
-        document.querySelectorAll("#characterisation .ch-section").length === 4 &&
+        window.__charDone() &&
         document.querySelector("#characterisation .ch-status")?.textContent.includes("stored run"),
       null,
       { timeout: 5000 },
@@ -281,13 +292,75 @@ export async function characterisation({ browser, server }) {
   check(
     "after a reload the stored run is there too",
     await page
-      .waitForFunction(() => document.querySelectorAll("#characterisation .ch-section").length === 4, null, {
+      .waitForFunction(() => window.__charDone(), null, {
         timeout: 8000,
       })
       .then(
         () => true,
         () => false,
       ),
+  );
+
+  // the f-I curve takes long: the other figures are shown before it, it grows a point at a time, and Stop ends it
+  if (!(await page.locator("#characterisation details").evaluate((d) => d.open)))
+    await page.locator("#characterisation summary").click();
+  await page.locator('input[aria-label="Currents"]').fill("41");
+  await page.locator('input[aria-label="Run of each (ms)"]').fill("2000");
+  await setDoc(page, NEURON + "# a model nobody has run\n");
+  await page.locator("#characterisation .ch-run").click();
+  const early = await page
+    .waitForFunction(
+      () => {
+        const first = document.querySelector("#characterisation .ch-section:nth-of-type(1) svg.ch-chart");
+        const pulse = document.querySelector("#characterisation .ch-section:nth-of-type(3) svg.ch-chart");
+        const curve = document.querySelector("#characterisation .ch-section:nth-of-type(4) .ch-wait");
+        return first && pulse && curve && curve.textContent.includes("Computing:");
+      },
+      null,
+      { timeout: 60_000 },
+    )
+    .then(
+      () => true,
+      () => false,
+    );
+  check("the other figures are drawn while the f-I curve is still being computed", early, await status());
+  const grown = await page
+    .waitForFunction(
+      () => document.querySelectorAll("#characterisation .ch-section:nth-of-type(4) circle.ch-dot").length >= 3,
+      null,
+      { timeout: 60_000 },
+    )
+    .then(
+      () => true,
+      () => false,
+    );
+  check("and the curve grows a point at a time", grown, await status());
+  check("the status counts the currents", /^f-I curve: \d+ of \d+ currents…$/.test(await status()), await status());
+  check("Run is a Stop button meanwhile", (await page.locator("#characterisation .ch-run").innerText()) === "Stop");
+  await page.locator("#characterisation .ch-run").click();
+  check("Stop stops the run", (await page.locator("#characterisation .ch-run").innerText()) === "Run");
+  check("and says so", (await status()) === "Stopped.", await status());
+  check(
+    "the figures that were made stay, the curve says how far it got",
+    (await page.locator("#characterisation .ch-section:nth-of-type(1) svg.ch-chart").count()) >= 1 &&
+      (await page.locator("#characterisation .ch-section:nth-of-type(4)").innerText()).includes("Stopped: ") &&
+      (await page.locator("#characterisation .ch-wait").count()) === 0,
+  );
+  // the server stopped the worker too: the next run is not queued behind the long curve
+  await page.locator('input[aria-label="Currents"]').fill("3");
+  await page.locator('input[aria-label="Run of each (ms)"]').fill("100");
+  const nextStart = Date.now();
+  await page.locator("#characterisation .ch-run").click();
+  const again = await page
+    .waitForFunction(() => window.__charDone(), null, { timeout: 60_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  check(
+    "after Stop the next run starts at once (the server stopped the worker)",
+    again && Date.now() - nextStart < 30_000,
+    `${Date.now() - nextStart} ms`,
   );
 
   // a bad setting is refused in the page

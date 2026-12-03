@@ -251,7 +251,7 @@ function showTitle(): void {
 const characterisation = new CharacterisationPanel($("characterisation"), {
   text: () => docs.text(),
   model: () => docs.current?.id ?? "",
-  run: (code, options) => backend.characterisation(code, options),
+  stream: (code, options, onEvent, signal) => backend.characterisationStream(code, options, onEvent, signal),
   stored: (code, options) => backend.characterisationStored(code, options),
 });
 const docs: Documents = new Documents({

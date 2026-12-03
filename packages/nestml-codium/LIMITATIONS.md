@@ -204,8 +204,9 @@ Things that do not work, or work only partly, as of the first version. Each is v
   defined), `iaf_cond_beta` (`ln` is not defined); the models of the `inconclusive` list above produce no code at all. The tab
   reports the error as "cannot be simulated". The Hodgkin-Huxley family takes 10-35 s (generating the code dominates).
 - **Switching to a model that was never run starts a simulation by itself** (a few seconds; 10-35 s for the
-  Hodgkin-Huxley family) while the tab is open. The server runs one at a time and cannot cancel one: switching quickly
-  through several unrun models queues their runs, and each finished run is kept in a file anyway.
+  Hodgkin-Huxley family) while the tab is open, and stops the run that is going for the model that was left (the worker is
+  killed, nothing is kept of it). Only the runs that finished are kept in files; the quick figures of a run that was stopped
+  are on the screen but not stored, so the model is run again the next time. The server runs one at a time.
 - **The stored runs are files in the workspace** (`<workspace>/.characterisation/`, the 100 newest, about 100 kB each);
   they are never versioned or exported, and deleting the folder only costs the re-runs.
 - **Not the NEST figures.** NESTML's own figures run the model in NEST; these run the generated Python code, so they can

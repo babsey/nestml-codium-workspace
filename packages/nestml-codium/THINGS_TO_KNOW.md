@@ -127,7 +127,7 @@ node, level, code, position, message)` in every NESTML we tried (8.2 to 9.0.1). 
 - `POST /api/characterisation` `{code, options}`: the three figures of the NESTML model pages for the model text
   (synaptic response, response to a current pulse, f-I curve). Slow (generates code, then simulates): own process per
   call (`model/characterise/`), one at a time, timeout 150 s, cached by code and options. `options` is checked and limited
-  (`options.py`, a 400 for a bad one). `POST /api/characterisation/stored` (same body) only looks for a result that an
+  (`options.py`, a 400 for a bad one). `POST /api/characterisation/stream` is the same run as a stream of events (see "The parts come one at a time"); `POST /api/characterisation/stored` (same body) only looks for a result that an
   earlier run left in a file and answers it, or `null`: it never starts a run. Answers `verdict` `ok` (with `psp`, `pulse`, `fi`, `variables`, `threshold`,
   `current`, `notes`), `model_errors`, `cannot_simulate`, `timeout` or `internal`.
 
@@ -398,6 +398,18 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   stretch are left out: the rate jumps there (0 Hz at 375 pA, 16 Hz at 376 pA for the example) and the even steps cannot show it. The result has the whole curve (`currents`, `rates`) and
   the segment on its own (`fine`); the tab draws the whole curve and a zoom on the segment, whose axis runs from the smallest to the largest current of it. Both numbers 0 turn it off. The defaults for the pulse (1.5x) and the top of the curve (2x) come
   from the current at which a leaky neuron starts to fire, `(V_th - E_L) * C_m / tau_m` (`rheobase`), else 500 and 1000.
+- **The parts come one at a time** (`events.py`, `suite.characterise_events`, `runner.stream`): the worker writes one JSON
+  event a line to stdout as soon as a part is ready: `stage` (`generating`, `simulating`), `verdict`, `meta`, `psp`, `train`,
+  `pulse`, `notes`, then `fi_plan` and a `fi_point` for each current, the slow one last (a curve of 40 currents with long runs
+  takes minutes). `merge` adds the events up on the server (`run`, the cache, the files) and `applyEvent` in
+  `characterisation-model.ts` does the same in the page, so the tab draws each part when it arrives: the sections
+  that have not come say "Computing…", the f-I curve is drawn with the points it has over the whole axis and counts "k of N currents",
+  the status says what is going on. `POST /api/characterisation/stream` answers one `{ok, data: event}` a line (NDJSON); the
+  older `POST /api/characterisation` still answers the whole result. **Stop and switching models cancel the run**:
+  Run is a Stop button while it goes; the page aborts the request, and the server (`RunResponse` in `api.py`) cancels and
+  closes the run when the response ends however it ends, which kills the worker (`RunStream.cancel`, from any thread: it also
+  ends a wait behind another run) and frees the lock at once; an unfinished run is not kept. Without that a client that went
+  away left the worker running and the next run queued behind it for minutes.
 - **Runs are kept in files.** A finished result (`ok`, `model_errors`, `cannot_simulate`) is written to
   `<workspace>/.characterisation/<sha256 of text + settings>.json` (`store.py`: written whole and moved into place, a file
   that does not parse is ignored, the 100 newest are kept). The tab looks for the stored run of the text on the screen when

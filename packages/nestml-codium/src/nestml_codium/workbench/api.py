@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import contextlib
 import hmac
+import json
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Mount, Route
 
 from nestml_codium.core.workspace import ConflictError, text_hash
@@ -35,6 +36,24 @@ def _opt_int(value) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValueError("version must be an integer")
     return value
+
+
+class RunResponse(StreamingResponse):
+    """A streamed run that is stopped when the response ends, however it ends.
+
+    When the client goes away the server fails to send the next chunk and stops asking the generator for more, which
+    is then left suspended, holding the run: the worker would carry on and the next run would wait for it. So the end
+    of the response cancels the run and closes the stream, which frees it."""
+
+    def __init__(self, run, content, **kwargs) -> None:
+        super().__init__(content, **kwargs)
+        self._run = run
+
+    async def __call__(self, scope, receive, send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            await run_in_threadpool(self._run.close)  # kills the worker and lets the next run start
 
 
 def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
@@ -116,6 +135,24 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         # up to a minute or two of work in another process: wait for it in a thread so the server keeps answering
         return _ok(await run_in_threadpool(core.characterisation, data.get("code", ""), data.get("options")))
 
+    async def characterisation_stream(request: Request) -> Response:
+        data = await body(request)
+        # the text and the settings are checked before the stream starts, so a bad one is a 400 and not half a stream
+        stream = core.characterisation_stream(data.get("code", ""), data.get("options"))
+        done = object()
+
+        async def lines():  # one event a line; each wait for the next event is in a thread, the server keeps answering
+            try:
+                while True:
+                    event = await run_in_threadpool(next, stream, done)
+                    if event is done:
+                        return
+                    yield json.dumps({"ok": True, "data": event}, separators=(",", ":")) + "\n"
+            finally:
+                stream.cancel()  # the listener is gone (or the run is over): stop the worker, whatever it is doing
+
+        return RunResponse(stream, lines(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
+
     async def characterisation_stored(request: Request) -> Response:
         data = await body(request)
         return _ok(core.characterisation_stored(data.get("code", ""), data.get("options")))  # a file read: no thread
@@ -160,6 +197,7 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         Route("/api/check", guarded(check), methods=["POST"]),
         Route("/api/generation", guarded(generation), methods=["POST"]),
         Route("/api/characterisation", guarded(characterisation), methods=["POST"]),
+        Route("/api/characterisation/stream", guarded(characterisation_stream), methods=["POST"]),
         Route("/api/characterisation/stored", guarded(characterisation_stored), methods=["POST"]),
         Route("/api/environment", guarded(environment)),
         Route("/api/save", guarded(save), methods=["POST"]),

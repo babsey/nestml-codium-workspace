@@ -123,4 +123,5 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
     tests/test_characterise.py`, `pnpm e2e characterisation`. Finished runs are files in `<workspace>/.characterisation/`,
     the charts follow the model (a stored run at once, else a run by itself) and the width of the panel. Checked over all
     30 official neurons: 24 run, 6 cannot (generated code that does not run or no code).
-    NEXT: a rate sweep (output rate against input rate), choosing the variables to plot, cancelling a run, export of the figures.
+    The parts are shown as they are made (the f-I curve grows a point at a time) and a run can be stopped.
+    NEXT: a rate sweep (output rate against input rate), choosing the variables to plot, export of the figures.
