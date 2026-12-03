@@ -73,8 +73,8 @@ def test_a_screen_that_runs_out_of_time_keeps_the_values_it_made_and_is_not_whol
     screen = result["screen"]
     assert screen["incomplete"]["done"] < screen["incomplete"]["of"] == 5
     assert (
-        len(screen["values"]) == screen["incomplete"]["done"] == len(screen["results"]) or len(screen["results"]) >= 1
-    )
+        len(screen["values"]) == len(screen["results"]) == screen["incomplete"]["done"]
+    )  # only what was made is drawn
     assert not part_done(result, "screen", {"screen"})
 
 
@@ -84,10 +84,17 @@ def test_a_figure_that_finishes_in_time_says_nothing_and_a_figure_that_is_comple
     assert part_done(result, "screen", {"screen"})
 
 
-def test_a_budget_is_not_checked_after_the_last_point_so_a_finished_curve_is_never_marked(monkeypatch):
-    _with_clock(monkeypatch)
-    # a budget that is over at once: the first point is made (there is always one), the curve is cut after it
-    events = list(characterise_events(model(), parse_options({**QUICK, "part_budget": 5.0, "fi_points": 2}), ["fi"]))
-    limits = [e for e in events if e["part"] == "limit"]
+def test_a_curve_is_cut_after_a_point_and_never_after_the_last_one(monkeypatch):
+    opts = parse_options({**QUICK, "fi_points": 2, "fi_fine_before": 0, "fi_fine_after": 0, "part_budget": 5.0})
+    # a clock that is far ahead at every look: the budget is over after the first point, so the curve is cut there
+    fast = Clock()
+    fast.now = 0.0
+    monkeypatch.setattr(suite_module, "Budget", lambda limit: Budget(limit, lambda: fast.__call__() * 10))
+    events = list(characterise_events(model(), opts, ["fi"]))
+    limits = [e["data"] for e in events if e["part"] == "limit"]
+    assert len(limits) == 1 and (limits[0]["done"], limits[0]["of"]) == (1, 2)
+    # a budget that is never over: the whole curve and no limit
+    monkeypatch.setattr(suite_module, "Budget", lambda limit: Budget(limit, lambda: 0.0))
+    events = list(characterise_events(model(), opts, ["fi"]))
+    assert not [e for e in events if e["part"] == "limit"] and [e["part"] for e in events].count("fi_point") == 2
     assert limit_event("fi", Budget(1.0, Clock()), 1, 2)["data"]["of"] == 2
-    assert len(limits) <= 1

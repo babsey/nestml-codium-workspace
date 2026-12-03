@@ -63,9 +63,8 @@ export function renderScreen(r: Characterisation, width = DEFAULT_WIDTH): HTMLEl
       }))
     : [{ label: s.measure, results: s.results, cls: "main" }];
   const lines = rows.map((x) => ({ points: pointsOf(x.results), cls: x.cls, name: x.label }));
-  const shown = lines.reduce((n, l) => n + l.points.length, 0);
   const missing = rows.reduce((n, x) => n + x.results.filter((v) => v == null).length, 0);
-  if (missing > 0 && shown + missing > 0) {
+  if (missing > 0) {
     sec.append(
       el(
         "p",
