@@ -70,6 +70,7 @@ export interface CharOptions {
   screen_points: number;
   screen_current: number | null;
   screen_duration: number;
+  part_budget: number; // s: the time one long figure (sweep, f-I curve, screen) may take
 }
 export interface CharTrace {
   t: number[]; // ms
@@ -128,7 +129,11 @@ export interface Characterisation {
     port?: string | null; // the spike port of the PSP
     weight?: number | null;
     message: string;
+    /** The screen was stopped by its time budget after `done` of `of` values. */
+    incomplete?: { done: number; of: number; after_s: number };
   } | null;
+  /** The long figures that were stopped by their time budget: how far each got. */
+  limits?: Record<string, { after_s: number; done: number; of: number }>;
   notes?: string[];
   duration_s: number;
   cached: boolean;

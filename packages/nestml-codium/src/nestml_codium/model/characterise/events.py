@@ -13,6 +13,8 @@ result that one call of ``suite.characterise`` returns. The parts, in the order 
   for each input rate (its output rate), a point at a time: ``sweep[i].outputs`` hold ``None`` for a rate not done yet;
 - ``fi_plan`` (the currents of the curve) and then a ``fi_point`` for each current (its rate): the slow one, a point at
   a time, so the curve can be drawn while it grows. ``fi.rates`` hold ``None`` for a current not done yet;
+- ``limit``: a long figure was stopped by its time budget (``part``, ``after_s``, ``done``, ``of``); the figure keeps
+  the points it has and is not kept in a file (``part_done`` is false for it), so a later run makes it again;
 - ``notes``: lines for the reader (they follow from the facts and the settings, so they come right after ``meta``);
 - ``full``: the whole result at once (a result that was kept in a file).
 A part can be asked for alone (``parts`` of a request): the events of the others do not come, and a listener that keeps
@@ -39,6 +41,7 @@ def fresh() -> dict[str, Any]:
         "noise": None,
         "fi": None,
         "screen": None,
+        "limits": {},
         "notes": [],
     }
 
@@ -58,6 +61,8 @@ def merge(result: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
         result.update(data)
     elif part in ("psp", "train", "pulse", "ramp", "noise", "screen"):
         result[part] = data
+    elif part == "limit":
+        result["limits"][data["part"]] = {k: v for k, v in data.items() if k != "part"}
     elif part == "notes":
         result["notes"] = list(data)  # derived from the facts and the settings: the last word is the whole list
     elif part == "fi_plan":
@@ -138,7 +143,9 @@ def events_of(part: str, data: Any) -> Iterator[dict[str, Any]]:
 def part_done(result: dict[str, Any], part: str, seen: set[str]) -> bool:
     """Whether a part is all there: its event has come (``seen`` has the names of the events that did), and for a curve
     every point of it."""
-    if part in ("psp", "train", "pulse", "ramp", "noise", "screen"):
+    if part == "screen":
+        return part in seen and not (result["screen"] or {}).get("incomplete")
+    if part in ("psp", "train", "pulse", "ramp", "noise"):
         return part in seen
     if part == "sweep":
         return "sweep_plan" in seen and all(x is not None for run in result["sweep"] for x in run["outputs"])

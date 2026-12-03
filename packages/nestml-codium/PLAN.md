@@ -133,5 +133,5 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
     cache is keyed with the NESTML version and an engine number.
     The tab has three views (Synapse, Stimuli, Parameters); the last screens one parameter of the model (the rate, the
     response to a spike or the onset current against its value).
-    NEXT: two parameters at once, Ornstein-Uhlenbeck or synaptic noise, burst settings, a mix of trains, a time budget for the whole run (see
-    the risks in `OPEN_QUESTIONS.md`).
+    NEXT: two parameters at once, Ornstein-Uhlenbeck or synaptic noise, burst settings, a mix of trains, an estimate of the time before Run (see
+    the risks in `OPEN_QUESTIONS.md`). A long figure has a time limit (setting) and ends with the points it has.

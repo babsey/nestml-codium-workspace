@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any
 
+from nestml_codium.model.characterise.budget import Budget, limit_event
 from nestml_codium.model.characterise.events import fresh, merge, notes_for
 from nestml_codium.model.characterise.experiments import (
     Model,
@@ -67,6 +68,7 @@ def characterise_events(model: Model, opts: dict, parts: list[str] | None = None
     }
     yield {"part": "meta", "data": meta}
     yield {"part": "notes", "data": notes_for(meta, opts)}
+    budget = Budget(float(opts["part_budget"]))  # started again for each long figure
     drives: list[dict] | None = None  # the weights of the trains: the train and the sweep both take them
 
     def weights() -> list[dict]:
@@ -82,8 +84,13 @@ def characterise_events(model: Model, opts: dict, parts: list[str] | None = None
     if "sweep" in wanted:
         plan = sweep_plan(opts, weights())
         yield {"part": "sweep_plan", "data": plan}
-        for point in sweep_points(model, opts, plan):
+        budget.start()
+        total = sum(len(p["rates"]) for p in plan["ports"])
+        for done, point in enumerate(sweep_points(model, opts, plan), start=1):
             yield {"part": "sweep_point", "data": point}
+            if done < total and budget.over():
+                yield limit_event("sweep", budget, done, total)
+                break
     found: dict[str, Any] | None | bool = False  # the onset, once looked for (None: there is none)
 
     def onset() -> float | None:
@@ -112,8 +119,12 @@ def characterise_events(model: Model, opts: dict, parts: list[str] | None = None
             if fine:
                 curve["fine"] = {"onset": start, "step": float(opts["fi_fine_step"]), "currents": fine}
             yield {"part": "fi_plan", "data": curve}
-            for amplitude, rate in fi_points(model, opts, current, amplitudes):
+            budget.start()
+            for done, (amplitude, rate) in enumerate(fi_points(model, opts, current, amplitudes), start=1):
                 yield {"part": "fi_point", "data": {"current": amplitude, "rate": rate}}
+                if done < len(amplitudes) and budget.over():
+                    yield limit_event("fi", budget, done, len(amplitudes))
+                    break
 
     if current is not None:
         yield from with_current()
@@ -121,7 +132,7 @@ def characterise_events(model: Model, opts: dict, parts: list[str] | None = None
         needs_onset = str(opts["screen_measure"]) == "rate" and opts["screen_current"] is None
         yield {
             "part": "screen",
-            "data": screen_response(model, opts, primary, ports, current, onset() if needs_onset else None),
+            "data": screen_response(model, opts, primary, ports, current, onset() if needs_onset else None, budget),
         }
 
 

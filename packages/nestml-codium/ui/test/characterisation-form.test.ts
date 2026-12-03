@@ -2,6 +2,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { fillPlaceholders, makeField, type Field } from "../src/characterisation-form";
 import { applyEvent, emptyResult, readSettings, SETTINGS } from "../src/characterisation-model";
+import { GENERAL_KEYS } from "../src/characterisation-groups";
+import { renderResult } from "../src/characterisation-view";
 import { RESULT } from "./characterisation-fixtures";
 
 const setting = (key: string) => SETTINGS.find((s) => s.key === key)!;
@@ -73,4 +75,23 @@ it("the screen comes as one event and replaces the one before", () => {
   expect(r.screen?.values).toEqual([5, 10, 15]);
   applyEvent(r, { part: "screen", data: { ...RESULT.screen, values: [1] } as never });
   expect(r.screen?.values).toEqual([1]);
+});
+
+it("a figure that was stopped by its time budget says so, and the curve is not waiting for the rest", () => {
+  const r = emptyResult();
+  Object.assign(r, { ...RESULT, fi: { ...RESULT.fi!, rates: [0, null, null, null, null] } });
+  applyEvent(r, { part: "limit", data: { part: "fi", after_s: 5.1, done: 1, of: 5 } as never });
+  expect(r.limits?.fi).toEqual({ after_s: 5.1, done: 1, of: 5 });
+  const fi = renderResult(r)[6];
+  expect(fi.textContent).toContain("Stopped after 5.1 s, the time limit of a figure: 1 of 5 currents are made.");
+  expect(fi.querySelector(".ch-wait")).toBeNull(); // it is not "Computing…"
+  expect(renderResult(RESULT)[6].querySelector(".ch-limit")).toBeNull();
+});
+
+it("a screen that was stopped keeps its values and says so; the time limit is a setting of every figure", () => {
+  const screen = { ...RESULT.screen!, values: [5, 10], results: [0, 20], incomplete: { done: 2, of: 3, after_s: 5 } };
+  const section = renderResult({ ...RESULT, screen })[7];
+  expect(section.querySelectorAll("circle")).toHaveLength(2);
+  expect(section.textContent).toContain("2 of 3 values are made");
+  expect(GENERAL_KEYS).toContain("part_budget");
 });

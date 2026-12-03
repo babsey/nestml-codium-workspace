@@ -61,3 +61,17 @@ export function traceCharts(
   });
   return box;
 }
+
+/** The note of a figure that was stopped by its time budget (null: it was not): how far it got and what to do. */
+export function limitNote(
+  limit: { after_s: number; done: number; of: number } | undefined,
+  what: string,
+): HTMLElement | null {
+  if (!limit) return null;
+  return el(
+    "p",
+    "ch-note ch-limit",
+    `Stopped after ${limit.after_s} s, the time limit of a figure: ${limit.done} of ${limit.of} ${what} are made. ` +
+      'Raise "Time limit of a figure" in the settings under Run, or make the figure smaller; Run makes it again.',
+  );
+}

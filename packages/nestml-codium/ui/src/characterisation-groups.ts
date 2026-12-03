@@ -99,7 +99,7 @@ export const MARKER: Record<GroupId, string> = {
 };
 
 /** The settings that are for every figure: they are not in a group. */
-export const GENERAL_KEYS: SettingKey[] = ["step"];
+export const GENERAL_KEYS: SettingKey[] = ["step", "part_budget"];
 
 export const GROUPS_KEY = "nestml-codium-characterisation-closed";
 export const VIEW_KEY = "nestml-codium-characterisation-view";

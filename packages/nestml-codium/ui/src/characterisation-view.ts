@@ -6,7 +6,7 @@ import type { Characterisation } from "./api";
 import { drawChart, formatTick } from "./characterisation-chart";
 import { withUnit } from "./characterisation-model";
 import { renderNoise, renderPulse, renderRamp } from "./characterisation-currents";
-import { DEFAULT_WIDTH, section, tall, traceCharts } from "./characterisation-parts";
+import { DEFAULT_WIDTH, limitNote, section, tall, traceCharts } from "./characterisation-parts";
 import { renderScreen } from "./characterisation-screen";
 import { el } from "./dom";
 
@@ -193,6 +193,13 @@ export function renderFiCurve(r: Characterisation, width = DEFAULT_WIDTH, stoppe
   return s;
 }
 
+/** The section, with the note that its figure was stopped by its time budget when it was. */
+function limited(s: HTMLElement, limit: { after_s: number; done: number; of: number } | undefined, what: string) {
+  const note = limitNote(limit, what);
+  if (note) s.append(note);
+  return s;
+}
+
 /** A section whose part has not come yet. */
 function waiting(title: string, stopped: boolean): HTMLElement {
   const s = section(title);
@@ -233,12 +240,18 @@ export function renderResult(
   const out = [
     wait("psp") ? waiting("Synaptic response", stopped) : renderSynapticResponse(r, width, selected),
     wait("train") ? waiting("Response to a spike train", stopped) : renderSpikeTrain(r, width, selected),
-    wait("sweep_plan") ? waiting("Output rate against input rate", stopped) : renderRateSweep(r, width, stopped),
+    wait("sweep_plan")
+      ? waiting("Output rate against input rate", stopped)
+      : limited(renderRateSweep(r, width, stopped || !!r.limits?.sweep), r.limits?.sweep, "input rates"),
     wait("pulse", true) ? waiting("Response to pulse current injection", stopped) : renderPulse(r, width, selected),
     wait("ramp", true) ? waiting("Response to a current ramp", stopped) : renderRamp(r, width, selected),
     wait("noise", true) ? waiting("Response to a noisy current", stopped) : renderNoise(r, width, selected),
-    wait("fi_plan", true) ? waiting("f-I curve", stopped) : renderFiCurve(r, width, stopped),
-    wait("screen") ? waiting("Parameter screen", stopped) : renderScreen(r, width),
+    wait("fi_plan", true)
+      ? waiting("f-I curve", stopped)
+      : limited(renderFiCurve(r, width, stopped || !!r.limits?.fi), r.limits?.fi, "currents"),
+    wait("screen")
+      ? waiting("Parameter screen", stopped)
+      : limited(renderScreen(r, width), r.screen?.incomplete, "values"),
   ];
   for (const note of r.notes ?? []) out.push(el("p", "ch-note", note));
   return out;

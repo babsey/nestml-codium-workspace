@@ -106,6 +106,7 @@ export const SETTINGS: Setting[] = [
   { key: "screen_points", label: "Values", unit: "", auto: false, step: "1" },
   { key: "screen_current", label: "Current of the rate", unit: "pA", auto: true, step: "any" },
   { key: "screen_duration", label: "Run of each value", unit: "ms", auto: false, step: "any" },
+  { key: "part_budget", label: "Time limit of a figure", unit: "s", auto: false, step: "any" },
   { key: "step", label: "Time step", unit: "ms", auto: false, step: "any" },
 ];
 
@@ -143,6 +144,7 @@ export function emptyResult(): Characterisation {
     noise: null,
     fi: null,
     screen: null,
+    limits: {},
     notes: [],
     duration_s: 0,
     cached: false,
@@ -165,6 +167,11 @@ export function applyEvent(r: Characterisation, event: CharEvent): Characterisat
     case "screen":
       (r as unknown as Record<string, unknown>)[event.part] = data;
       break;
+    case "limit": {
+      const { part, ...rest } = data as { part: string; after_s: number; done: number; of: number };
+      r.limits = { ...r.limits, [part]: rest };
+      break;
+    }
     case "notes":
       r.notes = [...(r.notes ?? []), ...(data as string[])];
       break;

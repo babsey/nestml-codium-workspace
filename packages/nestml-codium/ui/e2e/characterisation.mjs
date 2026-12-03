@@ -7,6 +7,7 @@ import { changes } from "./characterisation-changes.mjs";
 import { screen } from "./characterisation-screen.mjs";
 import { stored } from "./characterisation-stored.mjs";
 import { stop } from "./characterisation-stop.mjs";
+import { limit } from "./characterisation-limit.mjs";
 import { groups } from "./characterisation-groups.mjs";
 import { check } from "./lib.mjs";
 
@@ -18,6 +19,7 @@ export async function characterisation({ browser, server }) {
     await screen(c);
     await stored(c);
     await stop(c);
+    await limit(c);
     await groups(c);
     check("no console or page errors", c.problems.length === 0, c.problems.join("; "));
   }

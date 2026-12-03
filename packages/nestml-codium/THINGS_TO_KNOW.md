@@ -510,6 +510,14 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   meta lists `parameters` (name, value, unit) for the field's suggestions. Two settings are words, not numbers: `screen_param` (a name or
   empty: automatic; checked against an identifier pattern in `options.py`, `kind: "text"` with a `<datalist>`) and `screen_measure` (one of
   three, a `<select>`, `kind: "choice"`): `characterisation-form.ts` makes the fields. `ENGINE` is 5.
+- **The time limit of a figure** (`budget.py`, setting `part_budget`, 30 s, "Time limit of a figure" under Run): the rate sweep, the f-I
+  curve and the parameter screen check a `Budget` between their points; when it is used up the figure ends with the points it has and a
+  `limit` event (`part`, `after_s`, `done`, `of`) says so, and the figures after it are still made. The checks are between points, never
+  inside a run, and never after the last point (a finished figure is never marked). A stopped curve is **not kept** (`part_done` is false;
+  the screen is marked `incomplete`), so a later Run makes it again, and `part_budget` is in no `PART_KEYS` (it changes how far a figure
+  gets, not what a whole one holds; the test of the settings exempts it). The UI shows a note in the figure (`limitNote`) and no
+  "Computing…". The whole run still has its own limit (`TIMEOUT_S`, 150 s) as a backstop. The real neuron is fast (about 60 points of 2 s
+  in 4 s), so the e2e (`characterisation-limit.mjs`) makes the work bigger with a time step of 0.02 ms, not a smaller limit (5 s is the least).
 - **Views** (`characterisation-views.ts`, `Groups.setView`): the eight figures are in three views chosen by buttons under the
   Run bar, **Synapse** (response, train, rate sweep), **Stimuli** (pulse, ramp, noise, f-I curve) and **Parameters** (the
   parameter screen). The groups of the other view are `hidden` (their plots stay) and **are not made**:

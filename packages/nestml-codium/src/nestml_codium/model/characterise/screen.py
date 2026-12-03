@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from nestml_codium.model.characterise.budget import Budget
 from nestml_codium.model.characterise.experiments import (
     TARGET_PSP,
     Model,
@@ -90,6 +91,7 @@ def screen_response(
     ports: list[str],
     current: dict | None,
     onset: float | None,
+    budget: Budget | None = None,
 ) -> dict[str, Any]:
     """The measure for each value of the parameter. ``results`` holds None where the measure does not exist (no spike
     at all for the onset). A part that cannot be made says why in ``message`` and has no values."""
@@ -122,7 +124,13 @@ def screen_response(
     weight = psp_weight(model, opts, primary, ports[0]) if measure == "psp" else None
     out["port"] = ports[0] if measure == "psp" else None
     out["weight"] = weight
-    for value in values:
+    if budget is not None:
+        budget.start()
+    for done, value in enumerate(values):
+        if budget is not None and budget.over():
+            out["incomplete"] = {"done": done, "of": len(values), "after_s": round(budget.used, 1)}
+            out["values"] = values[:done]  # the values that were not made are not drawn
+            break
         other = changed(model, name, value)
         if measure == "rate":
             trace = simulate(other, step, duration, current=current, drive=lambda t: level, record=[])

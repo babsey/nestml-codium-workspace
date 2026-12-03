@@ -138,7 +138,8 @@ def test_every_setting_belongs_to_some_part_or_a_change_of_it_would_not_make_any
     from nestml_codium.model.characterise.options import PART_KEYS
 
     used = {key for keys in PART_KEYS.values() for key in keys}
-    assert set(DEFAULTS) <= used, sorted(set(DEFAULTS) - used)
+    # the time budget decides how far a long figure gets, not what it holds: a part that was made whole is right for any
+    assert set(DEFAULTS) - {"part_budget"} <= used, sorted(set(DEFAULTS) - used)
     assert all(key in DEFAULTS for keys in PART_KEYS.values() for key in keys)  # and no key that is not a setting
 
 

@@ -80,11 +80,12 @@ Things that can go wrong and are not fixed yet. Each has what limits the damage 
 - **The generated code runs in the worker with the user's rights.** It comes from NESTML for a model text the user
   wrote or imported (library models from GitHub). Limit: own process per call, killed on timeout, never imported in the
   server; there is no sandbox beyond that.
-- **The whole run has one time limit and it grows with every figure.** A run is 150 s for all parts, and every new figure (eight
-  now, the parameter screen with the onset measure runs a search for each of its values) and the onset search (10-12 runs of 300 ms) add to it; a Hodgkin-Huxley model takes 10-35 s for the full set of figures at
-  the default settings, and a large setting (2000 ms runs, 41 currents) can pass the limit, which stops the run and keeps what was
-  finished (a timeout verdict). Limit: the parts are kept one by one, so a later run only makes the rest. Fix if it matters: a limit for
-  each part, or an estimate of the time shown before Run.
+- **The time limit works between points and is not an estimate.** A long figure (sweep, f-I curve, screen) stops at its limit (30 s, a
+  setting) and the others go on; the whole run still stops at 150 s, and the onset search (10-12 runs of 300 ms, for the pulse, ramp,
+  noise, curve and the screen's rate) and the quick figures have no limit of their own. A Hodgkin-Huxley model takes 10-35 s for the full
+  set at the default settings, so two slow figures plus the rest can still pass 150 s. Limit: the parts are kept one by one, so a later run
+  only makes the rest, but a stopped figure is made again whole. Fix if it matters: an estimate shown before Run, a figure that goes on from
+  its points, or a limit for the whole run that is a setting.
 - **Some settings are numbers where a choice would be clearer.** The train kind is 0, 1 or 2 in a number field. Limit: the label says
   what each number is, and the server checks the range. A selector now exists for a setting (`kind: "choice"` in `SETTINGS`, used by
   the screen's measure): the train kind can move to it when it is touched next.

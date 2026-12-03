@@ -25,14 +25,14 @@ export async function groups(c) {
     [await labelsIn("pulse"), await labelsIn("fi")].join(" / "),
   );
   check(
-    "and what is for every figure, the time step, is the only setting outside the groups",
+    "and what is for every figure, the time step and the time limit of a figure, is outside the groups",
     (
       await page
         .locator(
           "#characterisation .ch-body > details.ch-settings input, #characterisation > details.ch-settings input",
         )
         .evaluateAll((is) => is.map((i) => i.getAttribute("aria-label")))
-    ).join("|") === "Time step (ms)",
+    ).join("|") === "Time limit of a figure (s)|Time step (ms)",
   );
   const groupOpen = (part) => page.locator(`#characterisation .ch-group[data-part='${part}']`).evaluate((d) => d.open);
   const closed = () => page.evaluate(() => localStorage.getItem("nestml-codium-characterisation-closed"));
