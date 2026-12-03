@@ -440,7 +440,7 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   setting only waits for Run.
 - **Runs are kept in files.** A finished result (`ok`, `model_errors`, `cannot_simulate`) is written to
   `<workspace>/.characterisation/<sha256 of text + settings>.json` (`store.py`: written whole and moved into place, a file
-  that does not parse is ignored, the 100 newest are kept). The tab looks for the stored run of the text on the screen when
+  that does not parse is ignored, the 400 newest files are kept, a run is up to six). The tab looks for the stored run of the text on the screen when
   it is shown and after every switch of model (`restore`), so coming back to a model draws its charts at once (about 0.1 s)
   instead of running again, also after a reload or a restart of the server. **The charts follow the model:** once charts
   have been asked for (a Run, or a stored run shown), switching to a model that has no stored run drops the charts of the
@@ -468,6 +468,10 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   above them. The open state of a `<details>` is written by its `toggle` event, which comes a moment after the click: in
   e2e wait for the stored value before reloading, and open the group and its Settings before `fill` (the helper `setting`
   in `e2e/characterisation.mjs`), the fields of a closed group are hidden.
+- **The Run bar is sticky** (`.ch-bar` in `characterisation.css`): it stays at the top of the panel while the charts
+  scroll. `top: -8px` because the panel body has 8 px of padding above the tab; with `top: 0` a strip of charts shows
+  above the bar. Its background is `--bg`, so it works in both themes. Checked in e2e (bar top equals body top after a
+  scroll, Run is not covered).
 - **Variable picker** (`characterisation-variables.ts`): a "Variables" section under the settings lists the state variables
   of the model (with units) as checkboxes; the ones that are plotted are checked. The run records all of them, so a click
   only draws the charts again (no run). Automatic (the default, and what "Automatic" gives): the main variable and up to three

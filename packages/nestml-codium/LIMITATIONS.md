@@ -226,7 +226,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **The generated code of the models used last is kept** (8 models, under `<workspace>/.characterisation/generated/`, a few
   hundred kilobytes each for the Hodgkin-Huxley family): a model that is edited keeps one folder for each text it was run
   with until the oldest are pushed out.
-- **The stored runs are files in the workspace** (`<workspace>/.characterisation/`, the 100 newest, about 100 kB each);
+- **The stored runs are files in the workspace** (`<workspace>/.characterisation/`, the 400 newest files, a run is up to six, about 100 kB each at most);
   they are never versioned or exported, and deleting the folder only costs the re-runs.
 - **Not the NEST figures.** NESTML's own figures run the model in NEST; these run the generated Python code, so they can
   differ in details (the solver is the same, the event timing is the step grid).

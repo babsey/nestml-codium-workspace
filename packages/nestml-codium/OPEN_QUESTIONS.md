@@ -48,7 +48,7 @@ Decisions that are not made yet. Each has a suggested default so work can contin
     the stored run is shown at once when there is one). The cost is a few seconds of CPU per unrun model (10-35 s for
     the Hodgkin-Huxley family). Default: keep, with the first open of the tab waiting for Run; revisit if it gets in the
     way on slow models (an option "Run by itself" in the settings).
-15. **Where should the stored runs live, and for how long?** Now `<workspace>/.characterisation/`, the 100 newest,
+15. **Where should the stored runs live, and for how long?** Now `<workspace>/.characterisation/`, the 400 newest files (a run is up to six),
     never versioned or exported. Default: keep; a result could instead be kept next to the version it was made for
     (`<id>_vN.run.json`) so that a saved version carries its figures.
 16. **Should the current at which the neuron starts to fire be measured instead of estimated?** The fine segment of the
@@ -59,3 +59,21 @@ Decisions that are not made yet. Each has a suggested default so work can contin
 17. **Which NESTML models can the Python target simulate?** On 9.0.1 five official neurons produce no code and two
     produce code that does not run (`random_normal`, `ln` are not defined). Default: report it ("cannot be
     simulated") and wait for NESTML; a workaround would be to run those with the NEST target when NEST is installed.
+
+## Risks
+
+Things that can go wrong and are not fixed yet. Each has what limits the damage today.
+
+- **Stored runs go stale silently across NESTML versions.** The key holds the model text and the settings, not the
+  NESTML version, so a result made with 9.0.0 is shown on 9.0.1. The generated-code cache does record the version.
+  Limit: runs are a cache, "Run" makes them again. Fix if it matters: put the version into `part_key`.
+- **A slow model holds the one worker.** One characterisation runs at a time (lock) with a 150 s timeout. A
+  Hodgkin-Huxley model takes 10-35 s per model, and a switch of model cancels the run, but two clients share the lock.
+  Limit: the cancel kills the worker's process group. See question 13 for a pool.
+- **A new setting that is missing from `PART_KEYS` serves stale parts.** A test checks that every setting is in some
+  part, not that it is in the right one. Limit: that test; review new settings against the figures that use them.
+- **The UI tests depend on timing of the `toggle` event and the stream.** The e2e suite (107 checks for this tab) was
+  flaky until its waits were made explicit (`started`, `idle`, `settle`). Limit: the helpers; a new check must use them.
+- **The generated code runs in the worker with the user's rights.** It comes from NESTML for a model text the user
+  wrote or imported (library models from GitHub). Limit: own process per call, killed on timeout, never imported in the
+  server; there is no sandbox beyond that.

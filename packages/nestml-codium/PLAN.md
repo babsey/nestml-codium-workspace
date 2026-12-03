@@ -125,4 +125,7 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
     30 official neurons: 24 run, 6 cannot (generated code that does not run or no code).
     The parts are shown as they are made (the f-I curve grows a point at a time) and a run can be stopped.
     A variable picker chooses the state variables of the trace charts. Each figure is a group that can be closed, with its own settings; a change of a setting makes only that figure (and what depends on it) again, from parts that are kept one by one.
-    NEXT: export of the figures, a measured onset, other stimuli.
+    A figure that is closed is not made; an opened figure with no plot is. The Run bar stays at the top of the panel
+    while the charts scroll.
+    NEXT: export of the figures, a measured onset, other stimuli. Not yet done: a pool of workers for the slow
+    Hodgkin-Huxley family, and a run time budget per figure (see the risks in `OPEN_QUESTIONS.md`).

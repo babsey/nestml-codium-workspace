@@ -27,6 +27,7 @@ Engine, HTTP API and browser editor. The root `CLAUDE.md` has the commands and w
 - The run is a stream of events (NDJSON): `RunStream.cancel()` kills the worker, and `RunResponse` (`api.py`) must close the run when the response ends, or a client that went away leaves the lock held. Test cancelling with fake workers (`fake_python`: a shell script that sleeps), see `tests/test_characterise.py`.
 - The tab's figures are persistent `<details>` groups with their own settings (`characterisation-groups.ts`): never recreate their fields in a draw (they would lose their values), and in e2e open a group and its Settings before `fill` (`setting(label, value)`) and wait for the `toggle` write before a reload.
 - `pnpm e2e characterisation` uses real NESTML and takes about 40 s. It finds the settings fields by `aria-label` (label and unit): renaming a label in `characterisation-model.ts` `SETTINGS` breaks it.
+- The Run bar (`.ch-bar`) is `position: sticky; top: -8px` (the panel's padding): keep it that way, `top: 0` leaves a strip of charts above it.
 - Do not run `prettier --write` on the Markdown files: it reflows them (it broke the lists in `PLAN.md`); the format check covers code and CSS only.
 
 ## Diagram tab (`ui/src/diagram-*.ts`)
