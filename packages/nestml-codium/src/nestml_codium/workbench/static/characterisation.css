@@ -32,7 +32,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ch-settings summary {
+.ch-settings summary,
+.ch-vars summary {
   cursor: pointer;
   color: var(--muted);
   font-size: 12px;
@@ -161,4 +162,33 @@
   .ch-line.current {
     stroke: #f0b062;
   }
+}
+.ch-var-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px 14px;
+  padding: 8px 0 2px;
+}
+.ch-var {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font:
+    12px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+.ch-var-auto {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: 1px 10px;
+  font-size: 12px;
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.ch-var-auto:disabled {
+  opacity: 0.5;
 }

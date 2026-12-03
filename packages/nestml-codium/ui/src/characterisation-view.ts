@@ -30,10 +30,11 @@ function traceCharts(
     inputs?: number[]; // the spikes that go in, as marks along the bottom of the main plot
   },
   width: number,
+  selected: readonly string[] | null,
 ): HTMLElement {
   const box = el("div", "ch-charts");
   const total = trace.t.length ? trace.t[trace.t.length - 1] : 1;
-  plotVariables(r, trace).forEach((name, i) => {
+  plotVariables(r, trace, selected).forEach((name, i) => {
     const main = i === 0 && name === r.primary;
     box.append(
       drawChart({
@@ -60,7 +61,11 @@ function traceCharts(
   return box;
 }
 
-export function renderSynapticResponse(r: Characterisation, width = DEFAULT_WIDTH): HTMLElement {
+export function renderSynapticResponse(
+  r: Characterisation,
+  width = DEFAULT_WIDTH,
+  selected: readonly string[] | null = null,
+): HTMLElement {
   const s = section("Synaptic response", "One spike arrives on the port; the neuron's response to it.");
   if (!r.psp?.length) {
     s.append(el("p", "ch-empty", "The model has no spike input port."));
@@ -68,13 +73,17 @@ export function renderSynapticResponse(r: Characterisation, width = DEFAULT_WIDT
   }
   for (const psp of r.psp) {
     s.append(el("h4", "", `${psp.port} · weight ${formatTick(psp.weight)}`));
-    s.append(traceCharts(r, psp, { vlines: [{ x: psp.at, cls: "arrival" }] }, width));
+    s.append(traceCharts(r, psp, { vlines: [{ x: psp.at, cls: "arrival" }] }, width, selected));
   }
   return s;
 }
 
 /** The response to a Poisson spike train on each spike port: the spikes that go in, and the ones the neuron answers with. */
-export function renderSpikeTrain(r: Characterisation, width = DEFAULT_WIDTH): HTMLElement {
+export function renderSpikeTrain(
+  r: Characterisation,
+  width = DEFAULT_WIDTH,
+  selected: readonly string[] | null = null,
+): HTMLElement {
   const s = section("Response to a spike train");
   if (!r.train?.length) {
     s.append(el("p", "ch-empty", "The model has no spike input port."));
@@ -92,7 +101,7 @@ export function renderSpikeTrain(r: Characterisation, width = DEFAULT_WIDTH): HT
           `${run.spikes.length} out (red marks), ${formatTick(out)} Hz.`,
       ),
     );
-    s.append(traceCharts(r, run, { threshold: true, inputs: run.inputs }, width));
+    s.append(traceCharts(r, run, { threshold: true, inputs: run.inputs }, width, selected));
   }
   return s;
 }
@@ -141,7 +150,11 @@ export function renderRateSweep(r: Characterisation, width = DEFAULT_WIDTH, stop
   return s;
 }
 
-export function renderPulse(r: Characterisation, width = DEFAULT_WIDTH): HTMLElement {
+export function renderPulse(
+  r: Characterisation,
+  width = DEFAULT_WIDTH,
+  selected: readonly string[] | null = null,
+): HTMLElement {
   const s = section("Response to pulse current injection");
   const p = r.pulse;
   if (!p || !r.current) {
@@ -157,7 +170,9 @@ export function renderPulse(r: Characterisation, width = DEFAULT_WIDTH): HTMLEle
         (r.current.via === "parameter" ? " (the parameter, as the model has no input port for a current)" : "."),
     ),
   );
-  s.append(traceCharts(r, p, { bands: [{ from: p.start, to: p.stop, cls: "pulse" }], threshold: true }, width));
+  s.append(
+    traceCharts(r, p, { bands: [{ from: p.start, to: p.stop, cls: "pulse" }], threshold: true }, width, selected),
+  );
   const end = p.t.length ? p.t[p.t.length - 1] : p.stop;
   const steps: [number, number][] = [
     [0, 0],
@@ -259,13 +274,14 @@ function waiting(title: string, stopped: boolean): HTMLElement {
 
 /**
  * The whole result, drawn for a panel *width* pixels wide, or the reason there is none. While the parts are still coming,
- * *progress* says which have (`arrived`) and whether the run was `stopped`: a section that has not arrived is "Computing…",
+ * *selected* is the choice of the variables to plot (null: the main one and those that change). *progress* says which have (`arrived`) and whether the run was `stopped`: a section that has not arrived is "Computing…",
  * the f-I curve is drawn with the points it has.
  */
 export function renderResult(
   r: Characterisation,
   width = DEFAULT_WIDTH,
   progress: { arrived: ReadonlySet<string>; stopped: boolean } | null = null,
+  selected: readonly string[] | null = null,
 ): HTMLElement[] {
   if (r.verdict !== "ok") {
     const box = el("div", "ch-problem");
@@ -287,10 +303,10 @@ export function renderResult(
     progress !== null && !progress.arrived.has(part) && !(settles && settled);
   const stopped = progress?.stopped ?? false;
   const out = [
-    wait("psp") ? waiting("Synaptic response", stopped) : renderSynapticResponse(r, width),
-    wait("train") ? waiting("Response to a spike train", stopped) : renderSpikeTrain(r, width),
+    wait("psp") ? waiting("Synaptic response", stopped) : renderSynapticResponse(r, width, selected),
+    wait("train") ? waiting("Response to a spike train", stopped) : renderSpikeTrain(r, width, selected),
     wait("sweep_plan") ? waiting("Output rate against input rate", stopped) : renderRateSweep(r, width, stopped),
-    wait("pulse", true) ? waiting("Response to pulse current injection", stopped) : renderPulse(r, width),
+    wait("pulse", true) ? waiting("Response to pulse current injection", stopped) : renderPulse(r, width, selected),
     wait("fi_plan", true) ? waiting("f-I curve", stopped) : renderFiCurve(r, width, stopped),
   ];
   for (const note of r.notes ?? []) out.push(el("p", "ch-note", note));

@@ -124,4 +124,5 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
     the charts follow the model (a stored run at once, else a run by itself) and the width of the panel. Checked over all
     30 official neurons: 24 run, 6 cannot (generated code that does not run or no code).
     The parts are shown as they are made (the f-I curve grows a point at a time) and a run can be stopped.
-    NEXT: choosing the variables to plot, export of the figures, a measured onset.
+    A variable picker chooses the state variables of the trace charts.
+    NEXT: export of the figures, a measured onset, other stimuli.

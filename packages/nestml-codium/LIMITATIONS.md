@@ -197,6 +197,9 @@ Things that do not work, or work only partly, as of the first version. Each is v
   22 x 0.1 s for a simple neuron, more for the Hodgkin-Huxley family; it comes before the f-I curve). The automatic weight is a first-order estimate for a linear
   neuron: a conductance-based neuron or one with adaptation gets the same weight and is driven more or less strongly than
   nine tenths of the way to its threshold.
+- **The variable picker chooses for the three trace figures only**, and by name: a model with a different naming starts
+  with the automatic choice, and the choice is one for all models (not kept for each model). More than about eight charts
+  in each figure are slow to draw and long to scroll.
 - **The current input is guessed:** the first continuous input port, else the parameter `I_e`. A model that takes its
   current some other way (a conductance port, a spike-driven current only) gets no pulse and no f-I curve. The unit is the
   unit of that port (shown); the automatic amplitudes assume pA with `C_m` in pF, `tau_m` in ms and `V_th`, `E_L` in mV.

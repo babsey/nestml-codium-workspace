@@ -32,12 +32,12 @@ export async function characterisation({ browser, server }) {
   );
   check(
     "it explains what Run does before it was run",
-    (await page.locator("#characterisation .ch-note").count()) === 1,
+    (await page.locator("#characterisation .ch-body .ch-note").count()) === 1,
   );
   check("and nothing was simulated by opening it", (await page.locator("#characterisation svg").count()) === 0);
 
   // small settings keep the run short
-  await page.locator("#characterisation summary").click();
+  await page.locator("#characterisation .ch-settings summary").click();
   await page.locator('input[aria-label="Currents"]').fill("6");
   await page.locator('input[aria-label="Run of each (ms)"]').fill("200");
   await page.locator('input[aria-label="Sweep rates"]').fill("5");
@@ -186,6 +186,66 @@ export async function characterisation({ browser, server }) {
     "the empty settings show what automatic came to",
     (await page.locator('input[aria-label="Pulse current (pA)"]').getAttribute("placeholder")).startsWith("auto: "),
   );
+  // the variable picker: which state variables the trace charts show, without a new run
+  const trainCharts = () => page.locator("#characterisation .ch-section:nth-of-type(2) svg.ch-chart").count();
+  const variable = (name) =>
+    page.locator("#characterisation .ch-var", { hasText: new RegExp(`^${name}`) }).locator("input");
+  check(
+    "the picker lists the variables of the model and says the choice is automatic",
+    (await page.locator("#characterisation .ch-vars summary").innerText()) === "Variables (2 of 2, automatic)",
+    await page.locator("#characterisation .ch-vars summary").innerText(),
+  );
+  await page.locator("#characterisation .ch-vars summary").click();
+  check(
+    "both variables are checked, with their units",
+    (await page.locator("#characterisation .ch-var input:checked").count()) === 2,
+  );
+  check("the spike train shows both, the membrane potential and the refractory timer", (await trainCharts()) === 2);
+  await variable("refr_t").uncheck();
+  check(
+    "unchecking a variable takes its charts away at once, from all the figures",
+    (await trainCharts()) === 1 &&
+      (await page
+        .locator("#characterisation .ch-section:nth-of-type(2) svg.ch-chart")
+        .first()
+        .getAttribute("aria-label")) === "V_m (mV) against t (ms)" &&
+      (await page
+        .locator("#characterisation .ch-section:nth-of-type(4) svg.ch-chart[aria-label^='refr_t']")
+        .count()) === 0,
+  );
+  check(
+    "the summary counts them and is no longer automatic",
+    (await page.locator("#characterisation .ch-vars summary").innerText()) === "Variables (1 of 2)",
+  );
+  check(
+    "nothing was run again",
+    (await page.locator("#characterisation .ch-run").innerText()) === "Run" && (await status()).includes(" s"),
+  );
+  await variable("V_m").click(); // the last one: back to the automatic choice (the box is checked again: click, do not uncheck)
+  check(
+    "unchecking the last one goes back to automatic",
+    (await trainCharts()) === 2 &&
+      (await page.locator("#characterisation .ch-vars summary").innerText()).endsWith("automatic)"),
+    `${await trainCharts()} charts, ${await page.locator("#characterisation .ch-vars summary").innerText()}`,
+  );
+  await variable("V_m").click(); // in the automatic choice both are checked: this one is taken away
+  check(
+    "a variable can be shown without the main one",
+    (await page
+      .locator("#characterisation .ch-section:nth-of-type(1) svg.ch-chart")
+      .first()
+      .getAttribute("aria-label")) === "refr_t (ms) against t (ms)",
+  );
+  check(
+    "the choice is kept in the browser, by name",
+    (await page.evaluate(() => localStorage.getItem("nestml-codium-characterisation-variables"))) === '["refr_t"]',
+  );
+  await page.locator("#characterisation .ch-var-auto").click();
+  check(
+    "the Automatic button goes back to the main variable and those that change",
+    (await page.locator("#characterisation .ch-vars summary").innerText()) === "Variables (2 of 2, automatic)" &&
+      (await trainCharts()) === 2,
+  );
   const chartWidth = () =>
     page.evaluate(() => document.querySelector("#characterisation svg.ch-chart")?.getBoundingClientRect().width ?? 0);
   const bodyWidth = () =>
@@ -331,8 +391,8 @@ export async function characterisation({ browser, server }) {
   );
 
   // the f-I curve takes long: the other figures are shown before it, it grows a point at a time, and Stop ends it
-  if (!(await page.locator("#characterisation details").evaluate((d) => d.open)))
-    await page.locator("#characterisation summary").click();
+  if (!(await page.locator("#characterisation details.ch-settings").evaluate((d) => d.open)))
+    await page.locator("#characterisation .ch-settings summary").click();
   await page.locator('input[aria-label="Currents"]').fill("41");
   await page.locator('input[aria-label="Run of each (ms)"]').fill("2000");
   await page.locator('input[aria-label="Sweep rates"]').fill("11");
@@ -413,8 +473,8 @@ export async function characterisation({ browser, server }) {
   );
 
   // a bad setting is refused in the page
-  if (!(await page.locator("#characterisation details").evaluate((d) => d.open)))
-    await page.locator("#characterisation summary").click();
+  if (!(await page.locator("#characterisation details.ch-settings").evaluate((d) => d.open)))
+    await page.locator("#characterisation .ch-settings summary").click();
   await page.locator('input[aria-label="Time step (ms)"]').fill("fast");
   await page.locator("#characterisation .ch-run").click();
   check("a setting that is not a number is named", (await status()) === "Time step must be a number", await status());

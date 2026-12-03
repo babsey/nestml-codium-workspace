@@ -431,6 +431,17 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
 - **Variables.** The state variables come from the getters of the generated class in the order of the code (`state_names`):
   a model that NESTML solves numerically keeps its state in an array `S_.ode_state` (conductance models, the Hodgkin-Huxley
   family), some keep both kinds; the solver's own variables (`..__X__..`, `..__d`) are not shown.
+- **Variable picker** (`characterisation-variables.ts`): a "Variables" section under the settings lists the state variables
+  of the model (with units) as checkboxes; the ones that are plotted are checked. The run records all of them, so a click
+  only draws the charts again (no run). Automatic (the default, and what "Automatic" gives): the main variable and up to three
+  that change (`plotVariables`); once something is clicked the choice is the list of names, drawn in the order of the model,
+  also variables that stay constant, in the synaptic response, the spike train and the pulse response alike (the pulse
+  current and the f-I and rate curves are not state variables). The choice is kept in localStorage by name
+  (`nestml-codium-characterisation-variables`): it applies to another model that has variables of those names, and when
+  none of them is there it is automatic; unchecking the last variable goes back to automatic. The threshold line is for the
+  main variable, the spike marks and the input marks go on the first chart. A re-draw while the run is still coming does
+  not rebuild the checkboxes unless the list or the checks changed (a click on a box being rebuilt would be lost); in
+  Playwright use `click()` on the last box, not `uncheck()`, which sees it checked again and clicks twice.
 - **Plots.** `characterisation-chart.ts` draws small SVG charts (pure arithmetic: `extent`, `niceTicks`, `formatTick`);
   `characterisation-view.ts` builds the three sections for the width of the panel: the panel measures its body and draws the
   charts that wide (a `ResizeObserver` draws them again when the width changes by 8 px or more: a bottom dock makes the panel

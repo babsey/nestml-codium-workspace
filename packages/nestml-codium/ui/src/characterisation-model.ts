@@ -4,16 +4,40 @@ import type { CharEvent, CharOptions, CharTrace, Characterisation } from "./api"
 
 export const MAX_EXTRA_PLOTS = 3; // besides the main variable, so a model with twenty state variables stays readable
 
-/** The variables to plot for a run: the main one first, then those that change, at most MAX_EXTRA_PLOTS of them. */
-export function plotVariables(result: Pick<Characterisation, "primary" | "variables">, trace: CharTrace): string[] {
-  const primary = result.primary;
+/**
+ * The variables to plot for a run. With a *selected* list (the person's choice): those of them that the model has, in the
+ * order of the model, also the ones that stay constant; when none of them is in the model (the choice was made for another
+ * model) it is as if there were no choice. Without one: the main variable first, then those that change, at most
+ * MAX_EXTRA_PLOTS of them.
+ */
+export function plotVariables(
+  result: Pick<Characterisation, "primary" | "variables">,
+  trace: CharTrace,
+  selected: readonly string[] | null = null,
+): string[] {
   const names = (result.variables ?? []).map((v) => v.name);
+  if (selected) {
+    const chosen = names.filter((n) => selected.includes(n) && trace.series[n]);
+    if (chosen.length) return chosen;
+  }
+  const primary = result.primary;
   const moves = (n: string): boolean => {
     const s = trace.series[n] ?? [];
     return s.length > 0 && Math.max(...s) - Math.min(...s) > 1e-9 * Math.max(1, Math.abs(s[0] ?? 0));
   };
   const rest = names.filter((n) => n !== primary && moves(n)).slice(0, MAX_EXTRA_PLOTS);
   return primary && trace.series[primary] ? [primary, ...rest] : rest;
+}
+
+/** The traces of a result: the synaptic response, the spike trains and the pulse response. */
+export function traces(result: Characterisation): CharTrace[] {
+  return [...(result.psp ?? []), ...(result.train ?? []), ...(result.pulse ? [result.pulse] : [])];
+}
+
+/** The variables that are plotted in at least one of the traces: what the picker shows as chosen. */
+export function plottedVariables(result: Characterisation, selected: readonly string[] | null): string[] {
+  const shown = new Set(traces(result).flatMap((t) => plotVariables(result, t, selected)));
+  return (result.variables ?? []).map((v) => v.name).filter((n) => shown.has(n));
 }
 
 export function unitOf(result: Pick<Characterisation, "variables">, name: string): string {

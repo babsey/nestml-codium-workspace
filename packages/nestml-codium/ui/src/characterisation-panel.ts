@@ -4,6 +4,7 @@
 
 import type { CharEvent, CharOptions, Characterisation } from "./api";
 import { applyEvent, emptyResult, fiProgress, readSettings, SETTINGS, sweepProgress } from "./characterisation-model";
+import { VariablePicker } from "./characterisation-variables";
 import { DEFAULT_WIDTH, renderResult } from "./characterisation-view";
 import { el } from "./dom";
 
@@ -26,6 +27,7 @@ export class CharacterisationPanel {
   private readonly run = el("button", "ch-run", "Run");
   private readonly body = el("div", "ch-body");
   private readonly fields = new Map<string, HTMLInputElement>();
+  private readonly picker = new VariablePicker(() => this.draw());
   private ranFor: string | null = null;
   private summaryText = ""; // what the status says about the last run, while the model is as it was
   private running: { stop: AbortController; model: string } | null = null; // the run that is going
@@ -51,7 +53,7 @@ export class CharacterisationPanel {
     settings.append(el("summary", "", "Settings"), this.form());
     this.status.setAttribute("role", "status");
     this.body.append(this.intro());
-    root.replaceChildren(bar, settings, this.body);
+    root.replaceChildren(bar, settings, this.picker.element, this.body);
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(() => {
         if (this.shown && Math.abs(this.width() - this.drawnAt) >= 8) this.draw(); // not for every pixel
@@ -107,7 +109,8 @@ export class CharacterisationPanel {
     if (!this.shown) return;
     this.drawnAt = this.width();
     const progress = this.arrived ? { arrived: this.arrived, stopped: this.running === null } : null;
-    this.body.replaceChildren(...renderResult(this.shown, this.drawnAt, progress));
+    this.body.replaceChildren(...renderResult(this.shown, this.drawnAt, progress, this.picker.selection));
+    this.picker.update(this.shown);
   }
 
   /** Draw at the next frame, once for all the events that came meanwhile (the f-I curve sends a point at a time). */
@@ -175,6 +178,7 @@ export class CharacterisationPanel {
       this.ranFor = null;
       this.shownModel = null;
       this.shown = null;
+      this.picker.update(null);
       this.arrived = null;
       this.summaryText = "";
       this.body.replaceChildren(this.intro());

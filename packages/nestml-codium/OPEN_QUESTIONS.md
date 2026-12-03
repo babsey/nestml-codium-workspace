@@ -42,7 +42,7 @@ Decisions that are not made yet. Each has a suggested default so work can contin
     owner to add this project to `GATEGUARD_EXEMPT_GLOBS`.
 13. **Characterisation: how far should it go?** The tab makes the figures of the NESTML model pages for one neuron (and a response to a spike train)
     (see LIMITATIONS). Open: stimuli beyond one spike and a current pulse (regular and bursting trains, noise, a
-    ramp; the Poisson train at a rate and the sweep of its rate exist); a choice of the variables to plot instead of "the ones that change"; a pool of two workers for the Hodgkin-Huxley family.
+    ramp; the Poisson train at a rate and the sweep of its rate exist); a pool of two workers for the Hodgkin-Huxley family.
     Default: keep it to these figures until someone needs more.
 14. **Should a run start by itself when the model is switched?** Today it does, once charts have been asked for (and
     the stored run is shown at once when there is one). The cost is a few seconds of CPU per unrun model (10-35 s for
