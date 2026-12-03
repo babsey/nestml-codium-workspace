@@ -42,7 +42,7 @@ Decisions that are not made yet. Each has a suggested default so work can contin
     owner to add this project to `GATEGUARD_EXEMPT_GLOBS`.
 13. **Characterisation: how far should it go?** The tab makes eight figures for one neuron in three views (see LIMITATIONS): the
     NESTML model pages' three and the spike train (Poisson, regular, bursting), the rate sweep, the ramp, the noisy current and a screen
-    of one parameter.
+    of one or two parameters.
     Open: noise beyond an input current (Ornstein-Uhlenbeck, synaptic), burst settings, a mix of trains, a heatmap for two parameters,
     a second neuron or a synapse in the loop. Default: keep it to these figures until someone needs more.
 14. **Should a run start by itself when the model is switched?** Today it does, once charts have been asked for (and
@@ -72,11 +72,11 @@ Things that can go wrong and are not fixed yet. Each has what limits the damage 
   the wait is cancelled too. Fix if it matters: a setting for the number of workers, or a priority for the model on the screen.
 - **A new setting that is missing from `PART_KEYS` serves stale parts.** A test checks that every setting is in some
   part, not that it is in the right one. Limit: that test; review new settings against the figures that use them.
-- **The UI tests depend on timing of the `toggle` event and the stream.** The e2e suite (127 checks for this tab, 447 in all) was
+- **The UI tests depend on timing of the `toggle` event and the stream.** The e2e suite (134 checks for this tab, 454 in all) was
   flaky until its waits were made explicit (`started`, `idle`, `settle`). Limit: the helpers; a new check must use them. Since the views
   (only the shown view is made) a check on a figure must also show its view first (`show(part)`). Chromium itself sometimes dies in a
   long run ("Target crashed", in a different place each time, about one run in three on the development machine; not reproduced as a
-  loop in the page): the browser is started with `--disable-gpu --disable-dev-shm-usage`, and a rerun is the cure.
+  loop in the page; the `save` scenario failed once in a full run on "Save is off while nothing changed" and passed 3 of 3 alone): the browser is started with `--disable-gpu --disable-dev-shm-usage`, and a rerun is the cure.
 - **The generated code runs in the worker with the user's rights.** It comes from NESTML for a model text the user
   wrote or imported (library models from GitHub). Limit: own process per call, killed on timeout, never imported in the
   server; there is no sandbox beyond that.
