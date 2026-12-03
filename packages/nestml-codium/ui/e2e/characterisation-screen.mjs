@@ -1,0 +1,66 @@
+// The Parameters view: one parameter of the model is changed over a range and one measure is made for each value.
+import { check } from "./lib.mjs";
+
+export async function screen(c) {
+  const { page, setting, requests, view } = c;
+  const part = "#characterisation .ch-group[data-part='screen']";
+  const note = () => page.locator(`${part} .ch-group-body .ch-note`).first().innerText();
+  const dots = () => page.locator(`${part} .ch-group-body circle.ch-dot`).count();
+  const settled = () => page.waitForFunction(() => window.__charDone(), null, { timeout: 90_000 });
+  requests(); // forget what came before
+  await view("parameters");
+  const titles = await page
+    .locator("#characterisation .ch-group:not([hidden]) > summary.ch-group-title")
+    .allTextContents();
+  check("the third view has the parameter screen alone", titles.join("|") === "Parameter screen", titles.join("|"));
+  check("it was made when the view was shown, and it alone", (await requests()).join("|") === "screen");
+  check(
+    "it says which parameter it changed and what it measured, with a point for each value",
+    /^tau_m from 5 to 15 ms \(9 values, the model has 10\), each 300 ms: the output rate for a constant current of/.test(
+      await note(),
+    ) && (await dots()) === 9,
+    await note(),
+  );
+  check(
+    "the empty fields say what was chosen and the field offers the parameters of the model",
+    (await page.locator("#characterisation input[aria-label='Parameter']").getAttribute("placeholder")) ===
+      "auto: tau_m" &&
+      (await page.locator("#ch-names-screen_param option").evaluateAll((os) => os.map((o) => o.value))).includes(
+        "V_th",
+      ),
+  );
+
+  // another parameter: the screen alone is made again
+  await setting("Parameter", "V_th", { settle: true });
+  check(
+    "changing the parameter makes the screen again and no other figure",
+    (await requests()).join("|") === "screen" && /^V_th from -?[\d.]+ to -?[\d.]+ mV/.test(await note()),
+    await note(),
+  );
+  // another measure, a choice
+  await page.locator("#characterisation select[aria-label='Measure']").selectOption("onset");
+  await settled();
+  check(
+    "a measure is chosen from a list: the onset current for each value",
+    /the current at which the neuron starts to fire/.test(await note()) && (await dots()) >= 2,
+    await note(),
+  );
+  await page.locator("#characterisation select[aria-label='Measure']").selectOption("psp");
+  await settled();
+  check(
+    "the response to a spike",
+    /the peak of the response of V_m to one spike on \w+/.test(await note()) && (await dots()) >= 2,
+    await note(),
+  );
+  // a parameter that the model does not have says so, in place of a figure
+  await setting("Parameter", "nothing_like_it", { settle: true });
+  check(
+    "a parameter that the model has not says so",
+    (await page.locator(`${part} .ch-empty`).innerText()).includes("no parameter nothing_like_it") &&
+      (await dots()) === 0,
+  );
+  await setting("Parameter", "", { settle: true });
+  await page.locator("#characterisation select[aria-label='Measure']").selectOption("rate");
+  await settled();
+  check("and the automatic choice is back", /^tau_m from/.test(await note()), await note());
+}

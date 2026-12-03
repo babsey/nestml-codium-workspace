@@ -63,6 +63,13 @@ export interface CharOptions {
   sweep_max: number | null;
   sweep_duration: number;
   fi_fine_step: number;
+  screen_param: string | null; // the parameter to change (null: the first of the usual ones the model has)
+  screen_measure: "rate" | "psp" | "onset";
+  screen_from: number; // the values run from screen_from to screen_to times the value of the model
+  screen_to: number;
+  screen_points: number;
+  screen_current: number | null;
+  screen_duration: number;
 }
 export interface CharTrace {
   t: number[]; // ms
@@ -81,6 +88,7 @@ export interface Characterisation {
   spike_ports?: string[];
   current?: { name: string; unit: string; via: "port" | "parameter" } | null;
   options?: CharOptions;
+  parameters?: { name: string; value: number; unit: string }[]; // the parameters of the model, for the screen
   psp?: (CharTrace & { port: string; weight: number; at: number })[];
   /** A Poisson spike train on each spike port: its spikes (ms), the response and the neuron's own spikes. */
   train?: (CharTrace & {
@@ -106,6 +114,20 @@ export interface Characterisation {
     /** The small steps right after the current at which the neuron starts to fire, on their own (null: none). */
     fine: { onset: number | null; step: number; currents: number[]; rates: (number | null)[] } | null;
     no_onset?: boolean; // the neuron did not fire with any current that was tried: there is no fine segment
+  } | null;
+  /** One measure of the model for each value of one of its parameters (`message`: why there is none). */
+  screen?: {
+    param: string | null;
+    measure: "rate" | "psp" | "onset";
+    unit: string | null; // the unit of the parameter
+    baseline?: number; // its value in the model
+    values: number[];
+    results: (number | null)[]; // null: the measure does not exist for that value (no spike, for the onset)
+    duration?: number;
+    current?: number | null; // the constant current of the rate
+    port?: string | null; // the spike port of the PSP
+    weight?: number | null;
+    message: string;
   } | null;
   notes?: string[];
   duration_s: number;

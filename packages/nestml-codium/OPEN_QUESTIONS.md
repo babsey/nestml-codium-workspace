@@ -40,10 +40,11 @@ Decisions that are not made yet. Each has a suggested default so work can contin
     package grows its own docs.
 12. **Hook friction.** A project hook blocks first-time file writes until facts are stated. Default: ask the
     owner to add this project to `GATEGUARD_EXEMPT_GLOBS`.
-13. **Characterisation: how far should it go?** The tab makes seven figures for one neuron (see LIMITATIONS): the NESTML
-    model pages' three and the spike train (Poisson, regular, bursting), the rate sweep, the ramp and the noisy current.
-    Open: noise beyond an input current (Ornstein-Uhlenbeck, synaptic), burst settings, a mix of trains, a second neuron
-    or a synapse in the loop. Default: keep it to these figures until someone needs more.
+13. **Characterisation: how far should it go?** The tab makes eight figures for one neuron in three views (see LIMITATIONS): the
+    NESTML model pages' three and the spike train (Poisson, regular, bursting), the rate sweep, the ramp, the noisy current and a screen
+    of one parameter.
+    Open: noise beyond an input current (Ornstein-Uhlenbeck, synaptic), burst settings, a mix of trains, two parameters at once
+    (a grid), a second neuron or a synapse in the loop. Default: keep it to these figures until someone needs more.
 14. **Should a run start by itself when the model is switched?** Today it does, once charts have been asked for (and
     the stored run is shown at once when there is one). The cost is a few seconds of CPU per unrun model (10-35 s for
     the Hodgkin-Huxley family). Default: keep, with the first open of the tab waiting for Run; revisit if it gets in the

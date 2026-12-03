@@ -55,7 +55,17 @@ export const withUnit = (name: string, unit: string): string => (unit ? `${name}
 export type SettingKey = keyof CharOptions;
 
 /** The fields of the settings form: a key, a label, a unit, and whether an empty field means "work it out". */
-export const SETTINGS: { key: SettingKey; label: string; unit: string; auto: boolean; step: string }[] = [
+export interface Setting {
+  key: SettingKey;
+  label: string;
+  unit: string;
+  auto: boolean; // an empty field means "work it out"
+  step: string;
+  /** A number (the default), a word to type (the name of a parameter), or one of some words. */
+  kind?: "number" | "text" | "choice";
+  choices?: string[];
+}
+export const SETTINGS: Setting[] = [
   { key: "weight", label: "Spike weight", unit: "", auto: true, step: "any" },
   { key: "train_rate", label: "Train rate", unit: "Hz", auto: false, step: "any" },
   { key: "train_weight", label: "Train weight", unit: "", auto: true, step: "any" },
@@ -81,17 +91,36 @@ export const SETTINGS: { key: SettingKey; label: string; unit: string; auto: boo
   { key: "fi_fine_before", label: "Fine below", unit: "", auto: false, step: "1" },
   { key: "fi_fine_after", label: "Fine above", unit: "", auto: false, step: "1" },
   { key: "fi_fine_step", label: "Fine step", unit: "pA", auto: false, step: "any" },
+  { key: "screen_param", label: "Parameter", unit: "", auto: true, step: "", kind: "text" },
+  {
+    key: "screen_measure",
+    label: "Measure",
+    unit: "",
+    auto: false,
+    step: "",
+    kind: "choice",
+    choices: ["rate", "psp", "onset"],
+  },
+  { key: "screen_from", label: "From (times the value)", unit: "", auto: false, step: "any" },
+  { key: "screen_to", label: "To (times the value)", unit: "", auto: false, step: "any" },
+  { key: "screen_points", label: "Values", unit: "", auto: false, step: "1" },
+  { key: "screen_current", label: "Current of the rate", unit: "pA", auto: true, step: "any" },
+  { key: "screen_duration", label: "Run of each value", unit: "ms", auto: false, step: "any" },
   { key: "step", label: "Time step", unit: "ms", auto: false, step: "any" },
 ];
 
 /** The settings in the fields: a number, or null for an empty field of an "auto" setting. A bad field is an error text. */
 export function readSettings(values: Record<string, string>): { options: Partial<CharOptions>; error: string | null } {
-  const options: Record<string, number | null> = {};
+  const options: Record<string, number | string | null> = {};
   for (const s of SETTINGS) {
     const raw = (values[s.key] ?? "").trim();
     if (raw === "") {
       if (s.auto) options[s.key] = null;
       continue; // an empty field of the others: the server's default
+    }
+    if (s.kind === "text" || s.kind === "choice") {
+      options[s.key] = raw; // a word: the server checks it
+      continue;
     }
     const n = Number(raw);
     if (!Number.isFinite(n)) return { options: {}, error: `${s.label} must be a number` };
@@ -113,6 +142,7 @@ export function emptyResult(): Characterisation {
     ramp: null,
     noise: null,
     fi: null,
+    screen: null,
     notes: [],
     duration_s: 0,
     cached: false,
@@ -132,6 +162,7 @@ export function applyEvent(r: Characterisation, event: CharEvent): Characterisat
     case "pulse":
     case "ramp":
     case "noise":
+    case "screen":
       (r as unknown as Record<string, unknown>)[event.part] = data;
       break;
     case "notes":
@@ -201,7 +232,7 @@ export function fiProgress(r: Characterisation): { done: number; total: number }
 }
 
 /** What "auto" came to in a result, for the settings that can be left to the model (shown in their empty fields). */
-export function autoValues(r: Characterisation): Record<string, number | null | undefined> {
+export function autoValues(r: Characterisation): Record<string, number | string | null | undefined> {
   return {
     weight: r.psp?.[0]?.weight,
     train_weight: r.train?.[0]?.weight,
@@ -211,5 +242,7 @@ export function autoValues(r: Characterisation): Record<string, number | null | 
     noise_std: r.noise?.std,
     fi_max: r.fi ? r.fi.currents[r.fi.currents.length - 1] : undefined,
     sweep_max: r.sweep?.[0]?.rates[r.sweep[0].rates.length - 1],
+    screen_current: r.screen?.current,
+    screen_param: r.screen?.param,
   };
 }

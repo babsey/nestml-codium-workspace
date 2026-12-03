@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 
 DEFAULTS: dict[str, float | int | None] = {
     "step": 0.1,  # ms, the time step of the simulation
@@ -31,7 +32,16 @@ DEFAULTS: dict[str, float | int | None] = {
     "sweep_points": 11,  # input rates of the sweep, from 0 to sweep_max
     "sweep_max": None,  # Hz, the largest input rate; None: twice the rate of the spike train
     "sweep_duration": 1000.0,  # ms of each run of the sweep
+    "screen_param": None,  # the parameter to change (a name); None: the first of the usual ones the model has
+    "screen_measure": "rate",  # what is measured for each value: "rate" at a constant current, "psp", "onset"
+    "screen_from": 0.5,  # the values run from screen_from to screen_to times the value of the model
+    "screen_to": 1.5,
+    "screen_points": 9,
+    "screen_current": None,  # the constant current of the rate; None: 1.5 times the onset of the model
+    "screen_duration": 300.0,  # ms of each run
 }
+
+IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 
 LIMITS: dict[str, tuple[float, float]] = {
     "step": (0.01, 1.0),
@@ -60,8 +70,25 @@ LIMITS: dict[str, tuple[float, float]] = {
     "sweep_points": (2, 41),
     "sweep_max": (0.1, 1e5),
     "sweep_duration": (100.0, 5000.0),
+    "screen_from": (-100.0, 100.0),
+    "screen_to": (-100.0, 100.0),
+    "screen_points": (2, 21),
+    "screen_current": (-1e6, 1e6),
+    "screen_duration": (50.0, 2000.0),
 }
-INTEGERS = {"fi_points", "fi_fine_before", "fi_fine_after", "train_seed", "train_kind", "noise_seed", "sweep_points"}
+# settings that are words: a name of a parameter (None: automatic) and one of the measures
+IDENTIFIER_OPTIONS = {"screen_param"}
+CHOICES: dict[str, tuple[str, ...]] = {"screen_measure": ("rate", "psp", "onset")}
+INTEGERS = {
+    "screen_points",
+    "fi_points",
+    "fi_fine_before",
+    "fi_fine_after",
+    "train_seed",
+    "train_kind",
+    "noise_seed",
+    "sweep_points",
+}
 OPTIONAL = {
     "weight",
     "pulse_amplitude",
@@ -71,7 +98,24 @@ OPTIONAL = {
     "fi_max",
     "train_weight",
     "sweep_max",
+    "screen_param",
+    "screen_current",
 }  # None means "work it out from the model"
+
+
+def _word(key: str, value: object) -> str | None:
+    """A setting that is a word: a parameter name (empty: automatic) or one of the choices."""
+    if not isinstance(value, str):
+        raise ValueError(f"option {key} must be text")
+    if key in CHOICES:
+        if value not in CHOICES[key]:
+            raise ValueError(f"option {key} must be one of {', '.join(CHOICES[key])}")
+        return value
+    if value == "":
+        return None
+    if not IDENTIFIER.fullmatch(value):
+        raise ValueError(f"option {key} must be the name of a parameter")
+    return value
 
 
 def parse_options(raw: object) -> dict[str, float | int | None]:
@@ -88,12 +132,17 @@ def parse_options(raw: object) -> dict[str, float | int | None]:
         if value is None and key in OPTIONAL:
             out[key] = None
             continue
+        if key in IDENTIFIER_OPTIONS or key in CHOICES:
+            out[key] = _word(key, value)
+            continue
         if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
             raise ValueError(f"option {key} must be a finite number")
         low, high = LIMITS[key]
         if not low <= value <= high:
             raise ValueError(f"option {key} must be between {low:g} and {high:g}")
         out[key] = int(value) if key in INTEGERS else float(value)
+    if out["screen_to"] <= out["screen_from"]:  # type: ignore[operator]
+        raise ValueError("screen_to must be larger than screen_from")
     if out["pulse_stop"] <= out["pulse_start"]:  # type: ignore[operator]
         raise ValueError("pulse_stop must be after pulse_start")
     if out["pulse_stop"] > out["pulse_total"]:  # type: ignore[operator]
@@ -103,7 +152,7 @@ def parse_options(raw: object) -> dict[str, float | int | None]:
 
 # The parts of a characterisation, in the order they are made, and the settings each of them depends on. A part is kept
 # (and found again) by these settings alone, so changing one setting makes only the parts that depend on it again.
-PARTS = ["psp", "train", "sweep", "pulse", "ramp", "noise", "fi"]
+PARTS = ["psp", "train", "sweep", "pulse", "ramp", "noise", "fi", "screen"]
 PART_KEYS: dict[str, list[str]] = {
     "meta": ["step"],  # the facts about the model: variables, ports, the current input
     "psp": ["step", "weight"],
@@ -114,6 +163,17 @@ PART_KEYS: dict[str, list[str]] = {
     "ramp": ["step", "ramp_max", "ramp_duration"],
     "noise": ["step", "noise_mean", "noise_std", "noise_duration", "noise_seed"],
     "fi": ["step", "fi_max", "fi_points", "fi_duration", "fi_fine_before", "fi_fine_after", "fi_fine_step"],
+    "screen": [
+        "step",
+        "weight",
+        "screen_param",
+        "screen_measure",
+        "screen_from",
+        "screen_to",
+        "screen_points",
+        "screen_current",
+        "screen_duration",
+    ],
 }
 
 

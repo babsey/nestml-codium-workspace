@@ -66,6 +66,7 @@ describe("renderResult", () => {
       "Response to a current ramp",
       "Response to a noisy current",
       "f-I curve",
+      "Parameter screen",
     ]);
     expect(parts[0].querySelectorAll("svg").length).toBeGreaterThanOrEqual(2); // V_m and refr_t
     expect(parts[3].querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(3); // V_m, refr_t, the current
@@ -85,6 +86,7 @@ describe("renderResult", () => {
       pulse: null,
       ramp: null,
       fi: null,
+      screen: null,
       current: null,
     });
     expect(parts.map((p) => p.querySelector(".ch-empty")?.textContent)).toEqual([
@@ -95,7 +97,31 @@ describe("renderResult", () => {
       "The model has no current input, so a current cannot be injected.",
       "The model has no current input, so a current cannot be injected.",
       "The model has no current input, so there is no f-I curve.",
+      "The parameter screen has not been made.",
     ]);
+  });
+  it("draws the parameter screen: a point for each value, the value of the model marked, and says what is measured", () => {
+    const screen = renderResult(RESULT)[7];
+    expect(screen.querySelectorAll("svg.ch-chart")).toHaveLength(1);
+    expect(screen.querySelectorAll("circle")).toHaveLength(3);
+    expect(screen.querySelectorAll("line.ch-moment.arrival")).toHaveLength(1); // the value of the model
+    expect(screen.textContent).toContain("tau_m from 5 to 15 ms (3 values, the model has 10), each 300 ms");
+    expect(screen.textContent).toContain("output rate for a constant current of 560 pA");
+  });
+  it("leaves out the values that have no result and says so; a screen that could not be made says why", () => {
+    const some = { ...RESULT.screen!, measure: "onset" as const, results: [null, 375, 300] };
+    const parts = renderResult({ ...RESULT, screen: some })[7];
+    expect(parts.querySelectorAll("circle")).toHaveLength(2);
+    expect(parts.textContent).toContain("1 of the values have no onset (the neuron did not fire)");
+    const none = {
+      param: null,
+      measure: "rate" as const,
+      unit: null,
+      values: [],
+      results: [],
+      message: "Nothing here.",
+    };
+    expect(renderResult({ ...RESULT, screen: none })[7].querySelector(".ch-empty")?.textContent).toBe("Nothing here.");
   });
   it("shows the reason, as text, when the model cannot be simulated", () => {
     const [box] = renderResult({
@@ -212,6 +238,7 @@ describe("a result that is still coming", () => {
       "Response to a current ramp",
       "Response to a noisy current",
       "f-I curve",
+      "Parameter screen",
     ]);
     expect(sections[0].querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(1);
     for (const waiting of sections.slice(1)) {

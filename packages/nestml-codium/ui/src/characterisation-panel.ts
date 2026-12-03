@@ -3,16 +3,9 @@
 // text it ran for is remembered so the tab can say when the model has changed since.
 
 import type { CharEvent, CharOptions, Characterisation } from "./api";
-import {
-  applyEvent,
-  autoValues,
-  emptyResult,
-  fiProgress,
-  readSettings,
-  SETTINGS,
-  sweepProgress,
-} from "./characterisation-model";
+import { applyEvent, emptyResult, fiProgress, readSettings, SETTINGS, sweepProgress } from "./characterisation-model";
 import { ALL_PARTS, GENERAL_KEYS, GROUP_PARTS, GROUPS, Groups, MARKER, type GroupId } from "./characterisation-groups";
+import { fillPlaceholders, makeField, type Field } from "./characterisation-form";
 import { viewBar } from "./characterisation-views";
 import { VariablePicker } from "./characterisation-variables";
 import { DEFAULT_WIDTH, renderResult } from "./characterisation-view";
@@ -37,7 +30,7 @@ export class CharacterisationPanel {
   private readonly status = el("span", "ch-status");
   private readonly run = el("button", "ch-run", "Run");
   private readonly body = el("div", "ch-body");
-  private readonly fields = new Map<string, HTMLInputElement>();
+  private readonly fields = new Map<string, Field>();
   private readonly intro = this.makeIntro();
   private readonly problem = el("div", "ch-problem-slot");
   private readonly notes = el("div", "ch-notes");
@@ -109,17 +102,9 @@ export class CharacterisationPanel {
   private form(keys: readonly string[], group: GroupId | "general"): HTMLElement {
     const form = el("div", "ch-form");
     for (const s of SETTINGS.filter((x) => keys.includes(x.key))) {
-      const label = el("label", "", s.label);
-      const input = el("input");
-      input.type = "text";
-      input.inputMode = "decimal";
-      input.placeholder = s.auto ? "auto" : "";
-      input.setAttribute("aria-label", s.unit ? `${s.label} (${s.unit})` : s.label);
       // a change of a setting makes the figures that depend on it again, no others (Enter or leaving the field)
-      input.addEventListener("change", () => this.commit(input, group));
-      input.addEventListener("keydown", (e) => e.key === "Enter" && this.commit(input, group));
-      this.fields.set(s.key, input);
-      label.append(input, el("span", "ch-unit", s.unit));
+      const { label, field } = makeField(s, (f) => this.commit(f, group));
+      this.fields.set(s.key, field);
       form.append(label);
     }
     return form;
@@ -262,7 +247,7 @@ export class CharacterisationPanel {
   }
 
   /** A setting was typed (Enter, or the field was left): when it changed, the figures that depend on it are made again. */
-  private commit(input: HTMLInputElement, group: GroupId | "general"): void {
+  private commit(input: Field, group: GroupId | "general"): void {
     if (input.value === (input.dataset.committed ?? "")) return; // Enter and the change that follows it: once
     input.dataset.committed = input.value;
     void this.changed(group);
@@ -388,12 +373,6 @@ export class CharacterisationPanel {
 
   /** What "auto" came to, shown in the empty fields. */
   private fillPlaceholders(r: Characterisation): void {
-    const o = r.options;
-    if (!o) return;
-    const worked = autoValues(r);
-    for (const [key, field] of this.fields) {
-      if (key in worked) field.placeholder = worked[key] == null ? "auto" : `auto: ${worked[key]}`;
-      else if (!field.value) field.placeholder = String(o[key as keyof CharOptions] ?? "");
-    }
+    fillPlaceholders(this.fields, r);
   }
 }

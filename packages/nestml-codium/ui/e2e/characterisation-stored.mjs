@@ -130,6 +130,7 @@ export async function stored(c) {
     timeout: 90_000,
   });
   await c.view("stimuli"); // a run makes the figures of the view that is shown: the others when it is shown
+  await c.view("parameters");
   await c.view("synapse");
   const stored = (await api(server, "/api/characterisation/stored", { code: NEURON, options: {} })).data;
   check("the run is stored on the server, for the text and the settings", stored?.verdict === "ok");

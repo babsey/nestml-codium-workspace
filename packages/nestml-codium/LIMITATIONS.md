@@ -195,6 +195,12 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **The noise is Gaussian white noise held for 2 ms at a time** (not a coloured or a synaptic one), added to the current only: no noise in a
   parameter or in the membrane, and the noise of one run is one seed. Its defaults (mean 0.8 and standard deviation 0.3 times the onset)
   are for a leaky neuron: a neuron with a slow membrane needs a larger one to fire.
+- **The parameter screen changes one parameter at a time**, over values from 0.5 to 1.5 times the one of the model (a zero is taken as 1), and
+  measures one of the output rate at a constant current (1.5 times the onset of the model), the peak of the response to one spike (one
+  weight for every value) and the onset current. The value is written into the generated neuron (`P_` and `recompute_internal_variables`),
+  **the state keeps what it was made with**: a changed `E_L` does not move the membrane potential the neuron starts from, and a parameter that
+  only the generated constructor uses (a table, a derived state) is not followed. No two parameters together, no grid. The onset measure runs a
+  search for each value (a few seconds each for a slow model).
 - **The ramp is one straight rise from 0** to a top current over one length: no steps, no down-ramp, no holding current before it. The first-spike
   current it reports is a little above the onset (the membrane lags the rising current), so the onset of the f-I curve is the better number.
 - **The rate sweep is Poisson only**; the train figure can be Poisson or regular (the same rate and weight on every spike port).

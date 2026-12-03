@@ -191,10 +191,12 @@ def test_the_parts_come_in_order_and_the_slow_f_i_curve_comes_last_a_point_at_a_
     swept = parts.index("fi_plan")
     # the pulse, the ramp, the noise, then the f-I curve last, a point at a time
     assert parts[pulse + 1 : pulse + 3] == ["ramp", "noise"] and pulse == swept - 3
-    assert set(parts[swept + 1 :]) == {"fi_point"}
+    assert parts[-1] == "screen"  # the screen of a parameter is the last
+    assert set(parts[swept + 1 : -1]) == {"fi_point"}
     plan = events[swept]["data"]
-    assert len(parts[swept + 1 :]) == len(plan["currents"]) and plan["fine"]["currents"] == [374.0, 375.0, 376.0]
-    assert [e["data"]["current"] for e in events[swept + 1 :]] == plan["currents"]  # a point for each current, in order
+    assert len(parts[swept + 1 : -1]) == len(plan["currents"]) and plan["fine"]["currents"] == [374.0, 375.0, 376.0]
+    # a point for each current, in order
+    assert [e["data"]["current"] for e in events[swept + 1 : -1]] == plan["currents"]
 
 
 def test_adding_up_the_events_gives_the_result_and_a_current_not_done_yet_has_no_rate():

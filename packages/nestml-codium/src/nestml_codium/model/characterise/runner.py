@@ -263,7 +263,7 @@ class Characteriser:
                 effective,
                 {**{k: v for k, v in event["data"].items() if k != "options"}, "findings": findings},
             )
-        elif part in ("psp", "train", "pulse", "ramp", "noise"):
+        elif part in ("psp", "train", "pulse", "ramp", "noise", "screen"):
             self._keep(part, code, effective, result[part])
         elif part in ("sweep_plan", "sweep_point") and part_done(result, "sweep", seen):
             self._keep("sweep", code, effective, result["sweep"])

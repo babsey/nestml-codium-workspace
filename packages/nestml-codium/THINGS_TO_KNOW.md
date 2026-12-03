@@ -500,9 +500,19 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   above them. The open state of a `<details>` is written by its `toggle` event, which comes a moment after the click: in
   e2e wait for the stored value before reloading, and open the group and its Settings before `fill` (the helper `setting`
   in `e2e/characterisation-run.mjs`), the fields of a closed group are hidden.
-- **Views** (`characterisation-views.ts`, `Groups.setView`): the seven figures are in two views chosen by buttons under the
-  Run bar, **Synapse** (response, train, rate sweep) and **Stimuli** (pulse, ramp, noise, f-I curve); a third, for a
-  screen of a parameter, is planned. The groups of the other view are `hidden` (their plots stay) and **are not made**:
+- **The parameter screen** (part `screen`, `screen.py`, `renderScreen` in `characterisation-screen.ts`): a parameter of the model is
+  changed over `screen_from`..`screen_to` times its value (`screen_points` values) and one measure is made for each: `rate` at a constant
+  current (`screen_current`, default 1.5x the onset), `psp` (the peak of the response to one spike on the first spike port, one weight for
+  all values) or `onset` (`find_onset`, the formula guess recomputed for the changed parameters). The changed value is written in `P_` and
+  `recompute_internal_variables(step)` is called (`screen.changed`: a wrapper `Model`); the state is not remade. It is **one event** that
+  comes last (after the f-I curve), is kept like the pulse, depends on `weight` for the psp measure (so a change of the spike weight asks for
+  it, `GROUP_PARTS.psp`), and holds `message` (and no values) when the model lacks the parameter, the current input or the spike port. The
+  meta lists `parameters` (name, value, unit) for the field's suggestions. Two settings are words, not numbers: `screen_param` (a name or
+  empty: automatic; checked against an identifier pattern in `options.py`, `kind: "text"` with a `<datalist>`) and `screen_measure` (one of
+  three, a `<select>`, `kind: "choice"`): `characterisation-form.ts` makes the fields. `ENGINE` is 5.
+- **Views** (`characterisation-views.ts`, `Groups.setView`): the eight figures are in three views chosen by buttons under the
+  Run bar, **Synapse** (response, train, rate sweep), **Stimuli** (pulse, ramp, noise, f-I curve) and **Parameters** (the
+  parameter screen). The groups of the other view are `hidden` (their plots stay) and **are not made**:
   `Groups.isOpen` is "open and in the view shown", so Run, a change of a setting and a switch of model make the figures of
   the view that is shown only, and choosing a view makes its open figures that have no plot (`viewChanged`; a run that is
   going carries on with the parts it has not made). The view is kept in localStorage

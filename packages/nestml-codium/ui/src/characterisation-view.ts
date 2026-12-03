@@ -7,6 +7,7 @@ import { drawChart, formatTick } from "./characterisation-chart";
 import { withUnit } from "./characterisation-model";
 import { renderNoise, renderPulse, renderRamp } from "./characterisation-currents";
 import { DEFAULT_WIDTH, section, tall, traceCharts } from "./characterisation-parts";
+import { renderScreen } from "./characterisation-screen";
 import { el } from "./dom";
 
 export { DEFAULT_WIDTH, renderNoise, renderPulse, renderRamp };
@@ -237,6 +238,7 @@ export function renderResult(
     wait("ramp", true) ? waiting("Response to a current ramp", stopped) : renderRamp(r, width, selected),
     wait("noise", true) ? waiting("Response to a noisy current", stopped) : renderNoise(r, width, selected),
     wait("fi_plan", true) ? waiting("f-I curve", stopped) : renderFiCurve(r, width, stopped),
+    wait("screen") ? waiting("Parameter screen", stopped) : renderScreen(r, width),
   ];
   for (const note of r.notes ?? []) out.push(el("p", "ch-note", note));
   return out;

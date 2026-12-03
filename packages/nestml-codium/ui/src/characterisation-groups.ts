@@ -8,13 +8,15 @@ import { addExports } from "./characterisation-export";
 import type { SettingKey } from "./characterisation-model";
 import { el } from "./dom";
 
-export type GroupId = "psp" | "train" | "sweep" | "pulse" | "ramp" | "noise" | "fi";
-export type ViewId = "synapse" | "stimuli";
+export type GroupId = "psp" | "train" | "sweep" | "pulse" | "ramp" | "noise" | "fi" | "screen";
+export type ViewId = "synapse" | "stimuli" | "parameters";
 
-/** The views, in the order of their buttons: what the neuron does with its synapses, and with injected currents. */
+/** The views, in the order of their buttons: what the neuron does with its synapses, with injected currents, and when
+ * one of its parameters is changed. */
 export const VIEWS: { id: ViewId; title: string }[] = [
   { id: "synapse", title: "Synapse" },
   { id: "stimuli", title: "Stimuli" },
+  { id: "parameters", title: "Parameters" },
 ];
 
 /** The groups in the order they are drawn, with the settings that belong to each. The titles are those of the figures. */
@@ -51,6 +53,20 @@ export const GROUPS: { id: GroupId; view: ViewId; title: string; keys: SettingKe
     title: "f-I curve",
     keys: ["fi_max", "fi_points", "fi_duration", "fi_fine_before", "fi_fine_after", "fi_fine_step"],
   },
+  {
+    id: "screen",
+    view: "parameters",
+    title: "Parameter screen",
+    keys: [
+      "screen_param",
+      "screen_measure",
+      "screen_from",
+      "screen_to",
+      "screen_points",
+      "screen_current",
+      "screen_duration",
+    ],
+  },
 ];
 
 /**
@@ -59,13 +75,14 @@ export const GROUPS: { id: GroupId; view: ViewId; title: string; keys: SettingKe
  * changed, else it is served as it was).
  */
 export const GROUP_PARTS: Record<GroupId, GroupId[]> = {
-  psp: ["psp"],
+  psp: ["psp", "screen"], // the PSP measure of the screen takes the weight
   train: ["train", "sweep"],
   sweep: ["sweep"],
   pulse: ["pulse"],
   ramp: ["ramp"],
   noise: ["noise"],
   fi: ["fi"],
+  screen: ["screen"],
 };
 export const ALL_PARTS: GroupId[] = GROUPS.map((g) => g.id);
 
@@ -78,6 +95,7 @@ export const MARKER: Record<GroupId, string> = {
   ramp: "ramp",
   noise: "noise",
   fi: "fi_plan",
+  screen: "screen",
 };
 
 /** The settings that are for every figure: they are not in a group. */
