@@ -523,11 +523,18 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   (100 000; a simple neuron does about 300 000) until a run has shown it (`learn` from `duration_s`, not for a run served from files, which
   counts the cached figures as work and so reads a little slow). It is redrawn when a setting is committed, a view is chosen, a figure is
   opened and a run ends; it turns red and says so when it passes the 150 s of the whole run. The defaults in the file mirror `options.py`.
+- **A stopped figure goes on** (`partial.py`, `runner._keep_partial`, `_resume`; `resume` in the worker request and in
+  `characterise_events`): when a run ends with a sweep, a curve or a screen that was asked for, begun and not whole (its time limit, Stop, a
+  closed stream, the limit of the run), what it had is kept under `partial_<part>` with the settings of the part (so it is only ever served
+  to the same settings). The next run puts those partials in the request; `fi_points`, `sweep_points` and `screen_response` take them as
+  `known` and give those points at once, without a run and without using the budget, then simulate the rest. The partial is not removed when the
+  figure is finished (it is pruned with the files), and `Characteriser.stored` never sees it. A test that replaces `characterise_events` must
+  accept `resume` as a fourth argument.
 - **The time limit of a figure** (`budget.py`, setting `part_budget`, 30 s, "Time limit of a figure" under Run): the rate sweep, the f-I
   curve and the parameter screen check a `Budget` between their points; when it is used up the figure ends with the points it has and a
   `limit` event (`part`, `after_s`, `done`, `of`) says so, and the figures after it are still made. The checks are between points, never
-  inside a run, and never after the last point (a finished figure is never marked). A stopped curve is **not kept** (`part_done` is false;
-  the screen is marked `incomplete`), so a later Run makes it again, and `part_budget` is in no `PART_KEYS` (it changes how far a figure
+  inside a run, and never after the last point (a finished figure is never marked). A stopped curve is **not kept** as a figure (`part_done` is false;
+  the screen is marked `incomplete`), but its points are kept as a *partial* (see below), so a later Run goes on from them, and `part_budget` is in no `PART_KEYS` (it changes how far a figure
   gets, not what a whole one holds; the test of the settings exempts it). The UI shows a note in the figure (`limitNote`) and no
   "Computing…". The whole run still has its own limit (`TIMEOUT_S`, 150 s) as a backstop. The real neuron is fast (about 60 points of 2 s
   in 4 s), so the e2e (`characterisation-limit.mjs`) makes the work bigger with a time step of 0.02 ms, not a smaller limit (5 s is the least).

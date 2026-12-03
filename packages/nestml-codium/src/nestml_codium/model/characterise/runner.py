@@ -31,6 +31,7 @@ from typing import Any
 
 from nestml_codium.model.characterise.events import events_of, fresh, merge, notes_for, part_done
 from nestml_codium.model.characterise.options import parse_options, parse_parts, part_options
+from nestml_codium.model.characterise.partial import LONG_PARTS, PARTIAL, partials
 from nestml_codium.model.characterise.slots import Slots
 from nestml_codium.model.characterise.store import ResultStore, part_key
 from nestml_codium.model.characterise.version import ENGINE, nestml_version
@@ -142,7 +143,7 @@ class Characteriser:
 
     # -- the parts that are kept -------------------------------------------
     def _key(self, part: str, code: str, effective: dict) -> str:
-        options = {} if part == "verdict" else part_options(part, effective)
+        options = {} if part == "verdict" else part_options(part.removeprefix(PARTIAL), effective)
         if self._store is not None:  # what is kept in files outlives the server, and NESTML may have changed since
             options = {**options, "nestml": self._version(), "engine": ENGINE}
         return part_key(code, part, options)
@@ -219,12 +220,12 @@ class Characteriser:
             text, lambda: bool(state.get("cancelled"))
         ):  # waiting for its turn: cancelling ends it
             return
+        result = fresh()
+        seen: set[str] = set()
+        have_facts = served is not None
         try:
             self._touch(code)
-            result = fresh()
-            seen: set[str] = set()
             complete = False
-            have_facts = served is not None
             for event in self._events(code, effective, missing, state):
                 part = event.get("part")
                 if part == "end":
@@ -244,9 +245,20 @@ class Characteriser:
                 return  # nobody is listening: no time to report
             yield {"part": "meta", "data": {"duration_s": round(time.monotonic() - started, 1), "cached": False}}
         finally:
+            self._keep_partial(code, effective, result, missing, seen)
             self._slots.release(text)
             if self._slots.idle:  # the code of a model that another run is using is not removed under it
                 self._prune_generated()
+
+    def _resume(self, code: str, effective: dict, parts: list[str]) -> dict[str, Any]:
+        """What the figures that are asked for had made when they were stopped (same settings), for the worker."""
+        found = {p: self._lookup(PARTIAL + p, code, effective) for p in parts if p in LONG_PARTS}
+        return {p: data for p, data in found.items() if data is not None}
+
+    def _keep_partial(self, code: str, effective: dict, result: dict, parts: list[str], seen: set[str]) -> None:
+        """The points of a long figure that was begun and is not whole: the next run goes on from them."""
+        for part, data in partials(result, parts, seen).items():
+            self._keep(PARTIAL + part, code, effective, data)
 
     def _no_current(self, code: str, effective: dict) -> bool:
         meta = self._lookup("meta", code, effective)
@@ -338,7 +350,13 @@ class Characteriser:
             assert proc.stdin is not None and proc.stdout is not None
             try:
                 cache = self._cache_dir(code)
-                request = {"code": code, "options": options, "parts": parts, "cache": str(cache) if cache else None}
+                request = {
+                    "code": code,
+                    "options": options,
+                    "parts": parts,
+                    "cache": str(cache) if cache else None,
+                    "resume": self._resume(code, options, parts),
+                }
                 proc.stdin.write(json.dumps(request))
                 proc.stdin.close()
             except OSError:

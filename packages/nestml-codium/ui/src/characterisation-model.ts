@@ -190,6 +190,7 @@ export function applyEvent(r: Characterisation, event: CharEvent): Characterisat
       r.notes = [...(r.notes ?? []), ...(data as string[])];
       break;
     case "sweep_plan": {
+      if (r.limits) delete r.limits.sweep; // made again: the stop of the run before is not this one's
       const plan = data as { duration: number; ports: { port: string; weight: number; rates: number[] }[] };
       r.sweep = plan.ports.map((p) => ({
         port: p.port,
@@ -207,6 +208,7 @@ export function applyEvent(r: Characterisation, event: CharEvent): Characterisat
       break;
     }
     case "fi_plan": {
+      if (r.limits) delete r.limits.fi;
       const plan = data as {
         currents: number[];
         duration: number;

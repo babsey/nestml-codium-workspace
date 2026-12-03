@@ -311,10 +311,16 @@ def fi_plan(opts: dict, default_max: float, onset: float | None) -> tuple[list[f
     return sorted({*[c for c in coarse if not low <= c <= high], *fine}), fine
 
 
-def fi_points(model: Model, opts: dict, current: dict, amplitudes: list[float]):
-    """The rate for each current, one after the other (a generator: the first ones can be shown while the rest run)."""
+def fi_points(
+    model: Model, opts: dict, current: dict, amplitudes: list[float], known: dict[float, float] | None = None
+):
+    """The rate for each current, one after the other (a generator: the first ones can be shown while the rest run).
+    The rates in *known* (a curve that was stopped, made with the same settings) are not made again."""
     for amplitude in amplitudes:
-        yield amplitude, _rate(model, opts, current, amplitude)
+        if known is not None and amplitude in known:
+            yield amplitude, known[amplitude]
+        else:
+            yield amplitude, _rate(model, opts, current, amplitude)
 
 
 def fi_curve(model: Model, opts: dict, current: dict, default_max: float, onset: float | None = None) -> dict:

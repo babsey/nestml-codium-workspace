@@ -32,4 +32,15 @@ export async function limit(c) {
     "the figures before it were made",
     (await page.locator("#characterisation .ch-group[data-part='noise'] svg.ch-chart").count()) >= 1,
   );
+  // Run again: the curve goes on from its points, so it gets further (or is whole) instead of starting again
+  await page.locator("#characterisation .ch-run").click();
+  await page.waitForFunction(() => document.querySelector("#characterisation .ch-run")?.textContent === "Stop");
+  await page.waitForFunction(() => window.__charDone(), null, { timeout: 90_000 });
+  const again = await page.locator("#characterisation .ch-group[data-part='fi'] .ch-limit").allInnerTexts();
+  const [, more] = again[0]?.match(/: (\d+) of \d+ currents are made/) ?? [];
+  check(
+    "Run goes on from the points it has: the curve gets further than before, or is whole",
+    again.length === 0 || Number(more) > Number(done),
+    `${done} then ${more ?? "whole"}`,
+  );
 }

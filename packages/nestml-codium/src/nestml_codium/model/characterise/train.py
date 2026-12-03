@@ -173,15 +173,21 @@ def sweep_plan(opts: dict, drives: list[dict]) -> dict:
     }
 
 
-def sweep_points(model: Model, opts: dict, plan: dict) -> Iterator[dict]:
+def sweep_points(
+    model: Model, opts: dict, plan: dict, known: dict[tuple[str, float], float] | None = None
+) -> Iterator[dict]:
     """The output rate for each input rate, one after the other (a generator: the curve can grow on the screen).
 
     The weight is the same all along (that of the train), so the curve shows how the neuron answers a stronger drive;
-    each run is a Poisson train of its own (seeds of their own, so the same settings give the same curve)."""
+    each run is a Poisson train of its own (seeds of their own, so the same settings give the same curve). The
+    outputs in *known* (``(port, rate)``: a sweep that was stopped, same settings) are not made again."""
     step = float(opts["step"])
     duration = float(plan["duration"])
     for i, port in enumerate(plan["ports"]):
         for k, rate in enumerate(port["rates"]):
+            if known is not None and (port["port"], rate) in known:
+                yield {"port": port["port"], "rate": rate, "out": known[(port["port"], rate)]}
+                continue
             seed = int(opts["train_seed"]) + 100 * (i + 1) + k
             times = poisson_times(rate, duration, seed)
             spikes = [(t, float(port["weight"]), port["port"]) for t in times]

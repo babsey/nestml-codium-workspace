@@ -103,11 +103,13 @@ def screen_response(
     current: dict | None,
     onset: float | None,
     budget: Budget | None = None,
+    resume: dict | None = None,
 ) -> dict[str, Any]:
     """The measure for each value of the parameter. ``results`` holds None where the measure does not exist (no spike
     at all for the onset). With a second parameter (``screen_param2``) the measure is made for every pair:
     ``grid[j][i]`` is the measure for ``values2[j]`` of the second and ``values[i]`` of the first, and ``results`` is
-    empty. A part that cannot be made says why in ``message`` and has no values."""
+    empty. A part that cannot be made says why in ``message`` and has no values. A screen that was stopped (*resume*,
+    made with the same settings) keeps the numbers it had: they are not made again."""
     step = float(opts["step"])
     measure = str(opts["screen_measure"])
     probe = model.make(step)
@@ -143,6 +145,7 @@ def screen_response(
     out.update(port=ports[0] if measure == "psp" else None, weight=weight)
     if name2:
         out.update(param2=name2, unit2=model.units.get(name2, ""), baseline2=params[name2], values2=values2, grid=[])
+    memo = _known(resume)
     total, made = len(values) * len(values2), 0
     if budget is not None:
         budget.start()
@@ -151,6 +154,11 @@ def screen_response(
         if name2:
             out["grid"].append(row)
         for value in values:
+            key = (second, value)
+            if key in memo:  # made before: no run, and no time of the budget
+                (row if name2 else out["results"]).append(memo[key])
+                made += 1
+                continue
             if budget is not None and budget.over():
                 out["incomplete"] = {"done": made, "of": total, "after_s": round(budget.used, 1)}
                 if name2:
@@ -166,6 +174,20 @@ def screen_response(
             (row if name2 else out["results"]).append(result)
             made += 1
     return out
+
+
+def _known(resume: dict | None) -> dict[tuple[float | None, float], float | None]:
+    """The numbers of a screen that was stopped, by ``(second value or None, value)``."""
+    if not resume or not resume.get("values"):
+        return {}
+    values = resume["values"]
+    if resume.get("grid") is not None:
+        return {
+            (second, values[i]): number
+            for second, row in zip(resume.get("values2", []), resume["grid"], strict=False)
+            for i, number in enumerate(row)
+        }
+    return {(None, value): number for value, number in zip(values, resume.get("results", []), strict=False)}
 
 
 def _measure(

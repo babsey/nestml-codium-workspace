@@ -143,3 +143,14 @@ describe("the screen of two parameters", () => {
     expect(s.textContent).toContain("3 of 9 values are made");
   });
 });
+
+it("a figure that is made again forgets that an earlier run stopped it", () => {
+  const r = emptyResult();
+  applyEvent(r, { part: "limit", data: { part: "fi", after_s: 5, done: 3, of: 9 } as never });
+  applyEvent(r, { part: "limit", data: { part: "sweep", after_s: 5, done: 3, of: 9 } as never });
+  applyEvent(r, { part: "fi_plan", data: { currents: [0, 1], duration: 100, fine: null } as never });
+  expect(r.limits?.fi).toBeUndefined();
+  expect(r.limits?.sweep).toBeDefined(); // the others stay
+  applyEvent(r, { part: "sweep_plan", data: { duration: 100, ports: [] } as never });
+  expect(r.limits?.sweep).toBeUndefined();
+});

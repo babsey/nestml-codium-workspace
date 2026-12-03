@@ -200,7 +200,8 @@ Things that do not work, or work only partly, as of the first version. Each is v
   counted as 15 runs. It says so ("a guess") until a run has shown the speed.
 - **A long figure has a time limit** (30 s, a setting, 5 to 600 s): the rate sweep, the f-I curve and the parameter screen stop between two
   points when it is used up and show the points they have. The limit is not checked inside a run (one point, up to 2 s for the curve, longer
-  for a big model), and the stopped figure is not kept: the next Run makes the whole figure again. The whole run still stops at 150 s.
+  for a big model), and a stopped figure is not kept as a figure: the next Run goes on from its points (they are kept for the same settings only; a change of one setting
+  of the figure starts it again). The whole run still stops at 150 s.
 - **The parameter screen changes one parameter, or two** (the second gives a curve for each of up to 7 values, both over the same range of factors), over values from 0.5 to 1.5 times the one of the model (a zero is taken as 1), and
   measures one of the output rate at a constant current (1.5 times the onset of the model), the peak of the response to one spike (one
   weight for every value) and the onset current. The value is written into the generated neuron (`P_` and `recompute_internal_variables`),

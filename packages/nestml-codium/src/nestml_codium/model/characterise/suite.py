@@ -40,8 +40,14 @@ from nestml_codium.model.characterise.train import (
 )
 
 
-def characterise_events(model: Model, opts: dict, parts: list[str] | None = None) -> Iterator[dict[str, Any]]:
-    """The experiments as events: the facts and the notes, then the parts asked for (all of them by default)."""
+def characterise_events(
+    model: Model, opts: dict, parts: list[str] | None = None, resume: dict[str, Any] | None = None
+) -> Iterator[dict[str, Any]]:
+    """The experiments as events: the facts and the notes, then the parts asked for (all of them by default).
+
+    *resume* has what a sweep, a curve or a screen had made when it was stopped (made with the same settings): those
+    points come at once and only the rest is simulated."""
+    resume = resume or {}
     wanted = list(PARTS) if parts is None else [p for p in PARTS if p in parts]
     probe = model.make(float(opts["step"]))
     names = state_names(probe)
@@ -86,7 +92,13 @@ def characterise_events(model: Model, opts: dict, parts: list[str] | None = None
         yield {"part": "sweep_plan", "data": plan}
         budget.start()
         total = sum(len(p["rates"]) for p in plan["ports"])
-        for done, point in enumerate(sweep_points(model, opts, plan), start=1):
+        known = {
+            (r["port"], x): o
+            for r in resume.get("sweep") or []
+            for x, o in zip(r["rates"], r["outputs"], strict=True)
+            if o is not None
+        }
+        for done, point in enumerate(sweep_points(model, opts, plan, known), start=1):
             yield {"part": "sweep_point", "data": point}
             if done < total and budget.over():
                 yield limit_event("sweep", budget, done, total)
@@ -120,7 +132,11 @@ def characterise_events(model: Model, opts: dict, parts: list[str] | None = None
                 curve["fine"] = {"onset": start, "step": float(opts["fi_fine_step"]), "currents": fine}
             yield {"part": "fi_plan", "data": curve}
             budget.start()
-            for done, (amplitude, rate) in enumerate(fi_points(model, opts, current, amplitudes), start=1):
+            before = resume.get("fi") or {}
+            known = {
+                c: r for c, r in zip(before.get("currents", []), before.get("rates", []), strict=False) if r is not None
+            }
+            for done, (amplitude, rate) in enumerate(fi_points(model, opts, current, amplitudes, known), start=1):
                 yield {"part": "fi_point", "data": {"current": amplitude, "rate": rate}}
                 if done < len(amplitudes) and budget.over():
                     yield limit_event("fi", budget, done, len(amplitudes))
@@ -132,7 +148,9 @@ def characterise_events(model: Model, opts: dict, parts: list[str] | None = None
         needs_onset = str(opts["screen_measure"]) == "rate" and opts["screen_current"] is None
         yield {
             "part": "screen",
-            "data": screen_response(model, opts, primary, ports, current, onset() if needs_onset else None, budget),
+            "data": screen_response(
+                model, opts, primary, ports, current, onset() if needs_onset else None, budget, resume.get("screen")
+            ),
         }
 
 

@@ -90,7 +90,13 @@ def _reusable(cache: Path | None) -> dict | None:
     return info if info.get("nestml") == _version() and (cache / PACKAGE).is_dir() else None
 
 
-def events(code: str, raw_options: object, parts: list[str] | None = None, cache: Path | None = None) -> Iterator[dict]:
+def events(
+    code: str,
+    raw_options: object,
+    parts: list[str] | None = None,
+    cache: Path | None = None,
+    resume: dict | None = None,
+) -> Iterator[dict]:
     """The characterisation as events (see ``events.py``): ``stage`` events while the code is made, then the parts.
 
     *parts* are the parts to make (None: all). *cache* is a folder where the generated code is kept for this model: when
@@ -128,7 +134,7 @@ def events(code: str, raw_options: object, parts: list[str] | None = None, cache
             continuous = [(port, unit.strip()) for port, unit in CONTINUOUS_PORT.findall(code)]
             model = Model(make=lambda step: cls(step), name=name, units=units, continuous=continuous)
             yield {"part": "verdict", "data": {"verdict": "ok", "detail": None, "findings": findings}}
-            yield from characterise_events(model, options, parts)
+            yield from characterise_events(model, options, parts, resume)
         except Exception as exc:  # noqa: BLE001 (whatever the generated code does wrong is an outcome, not a crash)
             # most often the Python target's generated code that does not run (it misses a function such as `ln`)
             yield _verdict("cannot_simulate", f"the generated code failed: {type(exc).__name__}: {exc}", findings)
@@ -169,7 +175,8 @@ def main() -> None:
     try:
         cache = payload.get("cache")
         parts = parse_parts(payload.get("parts"))
-        for event in events(payload["code"], payload.get("options"), parts, Path(cache) if cache else None):
+        resume = payload.get("resume") if isinstance(payload.get("resume"), dict) else None
+        for event in events(payload["code"], payload.get("options"), parts, Path(cache) if cache else None, resume):
             emit(event)
     except ValueError as exc:  # bad options: the server checks them first, so this is only a second line of defence
         emit(_verdict("internal", str(exc)))

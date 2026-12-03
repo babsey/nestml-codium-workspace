@@ -72,6 +72,6 @@ export function limitNote(
     "p",
     "ch-note ch-limit",
     `Stopped after ${limit.after_s} s, the time limit of a figure: ${limit.done} of ${limit.of} ${what} are made. ` +
-      'Raise "Time limit of a figure" in the settings under Run, or make the figure smaller; Run makes it again.',
+      'Run goes on from these points. Raise "Time limit of a figure" in the settings under Run, or make the figure smaller.',
   );
 }
