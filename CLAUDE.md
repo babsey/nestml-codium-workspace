@@ -21,4 +21,5 @@ uv workspace: `packages/nestml-codium` (engine, HTTP API, CodeMirror UI) and `pa
 - Never commit without running `check-all.sh`. Push only when the user asks for it.
 - Docs to update with behaviour changes: `LIMITATIONS.md`, `PLAN.md`, `THINGS_TO_KNOW.md`, `OPEN_QUESTIONS.md` (in `packages/nestml-codium/`).
 - `make check-all` (with or without `ARGS=--e2e`) outlasts the default 120 s tool timeout: run it in the background and do not edit sources while it runs. Wait for it by process id (`while kill -0 <pid>`): `until ! pgrep -f check-all.sh` matches itself and never ends.
+- The server prints its link with a token (`http://127.0.0.1:8766/?t=...`) as the first line of its output; the token changes at every restart, so read it from the background task output file when asked to open the app.
 - Restart the app by killing only the process on its port: `pkill -f bin/nestml-codium` also kills the server of a running e2e.
