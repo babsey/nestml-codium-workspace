@@ -42,7 +42,7 @@ Decisions that are not made yet. Each has a suggested default so work can contin
     owner to add this project to `GATEGUARD_EXEMPT_GLOBS`.
 13. **Characterisation: how far should it go?** The tab makes the figures of the NESTML model pages for one neuron (and a response to a spike train)
     (see LIMITATIONS). Open: stimuli beyond one spike and a current pulse (bursting trains, noise; the
-    ramp, the regular and the Poisson train at a rate and the sweep of its rate exist); a pool of two workers for the Hodgkin-Huxley family.
+    ramp, the regular and the Poisson train at a rate and the sweep of its rate exist); (a pool of two workers exists).
     Default: keep it to these figures until someone needs more.
 14. **Should a run start by itself when the model is switched?** Today it does, once charts have been asked for (and
     the stored run is shown at once when there is one). The cost is a few seconds of CPU per unrun model (10-35 s for
@@ -65,9 +65,10 @@ Decisions that are not made yet. Each has a suggested default so work can contin
 
 Things that can go wrong and are not fixed yet. Each has what limits the damage today.
 
-- **A slow model holds the one worker.** One characterisation runs at a time (lock) with a 150 s timeout. A
-  Hodgkin-Huxley model takes 10-35 s per model, and a switch of model cancels the run, but two clients share the lock.
-  Limit: the cancel kills the worker's process group. See question 13 for a pool.
+- **Two slow models still fill both workers.** Two characterisations run at once (`WORKERS`); a third waits, a model with the same text
+  as a running one waits for it, and a switch of model cancels the run. A user with several browser tabs on slow models (the
+  Hodgkin-Huxley family, 10-35 s each) can still queue behind two of them. Limit: the cancel kills the worker's process group, and
+  the wait is cancelled too. Fix if it matters: a setting for the number of workers, or a priority for the model on the screen.
 - **A new setting that is missing from `PART_KEYS` serves stale parts.** A test checks that every setting is in some
   part, not that it is in the right one. Limit: that test; review new settings against the figures that use them.
 - **The UI tests depend on timing of the `toggle` event and the stream.** The e2e suite (107 checks for this tab) was

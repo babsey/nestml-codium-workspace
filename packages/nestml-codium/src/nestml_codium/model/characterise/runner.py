@@ -31,6 +31,7 @@ from typing import Any
 
 from nestml_codium.model.characterise.events import events_of, fresh, merge, notes_for, part_done
 from nestml_codium.model.characterise.options import parse_options, parse_parts, part_options
+from nestml_codium.model.characterise.slots import Slots
 from nestml_codium.model.characterise.store import ResultStore, part_key
 from nestml_codium.model.characterise.version import ENGINE, nestml_version
 from nestml_codium.model.validate.checker import ensure_checkable
@@ -92,6 +93,7 @@ class Characteriser:
         store: ResultStore | None = None,
         generated: Path | None = None,
         nestml: str | None = None,
+        workers: int = 1,
     ) -> None:
         self._store = store  # finished parts as files: they outlive the server and the cache below
         self._generated = Path(generated) if generated else None  # where the generated code of a model is kept
@@ -101,7 +103,7 @@ class Characteriser:
         self._cache_size = cache_size
         self._cache: OrderedDict[str, dict] = OrderedDict()
         self._cache_lock = threading.Lock()
-        self._run_lock = threading.Lock()  # one at a time: each keeps a CPU busy for seconds
+        self._slots = Slots(workers)  # a few at a time (each keeps a CPU busy for seconds), one for each model text
 
     # -- what is asked ----------------------------------------------------
     def stored(self, code: str, options: object = None, parts: object = None) -> dict | None:
@@ -210,10 +212,13 @@ class Characteriser:
             ):
                 yield {"part": "meta", "data": {"duration_s": round(time.monotonic() - started, 1), "cached": True}}
                 return
-        while not self._run_lock.acquire(timeout=0.2):  # waiting for the run before this one: cancelling ends the wait
-            if state.get("cancelled"):
-                return
+        text = self._text_key(code)
+        if not self._slots.acquire(
+            text, lambda: bool(state.get("cancelled"))
+        ):  # waiting for its turn: cancelling ends it
+            return
         try:
+            self._touch(code)
             result = fresh()
             seen: set[str] = set()
             complete = False
@@ -237,8 +242,9 @@ class Characteriser:
                 return  # nobody is listening: no time to report
             yield {"part": "meta", "data": {"duration_s": round(time.monotonic() - started, 1), "cached": False}}
         finally:
-            self._run_lock.release()
-            self._prune_generated()
+            self._slots.release(text)
+            if self._slots.idle:  # the code of a model that another run is using is not removed under it
+                self._prune_generated()
 
     def _no_current(self, code: str, effective: dict) -> bool:
         meta = self._lookup("meta", code, effective)
@@ -263,10 +269,21 @@ class Characteriser:
             self._keep("fi", code, effective, result["fi"])
 
     # -- the generated code ---------------------------------------------
+    @staticmethod
+    def _text_key(code: str) -> str:
+        return hashlib.sha256(code.encode("utf-8")).hexdigest()[:32]
+
     def _cache_dir(self, code: str) -> Path | None:
         if self._generated is None:
             return None
-        return self._generated / hashlib.sha256(code.encode("utf-8")).hexdigest()[:32]
+        return self._generated / self._text_key(code)
+
+    def _touch(self, code: str) -> None:
+        """Mark the generated code of this text as used now: the models used last are the ones that are kept."""
+        folder = self._cache_dir(code)
+        if folder is not None:
+            with contextlib.suppress(OSError):
+                os.utime(folder)
 
     def _prune_generated(self) -> None:
         """Keep the generated code of the models used last."""

@@ -65,8 +65,7 @@ def test_closing_the_stream_stops_the_worker_and_keeps_nothing(tmp_path):
         if event["part"] == "fi_point":
             break  # the first point of a long curve is in: nobody wants the rest
     stream.close()
-    assert runner._run_lock.acquire(blocking=False), "the run must be over (the lock free) once the stream is closed"
-    runner._run_lock.release()
+    assert runner._slots.idle, "the run must be over (no slot held) once the stream is closed"
     # what was finished is kept (the facts, the quick figures); the curve that was not is not: no whole result
     assert runner.stored(code, options) is None
     kept = ResultStore(tmp_path).count()
@@ -126,8 +125,7 @@ def test_cancelling_a_run_from_another_thread_kills_the_worker_and_ends_the_stre
     stream.cancel()
     thread.join(5)
     assert not thread.is_alive() and time.monotonic() - began < 3  # not the 60 s of the worker
-    assert runner._run_lock.acquire(blocking=False)  # the next run is not kept waiting
-    runner._run_lock.release()
+    assert runner._slots.idle  # the next run is not kept waiting
     assert runner.stored("model m:\n") is None  # a run that did not finish is not kept
 
 

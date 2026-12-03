@@ -26,6 +26,7 @@ from nestml_codium.model.validate.warm import WarmValidator
 from nestml_codium.workbench.environment import describe
 
 UI_STATE_KEYS = ("model_id", "version", "cursor_line", "selection")
+WORKERS = 2  # characterisations that run at once (each is a process that keeps a CPU busy)
 
 
 class WorkbenchCore:
@@ -43,7 +44,9 @@ class WorkbenchCore:
         self.generation = GenerationChecker(python)  # one process per call: generating code takes seconds
         # one process per call (it generates code, then simulates); finished results are files in the workspace
         runs = workspace.root / ".characterisation"
-        self.characterise = Characteriser(python, store=ResultStore(runs), generated=runs / "generated")
+        self.characterise = Characteriser(
+            python, store=ResultStore(runs), generated=runs / "generated", workers=WORKERS
+        )
         self.library_dir = Path(library_dir) if library_dir else default_library_dir()
         # docs live beside an explicit library folder, so tests and custom setups stay in their own folder
         self.docs_dir = (

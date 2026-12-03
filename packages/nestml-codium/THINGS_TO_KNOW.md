@@ -126,7 +126,7 @@ node, level, code, position, message)` in every NESTML we tried (8.2 to 9.0.1). 
 
 - `POST /api/characterisation` `{code, options}`: the three figures of the NESTML model pages for the model text
   (synaptic response, response to a current pulse, f-I curve). Slow (generates code, then simulates): own process per
-  call (`model/characterise/`), one at a time, timeout 150 s, cached by code and options. `options` is checked and limited
+  call (`model/characterise/`), two at a time (one for each model text), timeout 150 s, cached by code and options. `options` is checked and limited
   (`options.py`, a 400 for a bad one). `POST /api/characterisation/stream` is the same run as a stream of events (see "The parts come one at a time"); `POST /api/characterisation/stored` (same body) only looks for a result that an
   earlier run left in a file and answers it, or `null`: it never starts a run. Answers `verdict` `ok` (with `psp`, `pulse`, `fi`, `variables`, `threshold`,
   `current`, `notes`), `model_errors`, `cannot_simulate`, `timeout` or `internal`.
@@ -427,6 +427,13 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   none), and its traces are in the variable picker (`traces()`). Adding a part means: `PARTS`, `PART_KEYS`, `suite`, `events`
   (`fresh`, `merge`, `events_of`, `part_done`), `runner` (kept parts, no-current), `ENGINE`, and in the UI `GROUPS`/`GROUP_PARTS`/`MARKER`,
   `SETTINGS`, `emptyResult`/`applyEvent`, `renderResult` (the section order is the group order) and the e2e lists of requests.
+- **Two characterisations at once** (`slots.py`, `Characteriser(workers=)`, `WORKERS = 2` in `core.py`; a bare `Characteriser` has 1): `Slots`
+  lets at most `workers` runs hold a worker, and **never two runs of one model text**, because both would put the generated code in the text's
+  folder (`worker._keep` removes the old folder before it moves the new one in, under a worker that imports from it). Runs of different texts
+  go side by side (measured: the example and the conductance model together took 12.7 s, the longer of the two). A run that waits takes the text
+  first and then a slot (so it never holds a slot while it waits for its text) and looks every 0.2 s whether it was cancelled. The generated
+  folders are pruned only when no run is going (`Slots.idle`), and a run marks its folder as used (`_touch`) so the models used last are the ones kept.
+  Tests that used `runner._run_lock` use `runner._slots.idle`.
 - **The parts come one at a time** (`events.py`, `suite.characterise_events`, `runner.stream`): the worker writes one JSON
   event a line to stdout as soon as a part is ready: `stage` (`generating`, `simulating`), `verdict`, `meta`, `psp`, `train`,
   `pulse`, `notes`, then `fi_plan` and a `fi_point` for each current, the slow one last (a curve of 40 currents with long runs
@@ -437,7 +444,7 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   older `POST /api/characterisation` still answers the whole result. **Stop and switching models cancel the run**:
   Run is a Stop button while it goes; the page aborts the request, and the server (`RunResponse` in `api.py`) cancels and
   closes the run when the response ends however it ends, which kills the worker (`RunStream.cancel`, from any thread: it also
-  ends a wait behind another run) and frees the lock at once; an unfinished run is not kept. Without that a client that went
+  ends a wait behind another run) and frees its slot at once; an unfinished run is not kept. Without that a client that went
   away left the worker running and the next run queued behind it for minutes.
 - **One part at a time, and changing a setting makes only what depends on it again.** Every part (the facts about the model,
   the synaptic response, the spike train, the rate sweep, the pulse response, the f-I curve) is kept on its own, under the key

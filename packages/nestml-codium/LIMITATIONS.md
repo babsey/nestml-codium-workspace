@@ -220,7 +220,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **Switching to a model that was never run starts a simulation by itself** (a few seconds; 10-35 s for the
   Hodgkin-Huxley family) while the tab is open, and stops the run that is going for the model that was left (the worker is
   killed, nothing is kept of it). Only the runs that finished are kept in files; the quick figures of a run that was stopped
-  are on the screen but not stored, so the model is run again the next time. The server runs one at a time.
+  are on the screen but not stored, so the model is run again the next time. The server runs two at a time (`WORKERS`), and never two of one model text.
 - **A figure that is closed is not made and has no plot until it is opened**: a model switch, Run and a setting only make
   the open ones; a closed figure that was made keeps its plot (it is still right) until a setting it depends on changes.
   Opening a figure with no plot makes it at once. With all the figures closed Run says "Open a figure to make it".
