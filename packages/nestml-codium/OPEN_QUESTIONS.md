@@ -64,9 +64,6 @@ Decisions that are not made yet. Each has a suggested default so work can contin
 
 Things that can go wrong and are not fixed yet. Each has what limits the damage today.
 
-- **Stored runs go stale silently across NESTML versions.** The key holds the model text and the settings, not the
-  NESTML version, so a result made with 9.0.0 is shown on 9.0.1. The generated-code cache does record the version.
-  Limit: runs are a cache, "Run" makes them again. Fix if it matters: put the version into `part_key`.
 - **A slow model holds the one worker.** One characterisation runs at a time (lock) with a 150 s timeout. A
   Hodgkin-Huxley model takes 10-35 s per model, and a switch of model cancels the run, but two clients share the lock.
   Limit: the cancel kills the worker's process group. See question 13 for a pool.

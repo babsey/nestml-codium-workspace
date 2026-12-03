@@ -6,8 +6,10 @@ from types import SimpleNamespace
 
 import pytest
 from nestml_codium.model.characterise.experiments import Model
+from nestml_codium.model.characterise.version import nestml_version
 
 EXAMPLE = Path(__file__).parents[3] / "examples" / "iaf_psc_delta.nestml"
+VERSION = nestml_version(sys.executable)  # what a runner that cannot run anything must be told: it cannot ask
 posix_only = pytest.mark.skipif(sys.platform == "win32", reason="the fake interpreters are shell scripts")
 
 

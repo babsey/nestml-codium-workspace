@@ -3,12 +3,13 @@
 import sys
 
 import pytest
-from characterise_support import EXAMPLE, SYNAPSE, model
+from characterise_support import EXAMPLE, SYNAPSE, VERSION, model
 from nestml_codium.model.characterise.events import fresh, merge
 from nestml_codium.model.characterise.options import DEFAULTS, PARTS, parse_options, parse_parts, part_options
 from nestml_codium.model.characterise.runner import Characteriser
 from nestml_codium.model.characterise.store import ResultStore
 from nestml_codium.model.characterise.suite import characterise
+from nestml_codium.model.characterise.version import nestml_version
 
 
 def test_the_parts_to_make_are_checked_and_come_in_the_order_they_are_made():
@@ -101,7 +102,9 @@ def test_a_part_that_was_made_is_found_again_by_a_new_server_from_the_files(part
     runner, _, code = parts_runner
     runner.run(code, {**QUICK, "pulse_amplitude": 400.0})  # made here, so that this test stands on its own
     store = runner._store
-    again = Characteriser("/nonexistent/python", store=store, generated=None)  # no memory, no Python: only the files
+    again = Characteriser(
+        "/nonexistent/python", nestml=VERSION, store=store, generated=None
+    )  # no memory, no Python: only the files
     stored = again.stored(code, {**QUICK, "pulse_amplitude": 400.0})
     assert stored is not None and stored["cached"] is True and stored["pulse"]["amplitude"] == 400.0
     assert again.stored(code, {**QUICK, "pulse_amplitude": 123.0}) is None  # this one was never made
@@ -146,7 +149,7 @@ def test_a_result_is_kept_for_the_parts_asked_for_even_when_the_others_were_neve
     runner = Characteriser(sys.executable, store=ResultStore(tmp_path / "runs"), generated=tmp_path / "generated")
     code = EXAMPLE.read_text(encoding="utf-8")
     runner.run(code, QUICK, ["psp", "pulse"])  # only these two were made
-    again = Characteriser("/nonexistent/python", store=runner._store)
+    again = Characteriser("/nonexistent/python", nestml=VERSION, store=runner._store)
     assert again.stored(code, QUICK) is None  # not all the parts: the train was never made
     assert again.stored(code, QUICK, ["fi"]) is None
     some = again.stored(code, QUICK, ["psp", "pulse"])
@@ -165,3 +168,20 @@ def test_the_stored_route_takes_the_parts_too(tmp_path):
     assert parts.core.characterisation_stored("model m:\n", {}, ["fi"]) is None
     assert parts.core.characterisation_stored("model m:\n", {}) is None
     assert seen == [["fi"], None]
+
+
+def test_a_part_kept_in_a_file_belongs_to_the_version_of_nestml_that_made_it(tmp_path):
+    code = EXAMPLE.read_text(encoding="utf-8")
+    options = parse_options(None)
+    old = Characteriser(sys.executable, store=ResultStore(tmp_path), nestml="9.0.0")
+    new = Characteriser(sys.executable, store=ResultStore(tmp_path), nestml="9.0.1")
+    assert old._key("psp", code, options) != new._key("psp", code, options)
+    assert old._key("verdict", code, options) != new._key("verdict", code, options)
+    assert old._key("psp", code, options) == Characteriser(
+        sys.executable, store=ResultStore(tmp_path), nestml="9.0.0"
+    )._key("psp", code, options)
+
+
+def test_the_version_is_asked_of_the_interpreter_once_and_an_interpreter_that_cannot_say_is_unknown():
+    assert nestml_version(sys.executable) not in ("", "?")
+    assert nestml_version("/nonexistent/python") == "?"

@@ -3,7 +3,7 @@
 import sys
 
 import pytest
-from characterise_support import EXAMPLE, SYNAPSE
+from characterise_support import EXAMPLE, SYNAPSE, VERSION
 from nestml_codium.model.characterise.runner import Characteriser
 from nestml_codium.model.characterise.store import ResultStore, result_key
 
@@ -181,14 +181,14 @@ def test_a_result_is_kept_in_a_file_and_found_again_by_another_server_without_ru
     first = Characteriser(sys.executable, store=ResultStore(tmp_path)).run(code, options)
     assert first["verdict"] == "ok" and first["cached"] is False
     # a new server: no memory of it, and no Python to run anything with, so only the file can answer
-    again = Characteriser("/nonexistent/python", store=ResultStore(tmp_path))
+    again = Characteriser("/nonexistent/python", nestml=VERSION, store=ResultStore(tmp_path))
     found = again.stored(code, options)
     assert found is not None and found["cached"] is True and found["fi"] == first["fi"]
     assert again.run(code, options)["pulse"] == first["pulse"]
 
 
 def test_nothing_is_stored_for_a_text_that_was_not_run_and_a_look_never_starts_a_run(tmp_path):
-    runner = Characteriser("/nonexistent/python", store=ResultStore(tmp_path))
+    runner = Characteriser("/nonexistent/python", nestml=VERSION, store=ResultStore(tmp_path))
     assert runner.stored("model m:\n", {}) is None
     assert runner.stored(EXAMPLE.read_text(encoding="utf-8"), {"fi_points": 7}) is None
     with pytest.raises(ValueError):
@@ -196,7 +196,7 @@ def test_nothing_is_stored_for_a_text_that_was_not_run_and_a_look_never_starts_a
 
 
 def test_a_failed_run_is_not_stored(tmp_path):
-    runner = Characteriser("/nonexistent/python", store=ResultStore(tmp_path))
+    runner = Characteriser("/nonexistent/python", nestml=VERSION, store=ResultStore(tmp_path))
     assert runner.run("model m:\n", {})["verdict"] == "internal"  # it could not even start
     assert ResultStore(tmp_path).count() == 0
 

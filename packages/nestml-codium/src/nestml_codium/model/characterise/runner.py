@@ -32,6 +32,7 @@ from typing import Any
 from nestml_codium.model.characterise.events import events_of, fresh, merge, notes_for, part_done
 from nestml_codium.model.characterise.options import parse_options, parse_parts, part_options
 from nestml_codium.model.characterise.store import ResultStore, part_key
+from nestml_codium.model.characterise.version import nestml_version
 from nestml_codium.model.validate.checker import ensure_checkable
 
 TIMEOUT_S = 150
@@ -90,10 +91,12 @@ class Characteriser:
         cache_size: int = CACHE_SIZE,
         store: ResultStore | None = None,
         generated: Path | None = None,
+        nestml: str | None = None,
     ) -> None:
         self._store = store  # finished parts as files: they outlive the server and the cache below
         self._generated = Path(generated) if generated else None  # where the generated code of a model is kept
         self._python = python or os.environ.get("NESTML_PYTHON") or sys.executable
+        self._nestml = nestml  # the version of NESTML for the keys of kept parts; None: ask the interpreter, once
         self._timeout = timeout
         self._cache_size = cache_size
         self._cache: OrderedDict[str, dict] = OrderedDict()
@@ -137,7 +140,15 @@ class Characteriser:
 
     # -- the parts that are kept -------------------------------------------
     def _key(self, part: str, code: str, effective: dict) -> str:
-        return part_key(code, part, {} if part == "verdict" else part_options(part, effective))
+        options = {} if part == "verdict" else part_options(part, effective)
+        if self._store is not None:  # what is kept in files outlives the server, and NESTML may have changed since
+            options = {**options, "nestml": self._version()}
+        return part_key(code, part, options)
+
+    def _version(self) -> str:
+        if self._nestml is None:
+            self._nestml = nestml_version(self._python)
+        return self._nestml
 
     def _lookup(self, part: str, code: str, effective: dict) -> Any:
         """A part that was made before (memory, then the files), or None."""

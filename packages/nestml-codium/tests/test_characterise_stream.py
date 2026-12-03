@@ -3,7 +3,7 @@
 import sys
 
 import pytest
-from characterise_support import EXAMPLE, fake_python, posix_only
+from characterise_support import EXAMPLE, VERSION, fake_python, posix_only
 from nestml_codium.model.characterise.events import fresh, merge
 from nestml_codium.model.characterise.runner import Characteriser
 from nestml_codium.model.characterise.store import ResultStore
@@ -153,7 +153,7 @@ def test_a_run_that_waits_behind_another_can_be_cancelled_while_it_waits(tmp_pat
 
 
 def test_a_run_that_is_cancelled_before_it_starts_starts_nothing(tmp_path):
-    runner = Characteriser("/nonexistent/python", store=ResultStore(tmp_path))
+    runner = Characteriser("/nonexistent/python", nestml=VERSION, store=ResultStore(tmp_path))
     stream = runner.stream("model m:\n")
     stream.cancel()
     assert list(stream) == []

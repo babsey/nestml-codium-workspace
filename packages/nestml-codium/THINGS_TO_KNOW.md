@@ -468,6 +468,12 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   above them. The open state of a `<details>` is written by its `toggle` event, which comes a moment after the click: in
   e2e wait for the stored value before reloading, and open the group and its Settings before `fill` (the helper `setting`
   in `e2e/characterisation-run.mjs`), the fields of a closed group are hidden.
+- **A kept part belongs to a version of NESTML.** The key of a part in a file includes the version that the worker's
+  interpreter reports (`version.py`, asked once per runner with a 15 s limit; `?` when it cannot say, which no version
+  shares), so after an upgrade the old files are not served (they are pruned with the others, 400 files). The key of a
+  part in memory has no version: the interpreter is the same for the life of the server. A test that builds a runner
+  with a fake interpreter and files must pass `nestml=VERSION` (`tests/characterise_support.py`), or the runner cannot
+  find what was kept.
 - **The Run bar is sticky** (`.ch-bar` in `characterisation.css`): it stays at the top of the panel while the charts
   scroll. `top: -8px` because the panel body has 8 px of padding above the tab; with `top: 0` a strip of charts shows
   above the bar. Its background is `--bg`, so it works in both themes. Checked in e2e (bar top equals body top after a
