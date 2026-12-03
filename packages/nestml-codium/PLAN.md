@@ -120,7 +120,7 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
     segment of 10 currents below and 10 above the rheobase, 1 pA apart, shown as a zoom), from the code of
     NESTML's Python target, no NEST: `model/characterise/` (options, experiments, worker, runner, store), `POST
     /api/characterisation` and `/api/characterisation/stored`, `ui/src/characterisation-*.ts`, `pytest
-    tests/test_characterise.py`, `pnpm e2e characterisation`. Finished runs are files in `<workspace>/.characterisation/`,
+    tests/test_characterise_*.py`, `pnpm e2e characterisation`. Finished runs are files in `<workspace>/.characterisation/`,
     the charts follow the model (a stored run at once, else a run by itself) and the width of the panel. Checked over all
     30 official neurons: 24 run, 6 cannot (generated code that does not run or no code).
     The parts are shown as they are made (the f-I curve grows a point at a time) and a run can be stopped.

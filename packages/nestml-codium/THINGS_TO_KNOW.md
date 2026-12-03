@@ -377,7 +377,7 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   model has changed since the run.
 - **How.** `worker.py` generates the code into a temporary folder, imports `Neuron_<name>` there (never into the server) and
   runs `experiments.py` on it; `experiments.py` needs only what the class offers (`S_`, `P_`, `B_`, `step`, `handle`,
-  `get_spiking_input_ports`, `emit_spike`), so `tests/test_characterise.py` tests it on a fake neuron and with real NESTML.
+  `get_spiking_input_ports`, `emit_spike`), so `tests/test_characterise_*.py` test it on a fake neuron and with real NESTML.
   Units are not in the generated objects: they are read from the `# type: mV` comments of the generated source, and the
   continuous input ports from the model text.
 - **Spike train at a rate** (`train.py`): a Poisson train of `train_rate` Hz (default 200) for `train_duration` ms (500) on each
