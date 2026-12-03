@@ -216,6 +216,9 @@ Things that do not work, or work only partly, as of the first version. Each is v
   Hodgkin-Huxley family) while the tab is open, and stops the run that is going for the model that was left (the worker is
   killed, nothing is kept of it). Only the runs that finished are kept in files; the quick figures of a run that was stopped
   are on the screen but not stored, so the model is run again the next time. The server runs one at a time.
+- **A figure that is closed is not made and has no plot until it is opened**: a model switch, Run and a setting only make
+  the open ones; a closed figure that was made keeps its plot (it is still right) until a setting it depends on changes.
+  Opening a figure with no plot makes it at once. With all the figures closed Run says "Open a figure to make it".
 - **A change of a setting makes a run by itself** (once charts are drawn): typing in a field and pressing Enter or leaving
   it. There is no Apply button and no delay: a field that is changed several times in a row makes several runs, each stopping
   the one before (what was finished is kept). A change in the train group also makes the sweep again when what the sweep

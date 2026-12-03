@@ -1100,3 +1100,31 @@ def test_every_setting_belongs_to_some_part_or_a_change_of_it_would_not_make_any
     used = {key for keys in PART_KEYS.values() for key in keys}
     assert set(DEFAULTS) <= used, sorted(set(DEFAULTS) - used)
     assert all(key in DEFAULTS for keys in PART_KEYS.values() for key in keys)  # and no key that is not a setting
+
+
+# -- only the parts asked for: a figure that is closed is not made, and is not needed to say a result is kept -----
+
+
+def test_a_result_is_kept_for_the_parts_asked_for_even_when_the_others_were_never_made(tmp_path):
+    runner = Characteriser(sys.executable, store=ResultStore(tmp_path / "runs"), generated=tmp_path / "generated")
+    code = EXAMPLE.read_text(encoding="utf-8")
+    runner.run(code, QUICK, ["psp", "pulse"])  # only these two were made
+    again = Characteriser("/nonexistent/python", store=runner._store)
+    assert again.stored(code, QUICK) is None  # not all the parts: the train was never made
+    assert again.stored(code, QUICK, ["fi"]) is None
+    some = again.stored(code, QUICK, ["psp", "pulse"])
+    assert some is not None and some["psp"] and some["pulse"]["spikes"]
+    assert some["train"] == [] and some["fi"] is None  # the parts that were not asked for are not there
+    with pytest.raises(ValueError):
+        again.stored(code, QUICK, ["nope"])
+
+
+def test_the_stored_route_takes_the_parts_too(tmp_path):
+    from nestml_codium.wiring import build_parts
+
+    parts = build_parts(tmp_path)
+    seen = []
+    parts.core.characterise.stored = lambda code, options=None, wanted=None: seen.append(wanted) or None
+    assert parts.core.characterisation_stored("model m:\n", {}, ["fi"]) is None
+    assert parts.core.characterisation_stored("model m:\n", {}) is None
+    assert seen == [["fi"], None]

@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from nestml_codium.model.characterise.events import events_of, fresh, merge, notes_for, part_done
-from nestml_codium.model.characterise.options import PARTS, parse_options, parse_parts, part_options
+from nestml_codium.model.characterise.options import parse_options, parse_parts, part_options
 from nestml_codium.model.characterise.store import ResultStore, part_key
 from nestml_codium.model.validate.checker import ensure_checkable
 
@@ -101,20 +101,21 @@ class Characteriser:
         self._run_lock = threading.Lock()  # one at a time: each keeps a CPU busy for seconds
 
     # -- what is asked ----------------------------------------------------
-    def stored(self, code: str, options: object = None) -> dict | None:
-        """The whole result of an earlier run of this text with these settings, or None (some part is missing). It never
-        starts a run."""
+    def stored(self, code: str, options: object = None, parts: object = None) -> dict | None:
+        """The result of an earlier run of this text with these settings, for the *parts* asked for (None: all), or None
+        when some of them is missing. It never starts a run."""
         ensure_checkable(code)
         effective = parse_options(options)
+        wanted = parse_parts(parts)
         known = self._lookup("verdict", code, {})
         if known is not None:
             return {**fresh(), **known, "cached": True}
         if self._lookup("meta", code, effective) is None or any(
-            self._lookup(part, code, effective) is None for part in PARTS
+            self._lookup(part, code, effective) is None for part in wanted
         ):
             return None
         result = fresh()
-        for event in self._served(code, effective, list(PARTS)) or []:
+        for event in self._served(code, effective, wanted) or []:
             merge(result, event)
         return {**result, "cached": True}
 

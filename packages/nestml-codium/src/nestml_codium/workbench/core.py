@@ -100,9 +100,10 @@ class WorkbenchCore:
         parse_options(options)
         return self.characterise.stream(code, options, parts)
 
-    def characterisation_stored(self, code: str, options: object = None) -> dict | None:
-        """The characterisation of this text from an earlier run (kept in files), or None: it never starts a run."""
-        return self.characterise.stored(code, options)
+    def characterisation_stored(self, code: str, options: object = None, parts: object = None) -> dict | None:
+        """The characterisation of this text from an earlier run (kept in files), for the *parts* asked for (None: all),
+        or None: it never starts a run."""
+        return self.characterise.stored(code, options, parts)
 
     def environment(self) -> dict:
         """What is installed and where things live (see ``workbench/environment.py``)."""

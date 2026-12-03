@@ -155,7 +155,9 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
 
     async def characterisation_stored(request: Request) -> Response:
         data = await body(request)
-        return _ok(core.characterisation_stored(data.get("code", ""), data.get("options")))  # a file read: no thread
+        return _ok(
+            core.characterisation_stored(data.get("code", ""), data.get("options"), data.get("parts"))
+        )  # a file read
 
     async def environment(request: Request) -> Response:
         return _ok(core.environment()["nestml"])  # only the NESTML part: the editor needs no paths

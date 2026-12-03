@@ -78,6 +78,8 @@ function writeClosed(closed: Set<string>): void {
 export class Groups {
   readonly element = el("div", "ch-groups");
   private readonly bodies = new Map<GroupId, HTMLElement>();
+  private readonly details = new Map<GroupId, HTMLDetailsElement>();
+  private opened: (id: GroupId) => void = () => {};
 
   /** *form* makes the settings form for the keys of a group: the panel owns the fields, the groups only hold them. */
   constructor(form: (keys: SettingKey[], group: GroupId) => HTMLElement) {
@@ -86,11 +88,13 @@ export class Groups {
       const details = el("details", "ch-group");
       details.dataset.part = group.id;
       details.open = !closed.has(group.id);
+      this.details.set(group.id, details);
       details.addEventListener("toggle", () => {
         const now = readClosed();
         if (details.open) now.delete(group.id);
         else now.add(group.id);
         writeClosed(now);
+        if (details.open) this.opened(group.id); // a figure that is opened and has no plot is made
       });
       const settings = el("details", "ch-settings ch-group-settings");
       settings.append(el("summary", "", "Settings"), form(group.keys, group.id));
@@ -101,10 +105,23 @@ export class Groups {
     }
   }
 
-  /** Put the drawn sections into their groups (the first five, in the order of GROUPS), without their titles. */
-  show(sections: readonly HTMLElement[]): void {
+  /** Whether the group is open: a figure that is closed is not made. */
+  isOpen(id: GroupId): boolean {
+    return this.details.get(id)?.open ?? true;
+  }
+
+  /** Call *callback* with the id of a group that was just opened (by a click on its title). */
+  onOpen(callback: (id: GroupId) => void): void {
+    this.opened = callback;
+  }
+
+  /**
+   * Put the drawn sections into their groups (the first five, in the order of GROUPS), without their titles. Only the
+   * groups in *plotted* get theirs: the others have no plot (not made, or made for other settings) and are empty.
+   */
+  show(sections: readonly HTMLElement[], plotted: ReadonlySet<GroupId> | null = null): void {
     GROUPS.forEach((group, i) => {
-      const section = sections[i];
+      const section = plotted && !plotted.has(group.id) ? undefined : sections[i];
       section?.querySelector(":scope > h3")?.remove(); // the title is the summary of the group
       this.bodies.get(group.id)!.replaceChildren(...Array.from(section?.childNodes ?? []));
     });

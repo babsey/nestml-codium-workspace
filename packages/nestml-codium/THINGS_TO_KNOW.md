@@ -458,7 +458,12 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   fine segment); the time step, which is for all of them, is the one setting left under the Run bar. The groups and their
   fields are made once and stay (a field keeps its value and focus while the charts are drawn again); a draw replaces only
   the body of each group (`Groups.show` moves the contents of each drawn section into its group and drops its `h3`: the
-  title is the summary of the group). Which groups are closed is kept by name in localStorage
+  title is the summary of the group). **A figure that is closed is not made**: Run, a switch of model and a change of a setting
+  ask the server for the open figures only (`parts`), and `stored` is asked for them too, so a result is "kept" when the open
+  figures are. The panel knows which groups have a plot (`fresh`: made for this model, text and settings): a change of a
+  setting of a closed figure drops its plot (it is for other settings now) and makes nothing; **when a figure is opened and
+  has no plot it is made** (`opened`: only that figure, or all the open ones when the charts on the screen are of another
+  text), while a figure that has its plot just shows it. Closing never drops a plot. Which groups are closed is kept by name in localStorage
   (`nestml-codium-characterisation-closed`). A model that cannot be simulated empties the groups and shows the reason
   above them. The open state of a `<details>` is written by its `toggle` event, which comes a moment after the click: in
   e2e wait for the stored value before reloading, and open the group and its Settings before `fill` (the helper `setting`

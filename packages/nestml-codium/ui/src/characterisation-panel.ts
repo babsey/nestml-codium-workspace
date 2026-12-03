@@ -21,7 +21,7 @@ export interface CharacterisationHost {
     parts?: string[], // only these parts (the names of the groups); undefined: all of them
   ): Promise<void>;
   /** A result of an earlier run of this text (kept in files), or null; it never starts a run. */
-  stored(code: string, options: Partial<CharOptions>): Promise<Characterisation | null>;
+  stored(code: string, options: Partial<CharOptions>, parts?: string[]): Promise<Characterisation | null>;
 }
 
 export class CharacterisationPanel {
@@ -33,6 +33,8 @@ export class CharacterisationPanel {
   private readonly problem = el("div", "ch-problem-slot");
   private readonly notes = el("div", "ch-notes");
   private readonly groups = new Groups((keys, group) => this.form(keys, group));
+  private readonly fresh = new Set<GroupId>(); // the groups whose plot on the screen is of this model, text and settings
+  private requested: GroupId[] = []; // the parts of the latest run, until its result is shown
   private readonly picker = new VariablePicker(() => this.draw());
   private ranFor: string | null = null;
   private summaryText = ""; // what the status says about the last run, while the model is as it was
@@ -60,6 +62,7 @@ export class CharacterisationPanel {
     this.status.setAttribute("role", "status");
     this.body.append(this.intro, this.problem, this.groups.element, this.notes);
     root.replaceChildren(bar, settings, this.picker.element, this.body);
+    this.groups.onOpen((id) => void this.opened(id));
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(() => {
         if (this.shown && Math.abs(this.width() - this.drawnAt) >= 8) this.draw(); // not for every pixel
@@ -126,10 +129,20 @@ export class CharacterisationPanel {
       this.problem.replaceChildren(parts[0]);
     } else {
       this.problem.replaceChildren();
-      this.groups.show(parts);
+      this.groups.show(parts, this.plotted());
       this.notes.replaceChildren(...parts.slice(5));
     }
     this.picker.update(this.shown);
+  }
+
+  /** The groups that have a plot: made for this text and these settings, or being made by the run that is going. */
+  private plotted(): Set<GroupId> {
+    return new Set([...this.fresh, ...(this.arrived ? this.requested : [])]);
+  }
+
+  /** The figures that are open: a figure that is closed is not made. */
+  private openParts(): GroupId[] {
+    return ALL_PARTS.filter((id) => this.groups.isOpen(id));
   }
 
   /** Draw at the next frame, once for all the events that came meanwhile (the f-I curve sends a point at a time). */
@@ -142,11 +155,16 @@ export class CharacterisationPanel {
     this.groups.clear();
     this.problem.replaceChildren();
     this.notes.replaceChildren();
+    this.fresh.clear();
+    this.requested = [];
     this.intro.hidden = false;
   }
 
   /** Put a finished result on the screen for the text (and the model) it was made from. */
-  private show(result: Characterisation, code: string, model: string, note = ""): void {
+  private show(result: Characterisation, code: string, model: string, covered: GroupId[], note = ""): void {
+    if (this.ranFor !== code || this.shownModel !== model) this.fresh.clear(); // the plots of another text are not these
+    for (const part of covered) this.fresh.add(part);
+    this.requested = [];
     this.ranFor = code;
     this.shownModel = model;
     this.active = true;
@@ -161,6 +179,7 @@ export class CharacterisationPanel {
   /** Stop the run that is going: the server stops the worker when the request is given up. */
   private abort(message: string): void {
     if (!this.running) return;
+    for (const part of this.unfinished()) this.fresh.delete(part); // a curve that stopped half way is not a plot
     this.running.stop.abort();
     this.running = null;
     this.token++; // what is still on its way is not wanted
@@ -195,12 +214,12 @@ export class CharacterisationPanel {
     const mine = ++this.looking;
     let found: Characterisation | null = null;
     try {
-      found = await this.host.stored(code, options);
+      found = await this.host.stored(code, options, this.openParts());
     } catch {
       return; // the look is only a shortcut: Run still works
     }
     if (mine !== this.looking || this.running || this.host.text() !== code) return;
-    if (found) this.show(found, code, model, " (stored run)");
+    if (found) this.show(found, code, model, this.openParts(), " (stored run)");
     else if (this.active && this.shownModel !== model) {
       this.ranFor = null;
       this.shownModel = null;
@@ -221,18 +240,27 @@ export class CharacterisationPanel {
   }
 
   /**
-   * The settings of a group changed: make that figure again, and no other. Nothing is drawn yet: the setting waits for Run.
-   * The charts on the screen are of another text or model: all of them again (a mix of old and new would mislead). A run that
-   * is going is stopped, and its parts that are not made yet go on with the new one.
+   * The settings of a group changed: make that figure again, and no other (the ones that depend on it with it). A figure
+   * that is closed is not made: its plot is dropped, it is made when it is opened. Nothing is drawn yet: the setting waits
+   * for Run. A run that is going is stopped, and its parts that are not made yet go on with the new one.
    */
   private async changed(group: GroupId | "general"): Promise<void> {
     if (!this.active || !this.shown) return;
-    const wanted = group === "general" ? ALL_PARTS : GROUP_PARTS[group];
+    const affected = group === "general" ? ALL_PARTS : GROUP_PARTS[group];
     const rest = this.running ? this.unfinished() : [];
     if (this.running) this.abort("");
-    const same = this.shownModel === this.host.model() && this.ranFor === this.host.text();
-    const parts = [...new Set([...wanted, ...rest])];
-    await this.start(same && parts.length < ALL_PARTS.length ? parts : undefined);
+    for (const part of affected) this.fresh.delete(part); // their plots are of other settings now
+    const wanted = [...new Set([...affected, ...rest])].filter((p) => this.groups.isOpen(p));
+    if (wanted.length) await this.start(wanted);
+    else this.draw(); // all closed: they are made when they are opened
+  }
+
+  /** A group was opened: when it has no plot (it was closed when the others were made, or its settings changed) make it. */
+  private async opened(id: GroupId): Promise<void> {
+    if (!this.active || !this.shown || this.fresh.has(id)) return;
+    const rest = this.running ? this.unfinished() : [];
+    if (this.running) this.abort("");
+    await this.start([id, ...rest]);
   }
 
   /** The parts of the run that is going that are not all there yet. */
@@ -247,9 +275,10 @@ export class CharacterisationPanel {
   }
 
   /**
-   * Run, and show each part as it comes: the quick figures first, the f-I curve growing a point at a time. With *parts*
-   * only those figures are made again (the charts of the others stay), else all of them: what was made before with the same
-   * settings is served at once, so a run that changes nothing costs nothing.
+   * Run, and show each part as it comes: the quick figures first, the f-I curve growing a point at a time. Only the figures
+   * that are open are made (*parts* narrows it to some of them). The charts of the other figures stay when they are of this
+   * model and text, else all the open figures are made. What was made before with the same settings is served at once, so a
+   * run that changes nothing costs nothing.
    */
   private async start(parts?: GroupId[]): Promise<void> {
     if (this.running) return;
@@ -260,21 +289,28 @@ export class CharacterisationPanel {
     }
     const code = this.host.text();
     const model = this.host.model();
+    const open = this.openParts();
+    const same = this.shown !== null && this.shownModel === model && this.ranFor === code; // the charts are of this text
+    const wanted = (same && parts ? parts : ALL_PARTS).filter((p) => open.includes(p));
+    if (!wanted.length) {
+      this.status.textContent = "Open a figure to make it.";
+      return;
+    }
     const mine = ++this.token;
     const stop = new AbortController();
-    const again = parts && this.shown && this.shownModel === model && this.ranFor === code; // the figures that stay are of this model
-    const wanted = again ? parts : ALL_PARTS;
     this.running = { stop, model, parts: wanted };
     this.active = true;
     this.looking++; // a look that is still on its way must not replace this run
-    const partial = again ? this.shown! : emptyResult();
+    if (!same) this.fresh.clear();
+    for (const part of wanted) this.fresh.delete(part); // being made again
+    this.requested = wanted;
+    const partial = same ? this.shown! : emptyResult();
     this.shown = partial;
     // the parts that are not asked for have "arrived" (their charts stay); the ones that are asked for are being made
-    this.arrived = new Set(
-      again ? ["meta", "notes", "verdict", ...ALL_PARTS.filter((p) => !wanted.includes(p)).map((p) => MARKER[p])] : [],
-    );
+    const rest = ALL_PARTS.filter((p) => !wanted.includes(p)).map((p) => MARKER[p]);
+    this.arrived = new Set(same ? ["meta", "notes", "verdict", ...rest] : []);
     this.setRunning(true);
-    this.status.textContent = again
+    this.status.textContent = same
       ? `Updating: ${wanted.map((p) => GROUPS.find((g) => g.id === p)!.title.toLowerCase()).join(", ")}…`
       : "Starting…";
     this.draw();
@@ -300,12 +336,12 @@ export class CharacterisationPanel {
           this.soon();
         },
         stop.signal,
-        again ? wanted : undefined,
+        wanted,
       );
       if (mine !== this.token) return;
       this.running = null;
       this.setRunning(false);
-      this.show(partial, code, model);
+      this.show(partial, code, model, wanted);
       this.markStale();
     } catch (e) {
       if (mine !== this.token || stop.signal.aborted) return;

@@ -3,12 +3,20 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 8px 10px 14px;
+  padding: 0 10px 14px;
 }
+/* The bar with Run (Stop) and the status stays at the top while the charts scroll under it: Run and Stop are always there. */
 .ch-bar {
+  position: sticky;
+  top: -8px; /* up to the edge of the panel: the panel has 8px of padding above the tab, the charts must not show there */
+  z-index: 3;
   display: flex;
   align-items: center;
   gap: 10px;
+  margin: 0 -10px; /* across the panel, over the charts that scroll under it */
+  padding: 8px 10px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
 }
 .ch-run {
   padding: 3px 16px;

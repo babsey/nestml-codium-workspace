@@ -151,7 +151,11 @@ export interface Backend {
     parts?: string[],
   ): Promise<void>;
   /** The result of an earlier run of this text with these settings (kept in files on the server), or null: no run starts. */
-  characterisationStored(code: string, options: Partial<CharOptions>): Promise<Characterisation | null>;
+  characterisationStored(
+    code: string,
+    options: Partial<CharOptions>,
+    parts?: string[],
+  ): Promise<Characterisation | null>;
   /** Save as the next version; with *overwriteHash* rewrite the newest version (the file must still hash to it). */
   save(
     id: string,
@@ -248,8 +252,8 @@ export class HttpBackend implements Backend {
       if (done) return;
     }
   }
-  characterisationStored(code: string, options: Partial<CharOptions>) {
-    return this.call<Characterisation | null>("/api/characterisation/stored", { code, options });
+  characterisationStored(code: string, options: Partial<CharOptions>, parts?: string[]) {
+    return this.call<Characterisation | null>("/api/characterisation/stored", { code, options, parts });
   }
   characterisation(code: string, options: Partial<CharOptions>) {
     return this.call<Characterisation>("/api/characterisation", { code, options });

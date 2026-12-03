@@ -43,15 +43,22 @@ export async function characterisation({ browser, server }) {
   // a run is over when Run is back, the four sections are there and none of them is waiting ("Computing…")
   await page.addInitScript(() => {
     window.__charDone = () => {
-      const bodies = [...document.querySelectorAll("#characterisation .ch-group-body")];
+      // the figures that are open have their plots (a figure that is closed is not made), and nothing is being made
+      const open = [...document.querySelectorAll("#characterisation .ch-group")].filter((g) => g.open);
       return (
         document.querySelector("#characterisation .ch-run")?.textContent === "Run" &&
-        bodies.length === 5 &&
-        bodies.every((b) => b.childNodes.length > 0) &&
+        open.length > 0 &&
+        open.every((g) => g.querySelector(".ch-group-body").childNodes.length > 0) &&
         !document.querySelector("#characterisation .ch-wait")
       );
     };
   });
+  // what the page asks the server to make: the parts of each request to the stream (null: all of them)
+  const asked = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/characterisation/stream")) asked.push(JSON.parse(r.postData() ?? "{}").parts ?? null);
+  });
+  const requests = () => asked.splice(0).map((parts) => parts && parts.join(","));
   /**
    * Fill a setting: its group and its Settings are opened first (they are closed at first, the fields are hidden). Enter
    * commits it: once charts are drawn that makes the figures that depend on it again; with *settle* the run it starts is
@@ -455,6 +462,134 @@ export async function characterisation({ browser, server }) {
   await setting("Train rate (Hz)", "", { settle: true });
   await setting("Train run (ms)", "", { settle: true });
 
+  // the bar with Run and the status stays at the top while the charts scroll
+  const barTop = () =>
+    page.evaluate(() => {
+      const bar = document.querySelector("#characterisation .ch-bar").getBoundingClientRect();
+      const body = document.querySelector(".side-body").getBoundingClientRect();
+      return {
+        bar: Math.round(bar.top),
+        body: Math.round(body.top),
+        scrollable:
+          document.querySelector(".side-body").scrollHeight > document.querySelector(".side-body").clientHeight,
+      };
+    });
+  await page.setViewportSize({ width: 1400, height: 500 }); // short: the figures are longer than the panel
+  await page.evaluate(() => (document.querySelector(".side-body").scrollTop = 0));
+  const top = await barTop();
+  await page.evaluate(() => (document.querySelector(".side-body").scrollTop = 600));
+  const scrolled = await barTop();
+  check("the figures are longer than the panel here", top.scrollable);
+  check(
+    "when they scroll, the bar with Run stays at the top of the panel",
+    scrolled.bar === scrolled.body && (await page.locator("#characterisation .ch-run").isVisible()),
+    JSON.stringify([top, scrolled]),
+  );
+  check(
+    "and it is not covered by the charts: it is above them",
+    await page.evaluate(() => {
+      const r = document.querySelector("#characterisation .ch-run").getBoundingClientRect();
+      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".ch-run") !== null;
+    }),
+  );
+  await page.evaluate(() => (document.querySelector(".side-body").scrollTop = 0));
+  await page.setViewportSize({ width: 1400, height: 900 });
+
+  // a figure that is closed is not made, and a figure that is opened and has no plot is
+  const group = (part) => `#characterisation .ch-group[data-part='${part}']`;
+  const bodyOf = (part) => page.locator(`${group(part)} .ch-group-body`).evaluate((b) => b.childNodes.length);
+  const toggle = (part) => page.locator(`${group(part)} > summary`).click();
+  const idle = () =>
+    page.waitForFunction(
+      () =>
+        document.querySelector("#characterisation .ch-run")?.textContent === "Run" &&
+        !document.querySelector("#characterisation .ch-wait"),
+      null,
+      { timeout: 60_000 },
+    );
+  // do something that makes a run, wait until the request is there (the click is handled a moment later), then until it is over
+  const started = async (action) => {
+    await action();
+    for (let i = 0; i < 100 && asked.length === 0; i++) await page.waitForTimeout(50);
+    await idle();
+  };
+  requests(); // forget what came before
+  await toggle("fi");
+  await page.waitForTimeout(300);
+  check("closing a figure makes nothing", (await requests()).length === 0);
+  // the field is in a closed figure: type into it without opening the figure (the helper would open it)
+  await page.locator('#characterisation input[aria-label="Largest current (pA)"]').evaluate((i) => {
+    i.value = "700";
+    i.dispatchEvent(new Event("change"));
+  });
+  await page.waitForTimeout(500);
+  check(
+    "changing the settings of a closed figure makes nothing",
+    (await requests()).length === 0 && (await status()).includes(" s"),
+  );
+  check("its old plot is dropped: it is for other settings", (await bodyOf("fi")) === 0);
+  await setting("Pulse current (pA)", "450", { settle: true });
+  check("an open figure is made by itself, the closed one is not asked for", (await requests()).join("|") === "pulse");
+  await started(() => toggle("fi"));
+  check("opening it makes it, and it alone", (await requests()).join("|") === "fi" && (await bodyOf("fi")) > 0);
+  await toggle("psp"); // it has a plot: closing and opening it makes nothing
+  await page.waitForTimeout(300);
+  await toggle("psp");
+  await page.waitForTimeout(500);
+  check(
+    "a figure that has its plot is not made again when it is opened",
+    (await requests()).length === 0 && (await bodyOf("psp")) > 0,
+  );
+  await toggle("sweep");
+  await toggle("train");
+  await page.waitForTimeout(300);
+  await page.locator("#characterisation .ch-run").click();
+  await idle();
+  check(
+    "Run makes the open figures only",
+    (await requests()).join("|") === "psp,pulse,fi",
+    (await requests()).join("|"),
+  );
+  check(
+    "the closed figures keep the plots they have (they are still right), nothing was asked for them",
+    (await bodyOf("sweep")) > 0 && (await bodyOf("train")) > 0,
+  );
+  await toggle("train");
+  await page.waitForTimeout(500);
+  check("opening a figure with its plot makes nothing", (await requests()).length === 0);
+  await toggle("train"); // closed again: a setting of the train changes while it and the sweep are closed
+  await page.waitForTimeout(300);
+  await page.locator('#characterisation input[aria-label="Train rate (Hz)"]').evaluate((i) => {
+    i.value = "120";
+    i.dispatchEvent(new Event("change"));
+  });
+  await page.waitForTimeout(500);
+  check(
+    "a setting of closed figures makes nothing and drops their plots, and the sweep goes with the train",
+    (await requests()).length === 0 && (await bodyOf("train")) === 0 && (await bodyOf("sweep")) === 0,
+  );
+  await started(() => toggle("train"));
+  check(
+    "opening the spike train makes it, for the new rate",
+    (await requests()).join("|") === "train" && (await bodyOf("train")) > 0,
+  );
+  check(
+    "it says the new rate",
+    (
+      await page
+        .locator(`${group("train")} .ch-group-body h4`)
+        .first()
+        .innerText()
+    ).includes("120 Hz"),
+  );
+  check("the sweep, still closed, has nothing", (await bodyOf("sweep")) === 0);
+  await started(() => toggle("sweep"));
+  check("and the sweep when it is opened", (await requests()).join("|") === "sweep" && (await bodyOf("sweep")) > 0);
+  await setting("Train rate (Hz)", "", { settle: true });
+  await setting("Pulse current (pA)", "", { settle: true });
+  await setting("Largest current (pA)", "", { settle: true });
+  requests();
+
   // the model changes: the charts are of the old text, and it says so
   await setDoc(page, NEURON + "# changed\n");
   check(
@@ -740,6 +875,28 @@ export async function characterisation({ browser, server }) {
     "opening them again forgets them",
     (await groupOpen("fi")) && (await groupOpen("pulse")) && (await closed()) === null,
   );
+
+  // closed before the first run: those figures are not made, and are made when they are opened
+  await page.goto(pageUrl(server));
+  await page.waitForSelector("#characterisation .ch-group");
+  await setDoc(page, NEURON + "# the sweep and the f-I curve are closed\n");
+  await toggle("sweep");
+  await toggle("fi");
+  requests();
+  await page.locator("#characterisation .ch-run").click();
+  await idle();
+  check("the first run makes only the figures that are open", (await requests()).join("|") === "psp,train,pulse");
+  check(
+    "the closed figures are empty",
+    (await bodyOf("sweep")) === 0 && (await bodyOf("fi")) === 0 && (await bodyOf("pulse")) > 0,
+  );
+  await started(() => toggle("fi"));
+  check(
+    "opening the f-I curve makes it, and it alone",
+    (await requests()).join("|") === "fi" && (await bodyOf("fi")) > 0,
+  );
+  await started(() => toggle("sweep"));
+  check("and the sweep", (await requests()).join("|") === "sweep" && (await bodyOf("sweep")) > 0);
 
   check(
     "it is remembered as the open tab after a reload",

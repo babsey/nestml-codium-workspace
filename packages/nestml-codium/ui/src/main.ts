@@ -253,7 +253,7 @@ const characterisation = new CharacterisationPanel($("characterisation"), {
   model: () => docs.current?.id ?? "",
   stream: (code, options, onEvent, signal, parts) =>
     backend.characterisationStream(code, options, onEvent, signal, parts),
-  stored: (code, options) => backend.characterisationStored(code, options),
+  stored: (code, options, parts) => backend.characterisationStored(code, options, parts),
 });
 const docs: Documents = new Documents({
   backend,
