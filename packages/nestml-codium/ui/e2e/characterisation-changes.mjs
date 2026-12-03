@@ -138,14 +138,19 @@ export async function changes(c) {
   );
   await setting("Noise std (pA)", "", { settle: true });
 
-  // the train can be regular, or bursting
-  await setting("Train kind (0 Poisson, 1 regular, 2 bursting)", "1", { settle: true });
+  // the train can be regular, or bursting: a choice from a list
+  const kind = async (value) => {
+    await c.show("train");
+    await page.locator("#characterisation select[aria-label='Train kind']").selectOption(value);
+    await page.waitForFunction(() => window.__charDone(), null, { timeout: 90_000 });
+  };
+  await kind("1");
   const trainNote = await page.locator("#characterisation .ch-group[data-part='train'] .ch-note").first().innerText();
   check("a regular train says so, and has no seed", /^Regular train: \d+ spikes in/.test(trainNote), trainNote);
-  await setting("Train kind (0 Poisson, 1 regular, 2 bursting)", "2", { settle: true });
+  await kind("2");
   const burstNote = await page.locator("#characterisation .ch-group[data-part='train'] .ch-note").first().innerText();
   check("a bursting train says so", /^Bursting train \(bursts of 5 spikes\): \d+ spikes in/.test(burstNote), burstNote);
-  await setting("Train kind (0 Poisson, 1 regular, 2 bursting)", "", { settle: true });
+  await kind("0"); // Poisson, the default
 
   // the bar with Run and the status stays at the top while the charts scroll
   const barTop = () =>

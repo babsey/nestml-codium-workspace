@@ -95,3 +95,14 @@ it("a screen that was stopped keeps its values and says so; the time limit is a 
   expect(section.textContent).toContain("2 of 3 values are made");
   expect(GENERAL_KEYS).toContain("part_budget");
 });
+
+it("the train kind is a choice from a list, with names, and is sent as a number", () => {
+  const kind = setting("train_kind");
+  const { field } = makeField(kind, () => {});
+  expect([...(field as HTMLSelectElement).options].map((o) => [o.value, o.textContent])).toEqual([
+    ["0", "Poisson"],
+    ["1", "regular"],
+    ["2", "bursting"],
+  ]);
+  expect(readSettings({ train_kind: "2" }).options).toMatchObject({ train_kind: 2 });
+});

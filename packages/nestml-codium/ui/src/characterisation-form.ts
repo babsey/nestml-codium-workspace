@@ -14,7 +14,11 @@ export function makeField(s: Setting, onCommit: (field: Field) => void): { label
   let field: Field;
   if (s.kind === "choice") {
     const select = el("select");
-    for (const choice of s.choices ?? []) select.append(el("option", "", choice));
+    (s.choices ?? []).forEach((choice, i) => {
+      const option = el("option", "", s.labels?.[i] ?? choice);
+      option.value = choice;
+      select.append(option);
+    });
     field = select;
   } else {
     const input = el("input");

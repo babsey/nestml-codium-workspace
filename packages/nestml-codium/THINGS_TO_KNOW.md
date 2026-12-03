@@ -509,7 +509,7 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   it, `GROUP_PARTS.psp`), and holds `message` (and no values) when the model lacks the parameter, the current input or the spike port. The
   meta lists `parameters` (name, value, unit) for the field's suggestions. Two settings are words, not numbers: `screen_param` (a name or
   empty: automatic; checked against an identifier pattern in `options.py`, `kind: "text"` with a `<datalist>`) and `screen_measure` (one of
-  three, a `<select>`, `kind: "choice"`): `characterisation-form.ts` makes the fields. `ENGINE` is 5.
+  three, a `<select>`, `kind: "choice"`; the train kind is a select too, with `numeric: true` and `labels`, and is sent as 0, 1 or 2): `characterisation-form.ts` makes the fields. `ENGINE` is 5.
 - **The time limit of a figure** (`budget.py`, setting `part_budget`, 30 s, "Time limit of a figure" under Run): the rate sweep, the f-I
   curve and the parameter screen check a `Budget` between their points; when it is used up the figure ends with the points it has and a
   `limit` event (`part`, `after_s`, `done`, `of`) says so, and the figures after it are still made. The checks are between points, never

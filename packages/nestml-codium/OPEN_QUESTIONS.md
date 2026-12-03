@@ -86,9 +86,6 @@ Things that can go wrong and are not fixed yet. Each has what limits the damage 
   set at the default settings, so two slow figures plus the rest can still pass 150 s. Limit: the parts are kept one by one, so a later run
   only makes the rest, but a stopped figure is made again whole. Fix if it matters: an estimate shown before Run, a figure that goes on from
   its points, or a limit for the whole run that is a setting.
-- **Some settings are numbers where a choice would be clearer.** The train kind is 0, 1 or 2 in a number field. Limit: the label says
-  what each number is, and the server checks the range. A selector now exists for a setting (`kind: "choice"` in `SETTINGS`, used by
-  the screen's measure): the train kind can move to it when it is touched next.
 - **The parameter screen writes into a neuron that is already made.** The value goes into `P_` and the internals are made again, but the
   state keeps its initial values, and a model whose constructor uses a parameter in some other way is not followed. Limit: the figure is
   honest about it only in `LIMITATIONS.md`; a result that looks flat for a parameter that surely matters is the sign. Fix if it matters:

@@ -64,13 +64,25 @@ export interface Setting {
   /** A number (the default), a word to type (the name of a parameter), or one of some words. */
   kind?: "number" | "text" | "choice";
   choices?: string[];
+  labels?: string[]; // what each choice is called in the list (default: the choice itself)
+  numeric?: boolean; // the choices are numbers (0, 1, 2) and are sent as numbers
 }
 export const SETTINGS: Setting[] = [
   { key: "weight", label: "Spike weight", unit: "", auto: true, step: "any" },
   { key: "train_rate", label: "Train rate", unit: "Hz", auto: false, step: "any" },
   { key: "train_weight", label: "Train weight", unit: "", auto: true, step: "any" },
   { key: "train_duration", label: "Train run", unit: "ms", auto: false, step: "any" },
-  { key: "train_kind", label: "Train kind (0 Poisson, 1 regular, 2 bursting)", unit: "", auto: false, step: "1" },
+  {
+    key: "train_kind",
+    label: "Train kind",
+    unit: "",
+    auto: false,
+    step: "",
+    kind: "choice",
+    choices: ["0", "1", "2"],
+    labels: ["Poisson", "regular", "bursting"],
+    numeric: true,
+  },
   { key: "train_seed", label: "Train seed", unit: "", auto: false, step: "1" },
   { key: "sweep_points", label: "Sweep rates", unit: "", auto: false, step: "1" },
   { key: "sweep_max", label: "Sweep top rate", unit: "Hz", auto: true, step: "any" },
@@ -119,7 +131,7 @@ export function readSettings(values: Record<string, string>): { options: Partial
       if (s.auto) options[s.key] = null;
       continue; // an empty field of the others: the server's default
     }
-    if (s.kind === "text" || s.kind === "choice") {
+    if (s.kind === "text" || (s.kind === "choice" && !s.numeric)) {
       options[s.key] = raw; // a word: the server checks it
       continue;
     }

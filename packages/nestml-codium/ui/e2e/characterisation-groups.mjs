@@ -7,13 +7,14 @@ export async function groups(c) {
   // the plot groups: one for each figure, each with the settings of that figure, each can be closed
   const labelsIn = (part) =>
     page
-      .locator(`#characterisation .ch-group[data-part='${part}'] input`)
+      .locator(
+        `#characterisation .ch-group[data-part='${part}'] input, #characterisation .ch-group[data-part='${part}'] select`,
+      )
       .evaluateAll((is) => is.map((i) => i.getAttribute("aria-label")));
   check(
     "each figure is a group with its own settings: the synaptic response, the spike train, the rate sweep",
     (await labelsIn("psp")).join("|") === "Spike weight" &&
-      (await labelsIn("train")).join("|") ===
-        "Train rate (Hz)|Train weight|Train run (ms)|Train kind (0 Poisson, 1 regular, 2 bursting)|Train seed" &&
+      (await labelsIn("train")).join("|") === "Train rate (Hz)|Train weight|Train run (ms)|Train kind|Train seed" &&
       (await labelsIn("sweep")).join("|") === "Sweep rates|Sweep top rate (Hz)|Sweep run (ms)",
     [await labelsIn("psp"), await labelsIn("train"), await labelsIn("sweep")].join(" / "),
   );
