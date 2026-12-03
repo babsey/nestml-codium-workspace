@@ -81,6 +81,26 @@ export async function screen(c) {
     await note(),
   );
   check("and a point for each pair", (await dots()) === 27, String(await dots()));
+  // the same numbers as a heatmap: one is shown at a time
+  const heat = `${part} .ch-screen-heat`;
+  check(
+    "the curves are shown first and the heatmap is hidden",
+    (await page.locator(`${part} .ch-screen-curves`).isVisible()) && !(await page.locator(heat).isVisible()),
+  );
+  await page.locator(`${part} button[data-style='heat']`).click();
+  check(
+    "the heatmap has a cell for each pair, the frame at the values of the model, and the curves are hidden",
+    (await page.locator(`${heat} rect.ch-cell`).count()) === 27 &&
+      (await page.locator(`${heat} rect.ch-cell-base`).count()) === 1 &&
+      (await page.locator(heat).isVisible()) &&
+      !(await page.locator(`${part} .ch-screen-curves`).isVisible()),
+  );
+  check(
+    "the choice is kept in the browser, and the cells have their numbers",
+    (await page.evaluate(() => localStorage.getItem("nestml-codium-characterisation-screen-style"))) === "heat" &&
+      (await page.locator(`${heat} text.ch-cell-label`).count()) === 27,
+  );
+  await page.locator(`${part} button[data-style='curves']`).click();
   await setting("Second parameter", "tau_m", { settle: true });
   check(
     "a second parameter that is the first says so",

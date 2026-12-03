@@ -530,6 +530,14 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   `known` and give those points at once, without a run and without using the budget, then simulate the rest. The partial is not removed when the
   figure is finished (it is pruned with the files), and `Characteriser.stored` never sees it. A test that replaces `characterise_events` must
   accept `resume` as a fourth argument.
+- **The heatmap of two parameters** (`characterisation-heat.ts`, `drawHeat`): the same grid as the curves, a cell for each pair (the first
+  parameter along the bottom, the second up the side from the least), shaded in 9 steps of one hue (`ch-cell h-0` to `h-8`, `color-mix`
+  with the background; `none` is a grey cell for a pair with no result, a cell a stopped screen did not reach is not drawn), the number in
+  the cell when it is 34 px wide at least, the cell of the model's own values framed (`ch-cell-base`), a `title` on each cell, and a scale
+  under it. Both views are in the figure, `.ch-screen-curves` and `.ch-screen-heat`, one `hidden`: the buttons (`.ch-styles`, only for two
+  parameters) choose and the choice is kept in localStorage (`nestml-codium-characterisation-screen-style`), not a setting of the server.
+  The heatmap registers its numbers in `SPECS` as a series for each value of the second parameter, so SVG and CSV export work as for the
+  charts. `characterisation-chart.ts` exports its SVG helper `el` for this.
 - **The time limit of a figure** (`budget.py`, setting `part_budget`, 30 s, "Time limit of a figure" under Run): the rate sweep, the f-I
   curve and the parameter screen check a `Budget` between their points; when it is used up the figure ends with the points it has and a
   `limit` event (`part`, `after_s`, `done`, `of`) says so, and the figures after it are still made. The checks are between points, never

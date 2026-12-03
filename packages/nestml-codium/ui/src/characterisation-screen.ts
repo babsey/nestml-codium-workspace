@@ -3,6 +3,7 @@
 
 import type { Characterisation } from "./api";
 import { drawChart, formatTick } from "./characterisation-chart";
+import { drawHeat } from "./characterisation-heat";
 import { unitOf, withUnit } from "./characterisation-model";
 import { DEFAULT_WIDTH, section, tall } from "./characterisation-parts";
 import { el } from "./dom";
@@ -74,8 +75,8 @@ export function renderScreen(r: Characterisation, width = DEFAULT_WIDTH): HTMLEl
     );
   }
   const top = Math.max(0, ...lines.flatMap((l) => l.points.map((p) => p[1])));
-  const box = el("div", "ch-charts");
-  box.append(
+  const curves = el("div", "ch-charts ch-screen-curves");
+  curves.append(
     drawChart({
       width,
       height: tall(150, width),
@@ -88,15 +89,81 @@ export function renderScreen(r: Characterisation, width = DEFAULT_WIDTH): HTMLEl
       yDomain: [0, (top || 1) * 1.08],
     }),
   );
-  sec.append(box);
-  if (two) {
-    const legend = el("ul", "ch-legend");
-    for (const x of rows) {
-      const item = el("li", "");
-      item.append(el("span", `ch-swatch ${x.cls}`), document.createTextNode(x.label));
-      legend.append(item);
-    }
-    sec.append(legend);
+  if (!two) {
+    sec.append(curves);
+    return sec;
   }
+  const heat = el("div", "ch-charts ch-screen-heat");
+  heat.append(
+    drawHeat(
+      {
+        xs: s.values,
+        ys: s.values2!,
+        grid: s.grid!,
+        xLabel: withUnit(s.param ?? "parameter", unit),
+        yLabel: withUnit(s.param2 ?? "parameter", s.unit2 ?? ""),
+        zLabel: name.axis,
+        base: s.baseline !== undefined && s.baseline2 !== undefined ? [s.baseline, s.baseline2] : undefined,
+      },
+      width,
+    ),
+  );
+  const legend = el("ul", "ch-legend");
+  for (const x of rows) {
+    const item = el("li", "");
+    item.append(el("span", `ch-swatch ${x.cls}`), document.createTextNode(x.label));
+    legend.append(item);
+  }
+  curves.append(legend);
+  const scale = el("div", "ch-heat-scale");
+  const numbers = (s.grid ?? []).flat().filter((v): v is number => typeof v === "number");
+  scale.append(
+    el("span", "", formatTick(Math.min(...numbers))),
+    el("span", "ch-heat-bar"),
+    el("span", "", `${formatTick(Math.max(...numbers))} ${name.axis}`),
+  );
+  heat.append(scale);
+  sec.append(styleChoice(curves, heat), curves, heat);
   return sec;
+}
+
+export const STYLE_KEY = "nestml-codium-characterisation-screen-style";
+
+/** The two buttons that choose between the curves and the heatmap of two parameters: both are drawn, one is shown. */
+function styleChoice(curves: HTMLElement, heat: HTMLElement): HTMLElement {
+  let chosen = "curves";
+  try {
+    chosen = localStorage.getItem(STYLE_KEY) === "heat" ? "heat" : "curves";
+  } catch {
+    /* the choice is only not remembered */
+  }
+  const bar = el("div", "ch-styles");
+  const buttons = new Map<string, HTMLButtonElement>();
+  const show = (which: string, remember = true): void => {
+    curves.hidden = which !== "curves";
+    heat.hidden = which !== "heat";
+    buttons.forEach((b, id) => {
+      b.setAttribute("aria-pressed", String(id === which));
+      b.classList.toggle("selected", id === which);
+    });
+    if (!remember) return;
+    try {
+      localStorage.setItem(STYLE_KEY, which);
+    } catch {
+      /* the choice is only not remembered */
+    }
+  };
+  for (const [id, title] of [
+    ["curves", "Curves"],
+    ["heat", "Heatmap"],
+  ] as const) {
+    const b = el("button", "ch-style", title);
+    b.type = "button";
+    b.dataset.style = id;
+    b.addEventListener("click", () => show(id));
+    buttons.set(id, b);
+    bar.append(b);
+  }
+  show(chosen, false);
+  return bar;
 }
