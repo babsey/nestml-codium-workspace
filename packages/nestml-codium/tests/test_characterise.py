@@ -864,3 +864,93 @@ def test_the_settings_of_the_sweep_are_checked():
     for bad in ({"sweep_points": 1}, {"sweep_points": 42}, {"sweep_max": 0}, {"sweep_duration": 50}):
         with pytest.raises(ValueError):
             parse_options(bad)
+
+
+# -- an inhibitory port is not in the rate sweep -------------------------------------------------------------
+
+
+class TwoPorts(Leaky):
+    """An excitatory and an inhibitory spike port: a spike on `inh` lowers the membrane potential."""
+
+    def handle(self, t, w, port):
+        self.jump += abs(w) * 0.01 * (-1 if port == "inh" else 1)
+
+    def get_spiking_input_ports(self):
+        return ["exc", "inh"]
+
+
+def test_the_train_says_whether_a_port_excites_or_inhibits_from_what_one_spike_does_to_the_membrane():
+    opts = parse_options({"train_rate": 100.0, "train_duration": 100.0})
+    exc, inh = train_response(Model(make=TwoPorts, name="t"), opts, "V_m", ["V_m"], ["exc", "inh"], -55.0)
+    assert (exc["effect"], inh["effect"]) == ("excitatory", "inhibitory")
+    [single] = train_response(model(), opts, "V_m", ["V_m"], ["spikes"], -55.0)
+    assert single["effect"] == "excitatory"  # also when the weight is given
+    given = parse_options({"train_rate": 100.0, "train_duration": 100.0, "train_weight": 5.0})
+    assert (
+        train_response(Model(make=TwoPorts, name="t"), given, "V_m", ["V_m"], ["inh"], -55.0)[0]["effect"]
+        == "inhibitory"
+    )
+
+
+def test_the_sweep_leaves_out_the_inhibitory_ports_and_the_events_say_which():
+    opts = parse_options({"train_rate": 100.0, "train_duration": 100.0, "sweep_points": 3, "sweep_duration": 100.0})
+    train = train_response(Model(make=TwoPorts, name="t"), opts, "V_m", ["V_m"], ["exc", "inh"], -55.0)
+    assert [p["port"] for p in sweep_plan(opts, train)["ports"]] == ["exc"]
+    events = list(characterise_events(Model(make=TwoPorts, name="t", continuous=[("I_stim", "pA")]), opts))
+    plan = next(e["data"] for e in events if e["part"] == "sweep_plan")
+    assert [p["port"] for p in plan["ports"]] == ["exc"]
+    assert {e["data"]["port"] for e in events if e["part"] == "sweep_point"} == {"exc"}
+    notes = [n for e in events if e["part"] == "notes" for n in e["data"]]
+    assert any("inhibitory port inh is not in the rate sweep" in n for n in notes)
+    assert [t["port"] for t in next(e["data"] for e in events if e["part"] == "train")] == [
+        "exc",
+        "inh",
+    ]  # but it has a train
+
+
+def test_a_model_with_only_inhibitory_ports_has_a_sweep_of_none():
+    class OnlyInh(TwoPorts):
+        def get_spiking_input_ports(self):
+            return ["inh"]
+
+    opts = parse_options({"train_rate": 100.0, "train_duration": 100.0})
+    train = train_response(Model(make=OnlyInh, name="t"), opts, "V_m", ["V_m"], ["inh"], -55.0)
+    assert sweep_plan(opts, train)["ports"] == []
+
+
+TWO_PORTS = """model two_ports:
+    state:
+        V_m mV = E_L
+    equations:
+        V_m' = -(V_m - E_L) / tau_m + I_stim / C_m
+    parameters:
+        tau_m ms = 10 ms
+        C_m pF = 250 pF
+        E_L mV = -70 mV
+        V_reset mV = -70 mV
+        V_th mV = -55 mV
+    input:
+        exc_spikes <- excitatory spike
+        inh_spikes <- inhibitory spike
+        I_stim pA <- continuous
+    output:
+        spike
+    update:
+        integrate_odes()
+    onReceive(exc_spikes):
+        V_m += exc_spikes * 1 mV * s
+    onReceive(inh_spikes):
+        V_m -= inh_spikes * 1 mV * s
+    onCondition(V_m >= V_th):
+        V_m = V_reset
+        emit_spike()
+"""
+
+
+def test_with_real_nestml_an_excitatory_and_an_inhibitory_port_have_trains_but_only_the_first_is_swept():
+    options = {"fi_points": 2, "fi_duration": 50.0, "sweep_points": 3, "sweep_duration": 200.0}
+    r = Characteriser(sys.executable).run(TWO_PORTS, options)
+    assert r["verdict"] == "ok", r["detail"]
+    assert {t["port"]: t["effect"] for t in r["train"]} == {"exc_spikes": "excitatory", "inh_spikes": "inhibitory"}
+    assert [s["port"] for s in r["sweep"]] == ["exc_spikes"]
+    assert any("inhibitory port inh_spikes" in n for n in r["notes"])

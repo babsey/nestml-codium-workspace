@@ -92,7 +92,8 @@ export function renderSpikeTrain(
   for (const run of r.train) {
     const seconds = (run.t.length ? run.t[run.t.length - 1] : 0) / 1000;
     const out = seconds > 0 ? run.spikes.length / seconds : 0;
-    s.append(el("h4", "", `${run.port} · ${formatTick(run.rate)} Hz · weight ${formatTick(run.weight)}`));
+    const kind = run.effect === "inhibitory" ? " · inhibitory" : "";
+    s.append(el("h4", "", `${run.port}${kind} · ${formatTick(run.rate)} Hz · weight ${formatTick(run.weight)}`));
     s.append(
       el(
         "p",
@@ -110,7 +111,15 @@ export function renderSpikeTrain(
 export function renderRateSweep(r: Characterisation, width = DEFAULT_WIDTH, stopped = false): HTMLElement {
   const s = section("Output rate against input rate");
   if (!r.sweep?.length) {
-    s.append(el("p", "ch-empty", "The model has no spike input port."));
+    s.append(
+      el(
+        "p",
+        "ch-empty",
+        r.train?.length
+          ? "The model has no excitatory spike port: the spikes of an inhibitory port cannot make the neuron fire."
+          : "The model has no spike input port.",
+      ),
+    );
     return s;
   }
   for (const run of r.sweep) {

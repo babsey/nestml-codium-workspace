@@ -1,0 +1,99 @@
+// The plot groups of the Characterisation tab: one group for each figure (synaptic response, spike train, rate sweep, pulse
+// response, f-I curve), each a section that can be opened and closed, with the settings of that figure inside it. The groups
+// are made once and stay (the fields of the settings keep their values and their focus while the charts are drawn again);
+// what is drawn again is the body of each group. Which groups are closed is kept in the browser (localStorage).
+
+import type { SettingKey } from "./characterisation-model";
+import { el } from "./dom";
+
+export type GroupId = "psp" | "train" | "sweep" | "pulse" | "fi";
+
+/** The groups in the order they are drawn, with the settings that belong to each. The titles are those of the figures. */
+export const GROUPS: { id: GroupId; title: string; keys: SettingKey[] }[] = [
+  { id: "psp", title: "Synaptic response", keys: ["weight"] },
+  {
+    id: "train",
+    title: "Response to a spike train",
+    keys: ["train_rate", "train_weight", "train_duration", "train_seed"],
+  },
+  { id: "sweep", title: "Output rate against input rate", keys: ["sweep_points", "sweep_max", "sweep_duration"] },
+  {
+    id: "pulse",
+    title: "Response to pulse current injection",
+    keys: ["pulse_amplitude", "pulse_start", "pulse_stop", "pulse_total"],
+  },
+  {
+    id: "fi",
+    title: "f-I curve",
+    keys: ["fi_max", "fi_points", "fi_duration", "fi_fine_before", "fi_fine_after", "fi_fine_step"],
+  },
+];
+
+/** The settings that are for every figure: they are not in a group. */
+export const GENERAL_KEYS: SettingKey[] = ["step"];
+
+export const GROUPS_KEY = "nestml-codium-characterisation-closed";
+
+function readClosed(): Set<string> {
+  try {
+    const stored = JSON.parse(localStorage.getItem(GROUPS_KEY) ?? "[]");
+    return new Set(Array.isArray(stored) ? stored.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeClosed(closed: Set<string>): void {
+  try {
+    if (closed.size) localStorage.setItem(GROUPS_KEY, JSON.stringify([...closed]));
+    else localStorage.removeItem(GROUPS_KEY);
+  } catch {
+    /* only the memory of the choice is lost */
+  }
+}
+
+export class Groups {
+  readonly element = el("div", "ch-groups");
+  private readonly bodies = new Map<GroupId, HTMLElement>();
+
+  /** *form* makes the settings form for some keys: the panel owns the fields, the groups only hold them. */
+  constructor(form: (keys: SettingKey[]) => HTMLElement) {
+    const closed = readClosed();
+    for (const group of GROUPS) {
+      const details = el("details", "ch-group");
+      details.dataset.part = group.id;
+      details.open = !closed.has(group.id);
+      details.addEventListener("toggle", () => {
+        const now = readClosed();
+        if (details.open) now.delete(group.id);
+        else now.add(group.id);
+        writeClosed(now);
+      });
+      const settings = el("details", "ch-settings ch-group-settings");
+      settings.append(el("summary", "", "Settings"), form(group.keys));
+      const body = el("div", "ch-group-body");
+      this.bodies.set(group.id, body);
+      details.append(el("summary", "ch-group-title", group.title), settings, body);
+      this.element.append(details);
+    }
+  }
+
+  /** Put the drawn sections into their groups (the first five, in the order of GROUPS), without their titles. */
+  show(sections: readonly HTMLElement[]): void {
+    GROUPS.forEach((group, i) => {
+      const section = sections[i];
+      section?.querySelector(":scope > h3")?.remove(); // the title is the summary of the group
+      this.bodies.get(group.id)!.replaceChildren(...Array.from(section?.childNodes ?? []));
+    });
+  }
+
+  /** Empty every group (nothing is drawn for this model). */
+  clear(): void {
+    for (const body of this.bodies.values()) body.replaceChildren();
+  }
+
+  /** Whether every group has something in it: the figures of a run are all drawn (or say why they are not). */
+  get filled(): boolean {
+    return [...this.bodies.values()].every((b) => b.childNodes.length > 0);
+  }
+}

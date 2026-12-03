@@ -59,6 +59,11 @@ def characterise_events(model: Model, opts: dict) -> Iterator[dict[str, Any]]:
         yield {"part": "pulse", "data": pulse_response(model, opts, names, current, default_pulse)}
         if estimate is None and int(opts["fi_fine_before"]) + int(opts["fi_fine_after"]) > 0:
             notes.append("The current at which the neuron starts to fire is not known: no fine steps near it.")
+    for run in train:
+        if run.get("effect") == "inhibitory":
+            notes.append(
+                f"The inhibitory port {run['port']} is not in the rate sweep: its spikes cannot make the neuron fire."
+            )
     yield {"part": "notes", "data": notes}  # the pulse and the f-I curve will not come, when there is no current
     plan = sweep_plan(opts, train)  # the same weights as the trains; the output rate for each input rate
     yield {"part": "sweep_plan", "data": plan}

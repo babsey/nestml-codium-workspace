@@ -67,7 +67,8 @@
   margin: 10px 0 2px;
   font-size: 14px;
 }
-.ch-section h4 {
+.ch-section h4,
+.ch-group-body h4 {
   margin: 8px 0 0;
   color: var(--muted);
   font:
@@ -191,4 +192,30 @@
 }
 .ch-var-auto:disabled {
   opacity: 0.5;
+}
+.ch-groups {
+  display: flex;
+  flex-direction: column;
+}
+.ch-group {
+  padding: 2px 0 6px;
+  border-top: 1px solid var(--border);
+}
+.ch-group-title {
+  padding: 6px 0;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ch-group-title:hover {
+  color: var(--accent);
+}
+.ch-group-settings {
+  margin: 0 0 6px;
+}
+.ch-group-body {
+  min-width: 0;
+}
+.ch-intro[hidden] {
+  display: none;
 }

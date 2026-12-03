@@ -76,7 +76,14 @@ export interface Characterisation {
   options?: CharOptions;
   psp?: (CharTrace & { port: string; weight: number; at: number })[];
   /** A Poisson spike train on each spike port: its spikes (ms), the response and the neuron's own spikes. */
-  train?: (CharTrace & { port: string; rate: number; weight: number; seed: number; inputs: number[] })[];
+  train?: (CharTrace & {
+    port: string;
+    effect: "excitatory" | "inhibitory"; // one spike raises or lowers the membrane potential
+    rate: number;
+    weight: number;
+    seed: number;
+    inputs: number[];
+  })[];
   /** The output rate against the input rate for a Poisson train on each spike port, a point at a time (null: not made). */
   sweep?: { port: string; weight: number; duration: number; rates: number[]; outputs: (number | null)[] }[];
   pulse?: (CharTrace & { amplitude: number; start: number; stop: number }) | null;

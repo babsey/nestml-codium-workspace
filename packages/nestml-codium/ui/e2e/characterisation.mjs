@@ -5,6 +5,33 @@ import path from "node:path";
 import { ROOT, api, check, pageUrl, seedModel, setDoc, trackProblems } from "./lib.mjs";
 
 const NEURON = readFileSync(path.join(ROOT, "examples", "iaf_psc_delta.nestml"), "utf8");
+const TWO_PORTS = `model two_ports:
+    state:
+        V_m mV = E_L
+    equations:
+        V_m' = -(V_m - E_L) / tau_m + I_stim / C_m
+    parameters:
+        tau_m ms = 10 ms
+        C_m pF = 250 pF
+        E_L mV = -70 mV
+        V_reset mV = -70 mV
+        V_th mV = -55 mV
+    input:
+        exc_spikes <- excitatory spike
+        inh_spikes <- inhibitory spike
+        I_stim pA <- continuous
+    output:
+        spike
+    update:
+        integrate_odes()
+    onReceive(exc_spikes):
+        V_m += exc_spikes * 1 mV * s
+    onReceive(inh_spikes):
+        V_m -= inh_spikes * 1 mV * s
+    onCondition(V_m >= V_th):
+        V_m = V_reset
+        emit_spike()
+`;
 const SYNAPSE =
   "model my_static_synapse:\n    parameters:\n        w real = 2.0\n    input:\n        pre_spikes <- spike\n" +
   "    output:\n        spike\n    onReceive(pre_spikes):\n        emit_spike(w)\n";
@@ -15,11 +42,24 @@ export async function characterisation({ browser, server }) {
   const problems = trackProblems(page);
   // a run is over when Run is back, the four sections are there and none of them is waiting ("Computing…")
   await page.addInitScript(() => {
-    window.__charDone = () =>
-      document.querySelector("#characterisation .ch-run")?.textContent === "Run" &&
-      document.querySelectorAll("#characterisation .ch-section").length === 5 &&
-      !document.querySelector("#characterisation .ch-wait");
+    window.__charDone = () => {
+      const bodies = [...document.querySelectorAll("#characterisation .ch-group-body")];
+      return (
+        document.querySelector("#characterisation .ch-run")?.textContent === "Run" &&
+        bodies.length === 5 &&
+        bodies.every((b) => b.childNodes.length > 0) &&
+        !document.querySelector("#characterisation .ch-wait")
+      );
+    };
   });
+  /** Fill a setting: its group and its Settings are opened first (they are closed at first, the fields are hidden). */
+  const setting = async (label, value) => {
+    const input = page.locator(`#characterisation input[aria-label="${label}"]`);
+    await input.evaluate((i) => {
+      for (let d = i.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+    });
+    await input.fill(value);
+  };
   const status = () => page.locator("#characterisation .ch-status").innerText();
   await page.goto(pageUrl(server));
   await page.waitForSelector("#tab-characterisation");
@@ -37,11 +77,10 @@ export async function characterisation({ browser, server }) {
   check("and nothing was simulated by opening it", (await page.locator("#characterisation svg").count()) === 0);
 
   // small settings keep the run short
-  await page.locator("#characterisation .ch-settings summary").click();
-  await page.locator('input[aria-label="Currents"]').fill("6");
-  await page.locator('input[aria-label="Run of each (ms)"]').fill("200");
-  await page.locator('input[aria-label="Sweep rates"]').fill("5");
-  await page.locator('input[aria-label="Sweep run (ms)"]').fill("500");
+  await setting("Currents", "6");
+  await setting("Run of each (ms)", "200");
+  await setting("Sweep rates", "5");
+  await setting("Sweep run (ms)", "500");
   await page.locator("#characterisation .ch-run").click();
   check(
     "while it runs, Run is a Stop button",
@@ -61,7 +100,7 @@ export async function characterisation({ browser, server }) {
     await page.close();
     return;
   }
-  const titles = await page.locator("#characterisation .ch-section h3").allTextContents();
+  const titles = await page.locator("#characterisation .ch-group > summary.ch-group-title").allTextContents();
   check(
     "the synaptic response, the spike train, the pulse response and the f-I curve",
     titles.join("|") ===
@@ -76,10 +115,12 @@ export async function characterisation({ browser, server }) {
   );
   check(
     "the synaptic response has a chart of the membrane potential with the arrival of the spike",
-    (await page.locator("#characterisation .ch-section:nth-of-type(1) svg.ch-chart").count()) >= 1 &&
-      (await page.locator("#characterisation .ch-section:nth-of-type(1) line.ch-moment.arrival").count()) === 1,
+    (await page.locator("#characterisation .ch-group[data-part='psp'] .ch-group-body svg.ch-chart").count()) >= 1 &&
+      (await page
+        .locator("#characterisation .ch-group[data-part='psp'] .ch-group-body line.ch-moment.arrival")
+        .count()) === 1,
   );
-  const trainSection = "#characterisation .ch-section:nth-of-type(2)";
+  const trainSection = "#characterisation .ch-group[data-part='train'] .ch-group-body";
   const trainNote = await page.locator(`${trainSection} .ch-note`).first().innerText();
   check(
     "the spike train says its rate and what went in and out",
@@ -101,7 +142,7 @@ export async function characterisation({ browser, server }) {
     "the automatic weight of the train is shown in its empty field",
     (await page.locator('input[aria-label="Train weight"]').getAttribute("placeholder")).startsWith("auto: "),
   );
-  const sweepSection = "#characterisation .ch-section:nth-of-type(3)";
+  const sweepSection = "#characterisation .ch-group[data-part='sweep'] .ch-group-body";
   check(
     "the rate sweep has a dot for each input rate, and the output rate rises with the input rate",
     (await page.locator(`${sweepSection} circle.ch-dot`).count()) === 5 &&
@@ -129,13 +170,20 @@ export async function characterisation({ browser, server }) {
   );
   check(
     "the pulse response shows the threshold, the output spikes and the pulse",
-    (await page.locator("#characterisation .ch-section:nth-of-type(4) line.ch-level.threshold").count()) === 1 &&
-      (await page.locator("#characterisation .ch-section:nth-of-type(4) line.ch-spike").count()) >= 1 &&
-      (await page.locator("#characterisation .ch-section:nth-of-type(4) rect.ch-band.pulse").count()) >= 1,
+    (await page
+      .locator("#characterisation .ch-group[data-part='pulse'] .ch-group-body line.ch-level.threshold")
+      .count()) === 1 &&
+      (await page.locator("#characterisation .ch-group[data-part='pulse'] .ch-group-body line.ch-spike").count()) >=
+        1 &&
+      (await page
+        .locator("#characterisation .ch-group[data-part='pulse'] .ch-group-body rect.ch-band.pulse")
+        .count()) >= 1,
   );
   const fiDots = (chart) =>
-    page.locator(`#characterisation .ch-section:nth-of-type(5) svg.ch-chart:nth-of-type(${chart}) circle.ch-dot`);
-  const curveCharts = page.locator("#characterisation .ch-section:nth-of-type(5) svg.ch-chart");
+    page.locator(
+      `#characterisation .ch-group[data-part='fi'] .ch-group-body svg.ch-chart:nth-of-type(${chart}) circle.ch-dot`,
+    );
+  const curveCharts = page.locator("#characterisation .ch-group[data-part='fi'] .ch-group-body svg.ch-chart");
   check(
     "the f-I curve is a chart of the whole curve and a zoom on the onset",
     (await curveCharts.count()) === 2,
@@ -150,10 +198,10 @@ export async function characterisation({ browser, server }) {
   check(
     "the zoom has the 21 fine currents: 10 below the rheobase, the rheobase, 10 above",
     (await curveCharts.nth(1).locator("circle.ch-dot").count()) === 21 &&
-      (await page.locator("#characterisation .ch-section:nth-of-type(5) .ch-note").nth(1).innerText()).includes(
-        "21 currents, 1 pA apart, from 365 to 385 pA",
-      ),
-    await page.locator("#characterisation .ch-section:nth-of-type(5) .ch-note").nth(1).innerText(),
+      (
+        await page.locator("#characterisation .ch-group[data-part='fi'] .ch-group-body .ch-note").nth(1).innerText()
+      ).includes("21 currents, 1 pA apart, from 365 to 385 pA"),
+    await page.locator("#characterisation .ch-group[data-part='fi'] .ch-group-body .ch-note").nth(1).innerText(),
   );
   const zoomEdges = await curveCharts.nth(1).evaluate((svg) => {
     const frame = svg.querySelector("rect.ch-frame");
@@ -187,7 +235,8 @@ export async function characterisation({ browser, server }) {
     (await page.locator('input[aria-label="Pulse current (pA)"]').getAttribute("placeholder")).startsWith("auto: "),
   );
   // the variable picker: which state variables the trace charts show, without a new run
-  const trainCharts = () => page.locator("#characterisation .ch-section:nth-of-type(2) svg.ch-chart").count();
+  const trainCharts = () =>
+    page.locator("#characterisation .ch-group[data-part='train'] .ch-group-body svg.ch-chart").count();
   const variable = (name) =>
     page.locator("#characterisation .ch-var", { hasText: new RegExp(`^${name}`) }).locator("input");
   check(
@@ -206,11 +255,11 @@ export async function characterisation({ browser, server }) {
     "unchecking a variable takes its charts away at once, from all the figures",
     (await trainCharts()) === 1 &&
       (await page
-        .locator("#characterisation .ch-section:nth-of-type(2) svg.ch-chart")
+        .locator("#characterisation .ch-group[data-part='train'] .ch-group-body svg.ch-chart")
         .first()
         .getAttribute("aria-label")) === "V_m (mV) against t (ms)" &&
       (await page
-        .locator("#characterisation .ch-section:nth-of-type(4) svg.ch-chart[aria-label^='refr_t']")
+        .locator("#characterisation .ch-group[data-part='pulse'] .ch-group-body svg.ch-chart[aria-label^='refr_t']")
         .count()) === 0,
   );
   check(
@@ -232,7 +281,7 @@ export async function characterisation({ browser, server }) {
   check(
     "a variable can be shown without the main one",
     (await page
-      .locator("#characterisation .ch-section:nth-of-type(1) svg.ch-chart")
+      .locator("#characterisation .ch-group[data-part='psp'] .ch-group-body svg.ch-chart")
       .first()
       .getAttribute("aria-label")) === "refr_t (ms) against t (ms)",
   );
@@ -391,20 +440,22 @@ export async function characterisation({ browser, server }) {
   );
 
   // the f-I curve takes long: the other figures are shown before it, it grows a point at a time, and Stop ends it
-  if (!(await page.locator("#characterisation details.ch-settings").evaluate((d) => d.open)))
-    await page.locator("#characterisation .ch-settings summary").click();
-  await page.locator('input[aria-label="Currents"]').fill("41");
-  await page.locator('input[aria-label="Run of each (ms)"]').fill("2000");
-  await page.locator('input[aria-label="Sweep rates"]').fill("11");
-  await page.locator('input[aria-label="Sweep run (ms)"]').fill("1000");
+  await setting("Currents", "41");
+  await setting("Run of each (ms)", "2000");
+  await setting("Sweep rates", "11");
+  await setting("Sweep run (ms)", "1000");
   await setDoc(page, NEURON + "# a model nobody has run\n");
   await page.locator("#characterisation .ch-run").click();
   const sweepGrows = await page
     .waitForFunction(
       () => {
-        const dots = document.querySelectorAll("#characterisation .ch-section:nth-of-type(3) circle.ch-dot").length;
+        const dots = document.querySelectorAll(
+          "#characterisation .ch-group[data-part='sweep'] .ch-group-body circle.ch-dot",
+        ).length;
         return (
-          dots >= 2 && dots < 11 && document.querySelector("#characterisation .ch-section:nth-of-type(3) .ch-wait")
+          dots >= 2 &&
+          dots < 11 &&
+          document.querySelector("#characterisation .ch-group[data-part='sweep'] .ch-group-body .ch-wait")
         );
       },
       null,
@@ -418,9 +469,13 @@ export async function characterisation({ browser, server }) {
   const early = await page
     .waitForFunction(
       () => {
-        const first = document.querySelector("#characterisation .ch-section:nth-of-type(1) svg.ch-chart");
-        const pulse = document.querySelector("#characterisation .ch-section:nth-of-type(4) svg.ch-chart");
-        const curve = document.querySelector("#characterisation .ch-section:nth-of-type(5) .ch-wait");
+        const first = document.querySelector(
+          "#characterisation .ch-group[data-part='psp'] .ch-group-body svg.ch-chart",
+        );
+        const pulse = document.querySelector(
+          "#characterisation .ch-group[data-part='pulse'] .ch-group-body svg.ch-chart",
+        );
+        const curve = document.querySelector("#characterisation .ch-group[data-part='fi'] .ch-group-body .ch-wait");
         return first && pulse && curve && curve.textContent.includes("Computing:");
       },
       null,
@@ -433,7 +488,9 @@ export async function characterisation({ browser, server }) {
   check("the other figures are drawn while the f-I curve is still being computed", early, await status());
   const grown = await page
     .waitForFunction(
-      () => document.querySelectorAll("#characterisation .ch-section:nth-of-type(5) circle.ch-dot").length >= 3,
+      () =>
+        document.querySelectorAll("#characterisation .ch-group[data-part='fi'] .ch-group-body circle.ch-dot").length >=
+        3,
       null,
       { timeout: 60_000 },
     )
@@ -449,15 +506,17 @@ export async function characterisation({ browser, server }) {
   check("and says so", (await status()) === "Stopped.", await status());
   check(
     "the figures that were made stay, the curve says how far it got",
-    (await page.locator("#characterisation .ch-section:nth-of-type(1) svg.ch-chart").count()) >= 1 &&
-      (await page.locator("#characterisation .ch-section:nth-of-type(5)").innerText()).includes("Stopped: ") &&
+    (await page.locator("#characterisation .ch-group[data-part='psp'] .ch-group-body svg.ch-chart").count()) >= 1 &&
+      (await page.locator("#characterisation .ch-group[data-part='fi'] .ch-group-body").innerText()).includes(
+        "Stopped: ",
+      ) &&
       (await page.locator("#characterisation .ch-wait").count()) === 0,
   );
   // the server stopped the worker too: the next run is not queued behind the long curve
-  await page.locator('input[aria-label="Currents"]').fill("3");
-  await page.locator('input[aria-label="Run of each (ms)"]').fill("100");
-  await page.locator('input[aria-label="Sweep rates"]').fill("3");
-  await page.locator('input[aria-label="Sweep run (ms)"]').fill("100");
+  await setting("Currents", "3");
+  await setting("Run of each (ms)", "100");
+  await setting("Sweep rates", "3");
+  await setting("Sweep run (ms)", "100");
   const nextStart = Date.now();
   await page.locator("#characterisation .ch-run").click();
   const again = await page
@@ -473,12 +532,101 @@ export async function characterisation({ browser, server }) {
   );
 
   // a bad setting is refused in the page
-  if (!(await page.locator("#characterisation details.ch-settings").evaluate((d) => d.open)))
-    await page.locator("#characterisation .ch-settings summary").click();
-  await page.locator('input[aria-label="Time step (ms)"]').fill("fast");
+  await setting("Time step (ms)", "fast");
   await page.locator("#characterisation .ch-run").click();
   check("a setting that is not a number is named", (await status()) === "Time step must be a number", await status());
-  await page.locator('input[aria-label="Time step (ms)"]').fill("");
+  await setting("Time step (ms)", "");
+
+  // a model with an excitatory and an inhibitory spike port: both have a train, only the excitatory one is swept
+  await setting("Currents", "2");
+  await setting("Run of each (ms)", "50");
+  await setting("Sweep rates", "3");
+  await setting("Sweep run (ms)", "200");
+  await setDoc(page, TWO_PORTS);
+  await page.locator("#characterisation .ch-run").click();
+  await page.waitForFunction(() => window.__charDone(), null, { timeout: 90_000 });
+  const headings = (part) =>
+    page.locator(`#characterisation .ch-group[data-part='${part}'] .ch-group-body h4`).allTextContents();
+  check(
+    "the spike train has a run for each port, the inhibitory one named as such",
+    /^exc_spikes · 200 Hz · weight [\d.e+-]+\|inh_spikes · inhibitory · 200 Hz · weight [\d.e+-]+$/.test(
+      (await headings("train")).join("|"),
+    ),
+    (await headings("train")).join(" | "),
+  );
+  check(
+    "the rate sweep has the excitatory port only",
+    (await headings("sweep")).length === 1 && (await headings("sweep"))[0].startsWith("exc_spikes"),
+    (await headings("sweep")).join(" | "),
+  );
+  check(
+    "and a note says that the inhibitory port was left out",
+    (await page.locator("#characterisation .ch-notes").innerText()).includes(
+      "The inhibitory port inh_spikes is not in the rate sweep",
+    ),
+    await page.locator("#characterisation .ch-notes").innerText(),
+  );
+
+  // the plot groups: one for each figure, each with the settings of that figure, each can be closed
+  const labelsIn = (part) =>
+    page
+      .locator(`#characterisation .ch-group[data-part='${part}'] input`)
+      .evaluateAll((is) => is.map((i) => i.getAttribute("aria-label")));
+  check(
+    "each figure is a group with its own settings: the synaptic response, the spike train, the rate sweep",
+    (await labelsIn("psp")).join("|") === "Spike weight" &&
+      (await labelsIn("train")).join("|") === "Train rate (Hz)|Train weight|Train run (ms)|Train seed" &&
+      (await labelsIn("sweep")).join("|") === "Sweep rates|Sweep top rate (Hz)|Sweep run (ms)",
+    [await labelsIn("psp"), await labelsIn("train"), await labelsIn("sweep")].join(" / "),
+  );
+  check(
+    "the pulse response and the f-I curve too",
+    (await labelsIn("pulse")).join("|") === "Pulse current (pA)|Pulse start (ms)|Pulse stop (ms)|Pulse run (ms)" &&
+      (await labelsIn("fi")).join("|") ===
+        "Largest current (pA)|Currents|Run of each (ms)|Fine below|Fine above|Fine step (pA)",
+    [await labelsIn("pulse"), await labelsIn("fi")].join(" / "),
+  );
+  check(
+    "and what is for every figure, the time step, is the only setting outside the groups",
+    (
+      await page
+        .locator(
+          "#characterisation .ch-body > details.ch-settings input, #characterisation > details.ch-settings input",
+        )
+        .evaluateAll((is) => is.map((i) => i.getAttribute("aria-label")))
+    ).join("|") === "Time step (ms)",
+  );
+  const groupOpen = (part) => page.locator(`#characterisation .ch-group[data-part='${part}']`).evaluate((d) => d.open);
+  const closed = () => page.evaluate(() => localStorage.getItem("nestml-codium-characterisation-closed"));
+  check(
+    "all the groups are open at first",
+    (await groupOpen("psp")) && (await groupOpen("fi")) && (await closed()) === null,
+  );
+  await page.locator("#characterisation .ch-group[data-part='fi'] > summary").click();
+  check(
+    "a click on the title of a group closes it: its figures and its settings are hidden",
+    !(await groupOpen("fi")) &&
+      !(await page.locator("#characterisation .ch-group[data-part='fi'] .ch-group-body").isVisible()) &&
+      (await groupOpen("psp")) &&
+      (await page.locator("#characterisation .ch-group[data-part='psp'] .ch-group-body").isVisible()),
+  );
+  check("and is remembered by name", (await closed()) === '["fi"]', await closed());
+  await page.locator("#characterisation .ch-group[data-part='pulse'] > summary").click();
+  // `toggle` comes a moment after the click: wait for what it writes before the page goes
+  await page.waitForFunction(() => localStorage.getItem("nestml-codium-characterisation-closed")?.includes("pulse"));
+  await page.reload();
+  await page.waitForSelector("#characterisation .ch-group");
+  check(
+    "the closed groups stay closed after a reload, the others open",
+    !(await groupOpen("fi")) && !(await groupOpen("pulse")) && (await groupOpen("psp")) && (await groupOpen("sweep")),
+  );
+  await page.locator("#characterisation .ch-group[data-part='fi'] > summary").click();
+  await page.locator("#characterisation .ch-group[data-part='pulse'] > summary").click();
+  await page.waitForFunction(() => localStorage.getItem("nestml-codium-characterisation-closed") === null);
+  check(
+    "opening them again forgets them",
+    (await groupOpen("fi")) && (await groupOpen("pulse")) && (await closed()) === null,
+  );
 
   check(
     "it is remembered as the open tab after a reload",

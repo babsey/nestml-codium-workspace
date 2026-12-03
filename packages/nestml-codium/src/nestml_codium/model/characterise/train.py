@@ -60,15 +60,17 @@ def train_response(
     for i, port in enumerate(ports):
         seed = int(opts["train_seed"]) + i  # the ports get trains of their own
         times = poisson_times(rate, duration, seed)
+        area = unit_area(model, step, primary, port)  # also tells whether the port excites or inhibits
         weight = opts["train_weight"]
         if weight is None:
             rest = model.make(step)
             gap = None if threshold is None else threshold - read_state(rest, primary)
-            weight = auto_weight(unit_area(model, step, primary, port), gap, rate)
+            weight = auto_weight(area, gap, rate)
         trace = simulate(model, step, duration, spikes=[(t, float(weight), port) for t in times], record=names)
         out.append(
             {
                 "port": port,
+                "effect": "inhibitory" if area < 0 else "excitatory",  # a spike lowers the membrane potential, or not
                 "rate": rate,
                 "weight": weight,
                 "seed": seed,
@@ -82,14 +84,19 @@ def train_response(
 
 
 def sweep_plan(opts: dict, train: list[dict]) -> dict:
-    """The input rates of the sweep, for each spike port, with the weight the train of that port was given."""
+    """The input rates of the sweep, for each excitatory spike port, with the weight the train of that port was given.
+
+    An inhibitory port (one spike lowers the membrane potential) is left out: however fast its spikes come, they never
+    make the neuron fire, so its curve would be a line at zero."""
     top = opts["sweep_max"]
     top = 2.0 * float(opts["train_rate"]) if top is None else float(top)
     n = int(opts["sweep_points"])
     rates = [float(f"{top * k / (n - 1):.6g}") for k in range(n)]
     return {
         "duration": float(opts["sweep_duration"]),
-        "ports": [{"port": t["port"], "weight": t["weight"], "rates": rates} for t in train],
+        "ports": [
+            {"port": t["port"], "weight": t["weight"], "rates": rates} for t in train if t.get("effect") != "inhibitory"
+        ],
     }
 
 

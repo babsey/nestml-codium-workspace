@@ -388,7 +388,10 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   now and then, when the train bunches up. The plot has the input spikes as marks along the bottom of the membrane
   potential and the neuron's own spikes along the top; the note counts both and gives the output rate. At most 5000
   spikes of a train. `suite.py` runs everything for a model (it was in `experiments.py`).
-- **Rate sweep** (`train.py` `sweep_plan`, `sweep_points`): the output rate against the input rate. For each spike port,
+- **Rate sweep** (`train.py` `sweep_plan`, `sweep_points`): the output rate against the input rate. For each **excitatory**
+  spike port (a port is inhibitory when one spike of weight 1 lowers the membrane potential: the sign of the area under its
+  response, `train[].effect`; such a port has a train but is left out of the sweep, a note says so, since its spikes can
+  never make the neuron fire and its curve would be a line at zero),
   `sweep_points` Poisson trains (default 11) of rates from 0 to `sweep_max` Hz (default twice `train_rate`), each for
   `sweep_duration` ms (1000), all with the weight of that port's train, so the curve shows how the neuron answers a stronger
   drive; each run has a seed of its own (`train_seed + 100 * (port + 1) + k`): the same settings give the same curve. It needs
@@ -431,6 +434,18 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
 - **Variables.** The state variables come from the getters of the generated class in the order of the code (`state_names`):
   a model that NESTML solves numerically keeps its state in an array `S_.ode_state` (conductance models, the Hodgkin-Huxley
   family), some keep both kinds; the solver's own variables (`..__X__..`, `..__d`) are not shown.
+- **Plot groups** (`characterisation-groups.ts`): each figure is a `<details class="ch-group" data-part="psp|train|sweep|
+  pulse|fi">` that can be opened and closed (click its title), with a "Settings" section inside it that holds only the
+  settings of that figure (`GROUPS[].keys`: the spike weight; the train's rate, weight, run and seed; the sweep's rates, top
+  rate and run; the pulse's current, start, stop and run; the f-I curve's largest current, currents, run of each and the
+  fine segment); the time step, which is for all of them, is the one setting left under the Run bar. The groups and their
+  fields are made once and stay (a field keeps its value and focus while the charts are drawn again); a draw replaces only
+  the body of each group (`Groups.show` moves the contents of each drawn section into its group and drops its `h3`: the
+  title is the summary of the group). Which groups are closed is kept by name in localStorage
+  (`nestml-codium-characterisation-closed`). A model that cannot be simulated empties the groups and shows the reason
+  above them. The open state of a `<details>` is written by its `toggle` event, which comes a moment after the click: in
+  e2e wait for the stored value before reloading, and open the group and its Settings before `fill` (the helper `setting`
+  in `e2e/characterisation.mjs`), the fields of a closed group are hidden.
 - **Variable picker** (`characterisation-variables.ts`): a "Variables" section under the settings lists the state variables
   of the model (with units) as checkboxes; the ones that are plotted are checked. The run records all of them, so a click
   only draws the charts again (no run). Automatic (the default, and what "Automatic" gives): the main variable and up to three

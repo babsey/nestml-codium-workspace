@@ -4,6 +4,7 @@
 
 import type { CharEvent, CharOptions, Characterisation } from "./api";
 import { applyEvent, emptyResult, fiProgress, readSettings, SETTINGS, sweepProgress } from "./characterisation-model";
+import { GENERAL_KEYS, Groups } from "./characterisation-groups";
 import { VariablePicker } from "./characterisation-variables";
 import { DEFAULT_WIDTH, renderResult } from "./characterisation-view";
 import { el } from "./dom";
@@ -27,6 +28,10 @@ export class CharacterisationPanel {
   private readonly run = el("button", "ch-run", "Run");
   private readonly body = el("div", "ch-body");
   private readonly fields = new Map<string, HTMLInputElement>();
+  private readonly intro = this.makeIntro();
+  private readonly problem = el("div", "ch-problem-slot");
+  private readonly notes = el("div", "ch-notes");
+  private readonly groups = new Groups((keys) => this.form(keys));
   private readonly picker = new VariablePicker(() => this.draw());
   private ranFor: string | null = null;
   private summaryText = ""; // what the status says about the last run, while the model is as it was
@@ -50,9 +55,9 @@ export class CharacterisationPanel {
     const bar = el("div", "ch-bar");
     bar.append(this.run, this.status);
     const settings = el("details", "ch-settings");
-    settings.append(el("summary", "", "Settings"), this.form());
+    settings.append(el("summary", "", "Settings"), this.form(GENERAL_KEYS)); // for every figure: the time step
     this.status.setAttribute("role", "status");
-    this.body.append(this.intro());
+    this.body.append(this.intro, this.problem, this.groups.element, this.notes);
     root.replaceChildren(bar, settings, this.picker.element, this.body);
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(() => {
@@ -61,7 +66,7 @@ export class CharacterisationPanel {
     }
   }
 
-  private intro(): HTMLElement {
+  private makeIntro(): HTMLElement {
     return el(
       "p",
       "ch-note",
@@ -70,9 +75,10 @@ export class CharacterisationPanel {
     );
   }
 
-  private form(): HTMLElement {
+  /** The fields of some settings; they are made once and stay, whatever is drawn again. */
+  private form(keys: readonly string[]): HTMLElement {
     const form = el("div", "ch-form");
-    for (const s of SETTINGS) {
+    for (const s of SETTINGS.filter((x) => keys.includes(x.key))) {
       const label = el("label", "", s.label);
       const input = el("input");
       input.type = "text";
@@ -109,13 +115,31 @@ export class CharacterisationPanel {
     if (!this.shown) return;
     this.drawnAt = this.width();
     const progress = this.arrived ? { arrived: this.arrived, stopped: this.running === null } : null;
-    this.body.replaceChildren(...renderResult(this.shown, this.drawnAt, progress, this.picker.selection));
+    const parts = renderResult(this.shown, this.drawnAt, progress, this.picker.selection);
+    this.intro.hidden = true;
+    if (parts.length === 1 && parts[0].classList.contains("ch-problem")) {
+      this.groups.clear(); // the model cannot be simulated: the reason, in place of the figures
+      this.notes.replaceChildren();
+      this.problem.replaceChildren(parts[0]);
+    } else {
+      this.problem.replaceChildren();
+      this.groups.show(parts);
+      this.notes.replaceChildren(...parts.slice(5));
+    }
     this.picker.update(this.shown);
   }
 
   /** Draw at the next frame, once for all the events that came meanwhile (the f-I curve sends a point at a time). */
   private soon(): void {
     if (!this.frame) this.frame = requestAnimationFrame(() => this.draw());
+  }
+
+  /** Nothing is drawn: the figures are emptied and the explanation is there again. */
+  private clearCharts(): void {
+    this.groups.clear();
+    this.problem.replaceChildren();
+    this.notes.replaceChildren();
+    this.intro.hidden = false;
   }
 
   /** Put a finished result on the screen for the text (and the model) it was made from. */
@@ -181,7 +205,7 @@ export class CharacterisationPanel {
       this.picker.update(null);
       this.arrived = null;
       this.summaryText = "";
-      this.body.replaceChildren(this.intro());
+      this.clearCharts();
       await this.start();
     }
   }

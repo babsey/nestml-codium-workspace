@@ -200,6 +200,10 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **The variable picker chooses for the three trace figures only**, and by name: a model with a different naming starts
   with the automatic choice, and the choice is one for all models (not kept for each model). More than about eight charts
   in each figure are slow to draw and long to scroll.
+- **Excitatory or inhibitory is told from one spike's effect on the main variable** (the area under its response), not from
+  the port's name or the model's text: a port whose spike raises the potential at first and lowers it later is told by the
+  net area, and a shunting inhibition that depolarises a little counts as excitatory. Inhibitory ports are not in the rate
+  sweep.
 - **The current input is guessed:** the first continuous input port, else the parameter `I_e`. A model that takes its
   current some other way (a conductance port, a spike-driven current only) gets no pulse and no f-I curve. The unit is the
   unit of that port (shown); the automatic amplitudes assume pA with `C_m` in pF, `tau_m` in ms and `V_th`, `E_L` in mV.

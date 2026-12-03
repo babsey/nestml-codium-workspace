@@ -157,6 +157,7 @@ const RESULT: Characterisation = {
   train: [
     {
       port: "spikes",
+      effect: "excitatory",
       rate: 200,
       weight: 6.7,
       seed: 1,
@@ -444,5 +445,27 @@ describe("applyEvent and the rate sweep", () => {
     expect(renderRateSweep({ ...emptyResult(), sweep: [] }).querySelector(".ch-empty")?.textContent).toBe(
       "The model has no spike input port.",
     );
+  });
+});
+
+describe("an inhibitory port", () => {
+  const inh = { ...RESULT.train![0], port: "spikes_inh", effect: "inhibitory" as const };
+  it("is named as inhibitory in the spike train section", () => {
+    const [, train] = renderResult({ ...RESULT, train: [RESULT.train![0], inh] });
+    expect([...train.querySelectorAll("h4")].map((h) => h.textContent)).toEqual([
+      "spikes · 200 Hz · weight 6.7",
+      "spikes_inh · inhibitory · 200 Hz · weight 6.7",
+    ]);
+  });
+  it("is not in the rate sweep, and when it is the only port the sweep says why it is empty", () => {
+    const sweep = renderRateSweep({ ...RESULT, train: [inh], sweep: [] });
+    expect(sweep.querySelector(".ch-empty")?.textContent).toBe(
+      "The model has no excitatory spike port: the spikes of an inhibitory port cannot make the neuron fire.",
+    );
+    expect(renderRateSweep({ ...RESULT, train: [], sweep: [] }).querySelector(".ch-empty")?.textContent).toBe(
+      "The model has no spike input port.",
+    );
+    const swept = renderRateSweep(RESULT); // one excitatory port: its curve only
+    expect([...swept.querySelectorAll("h4")].map((h) => h.textContent)).toEqual(["spikes · weight 6.7"]);
   });
 });
