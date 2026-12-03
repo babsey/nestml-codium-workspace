@@ -34,6 +34,8 @@ DEFAULTS: dict[str, float | int | None] = {
     "sweep_duration": 1000.0,  # ms of each run of the sweep
     "screen_param": None,  # the parameter to change (a name); None: the first of the usual ones the model has
     "screen_measure": "rate",  # what is measured for each value: "rate" at a constant current, "psp", "onset"
+    "screen_param2": None,  # a second parameter: the measure is made for every pair of values (None: only the first)
+    "screen_points2": 4,  # its values, from screen_from to screen_to times its value
     "screen_from": 0.5,  # the values run from screen_from to screen_to times the value of the model
     "screen_to": 1.5,
     "screen_points": 9,
@@ -74,12 +76,13 @@ LIMITS: dict[str, tuple[float, float]] = {
     "screen_from": (-100.0, 100.0),
     "screen_to": (-100.0, 100.0),
     "screen_points": (2, 21),
+    "screen_points2": (2, 7),
     "screen_current": (-1e6, 1e6),
     "screen_duration": (50.0, 2000.0),
     "part_budget": (5.0, 600.0),
 }
 # settings that are words: a name of a parameter (None: automatic) and one of the measures
-IDENTIFIER_OPTIONS = {"screen_param"}
+IDENTIFIER_OPTIONS = {"screen_param", "screen_param2"}
 CHOICES: dict[str, tuple[str, ...]] = {"screen_measure": ("rate", "psp", "onset")}
 INTEGERS = {
     "screen_points",
@@ -101,6 +104,7 @@ OPTIONAL = {
     "train_weight",
     "sweep_max",
     "screen_param",
+    "screen_param2",
     "screen_current",
 }  # None means "work it out from the model"
 
@@ -169,6 +173,8 @@ PART_KEYS: dict[str, list[str]] = {
         "step",
         "weight",
         "screen_param",
+        "screen_param2",
+        "screen_points2",
         "screen_measure",
         "screen_from",
         "screen_to",

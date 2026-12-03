@@ -172,6 +172,80 @@
     stroke: #f0b062;
   }
 }
+/* the curves for the values of a second parameter: one hue, from weak to strong with the value */
+.ch-line.fam-0 {
+  stroke: color-mix(in srgb, var(--accent) 30%, var(--bg));
+}
+.ch-dot.fam-0,
+.ch-swatch.fam-0 {
+  fill: color-mix(in srgb, var(--accent) 30%, var(--bg));
+  background: color-mix(in srgb, var(--accent) 30%, var(--bg));
+}
+.ch-line.fam-1 {
+  stroke: color-mix(in srgb, var(--accent) 42%, var(--bg));
+}
+.ch-dot.fam-1,
+.ch-swatch.fam-1 {
+  fill: color-mix(in srgb, var(--accent) 42%, var(--bg));
+  background: color-mix(in srgb, var(--accent) 42%, var(--bg));
+}
+.ch-line.fam-2 {
+  stroke: color-mix(in srgb, var(--accent) 54%, var(--bg));
+}
+.ch-dot.fam-2,
+.ch-swatch.fam-2 {
+  fill: color-mix(in srgb, var(--accent) 54%, var(--bg));
+  background: color-mix(in srgb, var(--accent) 54%, var(--bg));
+}
+.ch-line.fam-3 {
+  stroke: color-mix(in srgb, var(--accent) 66%, var(--bg));
+}
+.ch-dot.fam-3,
+.ch-swatch.fam-3 {
+  fill: color-mix(in srgb, var(--accent) 66%, var(--bg));
+  background: color-mix(in srgb, var(--accent) 66%, var(--bg));
+}
+.ch-line.fam-4 {
+  stroke: color-mix(in srgb, var(--accent) 78%, var(--bg));
+}
+.ch-dot.fam-4,
+.ch-swatch.fam-4 {
+  fill: color-mix(in srgb, var(--accent) 78%, var(--bg));
+  background: color-mix(in srgb, var(--accent) 78%, var(--bg));
+}
+.ch-line.fam-5 {
+  stroke: color-mix(in srgb, var(--accent) 89%, var(--bg));
+}
+.ch-dot.fam-5,
+.ch-swatch.fam-5 {
+  fill: color-mix(in srgb, var(--accent) 89%, var(--bg));
+  background: color-mix(in srgb, var(--accent) 89%, var(--bg));
+}
+.ch-line.fam-6 {
+  stroke: color-mix(in srgb, var(--accent) 100%, var(--bg));
+}
+.ch-dot.fam-6,
+.ch-swatch.fam-6 {
+  fill: color-mix(in srgb, var(--accent) 100%, var(--bg));
+  background: color-mix(in srgb, var(--accent) 100%, var(--bg));
+}
+.ch-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ch-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  margin-right: 5px;
+  vertical-align: middle;
+}
 .ch-var-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

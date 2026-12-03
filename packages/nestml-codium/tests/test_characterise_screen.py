@@ -122,3 +122,52 @@ def test_the_settings_of_the_screen_are_checked(bad):
 def test_an_empty_name_means_automatic_and_a_name_is_kept():
     assert parse_options({"screen_param": ""})["screen_param"] is None
     assert parse_options({"screen_param": "tau_m"})["screen_param"] == "tau_m"
+
+
+# -- two parameters at once --------------------------------------------------------------------------------------
+
+
+def test_with_a_second_parameter_the_measure_is_made_for_every_pair_and_the_grid_has_a_row_for_each_second_value():
+    r = screen({"screen_param": "tau_m", "screen_param2": "V_th", "screen_points2": 3, "screen_measure": "onset"})
+    assert r["param2"] == "V_th" and r["values2"] == [-82.5, -55.0, -27.5] and r["baseline2"] == -55.0
+    assert r["results"] == [] and len(r["grid"]) == 3 and all(len(row) == 5 for row in r["grid"])
+    below, own, above = r["grid"]
+    assert below == [None] * 5  # a threshold under the leak potential: the neuron fires with no current at all
+    assert own[2] == pytest.approx(375.0, rel=0.02) and own[0] > own[-1]  # onset (V_th - E_L) * C_m / tau_m
+    assert all(a > b for a, b in zip(above, own, strict=True))  # a higher threshold needs more current
+
+
+def test_a_second_parameter_that_is_the_first_or_is_not_there_says_so_and_none_is_one_parameter():
+    assert "choose another" in screen({"screen_param": "tau_m", "screen_param2": "tau_m"})["message"]
+    assert "no parameter nothing" in screen({"screen_param2": "nothing"})["message"]
+    one = screen({"screen_param": "tau_m"})
+    assert "grid" not in one and one["results"] and "param2" not in one
+
+
+def test_a_grid_that_runs_out_of_time_keeps_the_rows_it_began_and_is_not_whole(monkeypatch):
+    from characterise_support import model as base_model
+    from nestml_codium.model.characterise import suite as suite_module
+    from nestml_codium.model.characterise.budget import Budget
+
+    class Clock:
+        now = 0.0
+
+        def __call__(self):
+            self.now += 1.0
+            return self.now
+
+    monkeypatch.setattr(suite_module, "Budget", lambda limit: Budget(limit, Clock()))
+    opts = parse_options({**QUICK, "screen_param2": "V_th", "screen_points2": 4, "part_budget": 5.0})
+    r = characterise(base_model(), opts, ["screen"])["screen"]
+    assert r["incomplete"]["of"] == 20 and r["incomplete"]["done"] < 20
+    assert len(r["values2"]) == len(r["grid"]) < 4
+    assert not part_done({"screen": r}, "screen", {"screen"})
+
+
+def test_the_second_parameter_and_its_values_are_settings_that_are_checked_and_part_of_the_screen():
+    assert parse_options({"screen_param2": ""})["screen_param2"] is None
+    assert parse_options({"screen_param2": "V_th", "screen_points2": 3})["screen_points2"] == 3
+    for bad in ({"screen_param2": "a b"}, {"screen_points2": 1}, {"screen_points2": 8}):
+        with pytest.raises(ValueError):
+            parse_options(bad)
+    assert {"screen_param2", "screen_points2"} <= set(PART_KEYS["screen"])

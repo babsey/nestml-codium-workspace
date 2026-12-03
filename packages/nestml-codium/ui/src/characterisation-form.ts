@@ -48,6 +48,8 @@ export function fillPlaceholders(fields: ReadonlyMap<string, Field>, r: Characte
     if (key in worked) field.placeholder = worked[key] == null ? "auto" : `auto: ${worked[key]}`;
     else if (!field.value) field.placeholder = String(o[key as keyof typeof o] ?? "");
   }
-  const list = document.getElementById("ch-names-screen_param");
-  list?.replaceChildren(...(r.parameters ?? []).map((p) => el("option", "", p.name)));
+  for (const key of ["screen_param", "screen_param2"])
+    document
+      .getElementById(`ch-names-${key}`)
+      ?.replaceChildren(...(r.parameters ?? []).map((p) => el("option", "", p.name)));
 }

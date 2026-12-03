@@ -63,4 +63,23 @@ export async function screen(c) {
   await page.locator("#characterisation select[aria-label='Measure']").selectOption("rate");
   await settled();
   check("and the automatic choice is back", /^tau_m from/.test(await note()), await note());
+
+  // a second parameter: a curve for each of its values, with a legend
+  await setting("Second parameter", "V_th", { settle: true });
+  await setting("Values of the second", "3", { settle: true });
+  check(
+    "a second parameter makes a curve for each of its values and a legend that names them",
+    (await page.locator(`${part} .ch-group-body path.ch-line`).count()) === 3 &&
+      (await page.locator(`${part} .ch-legend li`).allTextContents()).every((t) => /^V_th = -?[\d.]+ mV$/.test(t)) &&
+      /for each of 3 values of V_th/.test(await note()),
+    await note(),
+  );
+  check("and a point for each pair", (await dots()) === 27, String(await dots()));
+  await setting("Second parameter", "tau_m", { settle: true });
+  check(
+    "a second parameter that is the first says so",
+    (await page.locator(`${part} .ch-empty`).innerText()).includes("choose another") && (await dots()) === 0,
+  );
+  await setting("Second parameter", "", { settle: true });
+  check("and without it there is one curve again", (await page.locator(`${part} path.ch-line`).count()) === 1);
 }

@@ -106,3 +106,40 @@ it("the train kind is a choice from a list, with names, and is sent as a number"
   ]);
   expect(readSettings({ train_kind: "2" }).options).toMatchObject({ train_kind: 2 });
 });
+
+describe("the screen of two parameters", () => {
+  const two = {
+    ...RESULT.screen!,
+    param2: "V_th",
+    unit2: "mV",
+    baseline2: -55,
+    values2: [-70, -55, -40],
+    grid: [
+      [0, 10, 20],
+      [0, 5, 15],
+      [null, null, 8],
+    ],
+  };
+  it("is a curve for each value of the second parameter, with a legend, and says what the second parameter is", () => {
+    const s = renderResult({ ...RESULT, screen: two })[7];
+    expect(s.querySelectorAll("path.ch-line")).toHaveLength(3);
+    expect(s.querySelectorAll("circle")).toHaveLength(3 + 3 + 1); // the values that have a result
+    expect([...s.querySelectorAll(".ch-legend li")].map((li) => li.textContent)).toEqual([
+      "V_th = -70 mV",
+      "V_th = -55 mV",
+      "V_th = -40 mV",
+    ]);
+    expect(s.querySelector("path.ch-line.fam-0")).not.toBeNull();
+    expect(s.textContent).toContain("for each of 3 values of V_th (from -70 to -40 mV, the model has -55)");
+    expect(s.textContent).toContain("2 of the values have no result");
+  });
+  it("has no legend for one parameter", () => {
+    expect(renderResult(RESULT)[7].querySelector(".ch-legend")).toBeNull();
+  });
+  it("a grid that was stopped draws the rows it has", () => {
+    const part = { ...two, values2: [-70], grid: [[0, 10, 20]], incomplete: { done: 3, of: 9, after_s: 5 } };
+    const s = renderResult({ ...RESULT, screen: part })[7];
+    expect(s.querySelectorAll("path.ch-line")).toHaveLength(1);
+    expect(s.textContent).toContain("3 of 9 values are made");
+  });
+});

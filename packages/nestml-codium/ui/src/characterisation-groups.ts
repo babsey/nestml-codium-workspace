@@ -59,10 +59,12 @@ export const GROUPS: { id: GroupId; view: ViewId; title: string; keys: SettingKe
     title: "Parameter screen",
     keys: [
       "screen_param",
+      "screen_param2",
       "screen_measure",
       "screen_from",
       "screen_to",
       "screen_points",
+      "screen_points2",
       "screen_current",
       "screen_duration",
     ],

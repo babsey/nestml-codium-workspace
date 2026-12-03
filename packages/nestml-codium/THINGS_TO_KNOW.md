@@ -510,6 +510,13 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   meta lists `parameters` (name, value, unit) for the field's suggestions. Two settings are words, not numbers: `screen_param` (a name or
   empty: automatic; checked against an identifier pattern in `options.py`, `kind: "text"` with a `<datalist>`) and `screen_measure` (one of
   three, a `<select>`, `kind: "choice"`; the train kind is a select too, with `numeric: true` and `labels`, and is sent as 0, 1 or 2): `characterisation-form.ts` makes the fields. `ENGINE` is 5.
+- **A second parameter in the screen** (`screen_param2`, `screen_points2`, 4 by default, at most 7): the measure is made for every pair
+  (`grid[j][i]` is for `values2[j]` and `values[i]`, `results` is empty; `_second` in `screen.py` says why a second parameter cannot be used:
+  none such, or the first one again). Both parameters use `screen_from` and `screen_to`. The figure is a curve for each value of the second
+  parameter, in steps of one hue (`ch-line fam-0` to `fam-6`, `color-mix` with the background, so light and dark follow) and a legend
+  (`.ch-legend`); an empty second field is one parameter. The cost is the product (9 x 4 runs by default, and a search for each in the
+  onset measure), so the time limit matters here: a stopped grid keeps the rows it began (`values2` is cut to them) and `incomplete.of`
+  counts points. No `ENGINE` bump: the keys of the part include the new settings, so old files are not matched.
 - **The time limit of a figure** (`budget.py`, setting `part_budget`, 30 s, "Time limit of a figure" under Run): the rate sweep, the f-I
   curve and the parameter screen check a `Budget` between their points; when it is used up the figure ends with the points it has and a
   `limit` event (`part`, `after_s`, `done`, `of`) says so, and the figures after it are still made. The checks are between points, never

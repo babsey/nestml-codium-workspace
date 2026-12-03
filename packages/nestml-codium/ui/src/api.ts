@@ -64,6 +64,8 @@ export interface CharOptions {
   sweep_duration: number;
   fi_fine_step: number;
   screen_param: string | null; // the parameter to change (null: the first of the usual ones the model has)
+  screen_param2: string | null; // a second parameter: the measure is made for every pair of values (null: none)
+  screen_points2: number;
   screen_measure: "rate" | "psp" | "onset";
   screen_from: number; // the values run from screen_from to screen_to times the value of the model
   screen_to: number;
@@ -129,6 +131,12 @@ export interface Characterisation {
     port?: string | null; // the spike port of the PSP
     weight?: number | null;
     message: string;
+    /** With a second parameter: its name, unit, value in the model and values, and `grid[j][i]` for `values2[j]`, `values[i]`. */
+    param2?: string;
+    unit2?: string;
+    baseline2?: number;
+    values2?: number[];
+    grid?: (number | null)[][];
     /** The screen was stopped by its time budget after `done` of `of` values. */
     incomplete?: { done: number; of: number; after_s: number };
   } | null;

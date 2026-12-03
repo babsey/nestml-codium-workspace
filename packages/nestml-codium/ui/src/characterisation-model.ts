@@ -104,6 +104,8 @@ export const SETTINGS: Setting[] = [
   { key: "fi_fine_after", label: "Fine above", unit: "", auto: false, step: "1" },
   { key: "fi_fine_step", label: "Fine step", unit: "pA", auto: false, step: "any" },
   { key: "screen_param", label: "Parameter", unit: "", auto: true, step: "", kind: "text" },
+  { key: "screen_param2", label: "Second parameter", unit: "", auto: false, step: "", kind: "text" },
+  { key: "screen_points2", label: "Values of the second", unit: "", auto: false, step: "1" },
   {
     key: "screen_measure",
     label: "Measure",

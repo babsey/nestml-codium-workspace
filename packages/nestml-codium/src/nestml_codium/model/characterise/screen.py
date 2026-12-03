@@ -84,6 +84,17 @@ def _peak(model: Model, step: float, primary: str, port: str, weight: float) -> 
     return _sig(max((abs(v - series[0]) for v in series), default=0.0))
 
 
+def _second(model: Model, params: dict[str, float], first: str, wanted: object) -> tuple[str | None, str]:
+    """The second parameter (None: there is none) and, when it cannot be used, why."""
+    if wanted is None:
+        return None, ""
+    if wanted not in params:
+        return None, f"The model has no parameter {wanted}."
+    if wanted == first:
+        return None, "The second parameter is the first one: choose another."
+    return str(wanted), ""
+
+
 def screen_response(
     model: Model,
     opts: dict,
@@ -94,7 +105,9 @@ def screen_response(
     budget: Budget | None = None,
 ) -> dict[str, Any]:
     """The measure for each value of the parameter. ``results`` holds None where the measure does not exist (no spike
-    at all for the onset). A part that cannot be made says why in ``message`` and has no values."""
+    at all for the onset). With a second parameter (``screen_param2``) the measure is made for every pair:
+    ``grid[j][i]`` is the measure for ``values2[j]`` of the second and ``values[i]`` of the first, and ``results`` is
+    empty. A part that cannot be made says why in ``message`` and has no values."""
     step = float(opts["step"])
     measure = str(opts["screen_measure"])
     probe = model.make(step)
@@ -105,9 +118,10 @@ def screen_response(
         out["message"] = (
             f"The model has no parameter {opts['screen_param']}."
             if opts["screen_param"]
-            else ("The model has no parameter to change.")
+            else "The model has no parameter to change."
         )
         return out
+    name2, why = _second(model, params, name, opts["screen_param2"])
     out["unit"] = model.units.get(name, "")
     if measure == "psp" and not ports:
         out["message"] = "The model has no spike input port: there is no synaptic response to measure."
@@ -115,30 +129,62 @@ def screen_response(
     if measure in ("rate", "onset") and current is None:
         out["message"] = "The model has no current input: there is no rate or onset to measure."
         return out
-    base = params[name]
-    values = values_for(base, float(opts["screen_from"]), float(opts["screen_to"]), int(opts["screen_points"]))
+    if why:
+        out["message"] = why
+        return out
+    low, high = float(opts["screen_from"]), float(opts["screen_to"])
+    values = values_for(params[name], low, high, int(opts["screen_points"]))
+    values2 = values_for(params[name2], low, high, int(opts["screen_points2"])) if name2 else [None]
     duration = float(opts["screen_duration"])
     held = opts["screen_current"]
     level = float(held) if held is not None else (_nice(1.5 * onset) if onset else 500.0)
-    out.update(baseline=base, values=values, duration=duration, current=level if measure == "rate" else None)
     weight = psp_weight(model, opts, primary, ports[0]) if measure == "psp" else None
-    out["port"] = ports[0] if measure == "psp" else None
-    out["weight"] = weight
+    out.update(baseline=params[name], values=values, duration=duration, current=level if measure == "rate" else None)
+    out.update(port=ports[0] if measure == "psp" else None, weight=weight)
+    if name2:
+        out.update(param2=name2, unit2=model.units.get(name2, ""), baseline2=params[name2], values2=values2, grid=[])
+    total, made = len(values) * len(values2), 0
     if budget is not None:
         budget.start()
-    for done, value in enumerate(values):
-        if budget is not None and budget.over():
-            out["incomplete"] = {"done": done, "of": len(values), "after_s": round(budget.used, 1)}
-            out["values"] = values[:done]  # the values that were not made are not drawn
-            break
-        other = changed(model, name, value)
-        if measure == "rate":
-            trace = simulate(other, step, duration, current=current, drive=lambda t: level, record=[])
-            out["results"].append(_sig(len(trace.spikes) / (duration / 1000.0)))
-        elif measure == "psp":
-            out["results"].append(_peak(other, step, primary, ports[0], float(weight)))
-        else:
-            guess = rheobase({**params, name: value})
-            found = find_onset(other, step, current, guess)  # type: ignore[arg-type]
-            out["results"].append(found["value"] if found else None)
+    for second in values2:
+        row: list[float | None] = []
+        if name2:
+            out["grid"].append(row)
+        for value in values:
+            if budget is not None and budget.over():
+                out["incomplete"] = {"done": made, "of": total, "after_s": round(budget.used, 1)}
+                if name2:
+                    out["values2"] = values2[: len(out["grid"])]  # the rows that were not begun are not drawn
+                else:
+                    out["values"] = values[:made]  # the values that were not made are not drawn
+                return out
+            other = changed(model, name, value)
+            if name2:
+                other = changed(other, name2, float(second))
+            guess = rheobase({**params, name: value, **({name2: second} if name2 else {})})
+            result = _measure(other, measure, step, duration, current, level, primary, ports, weight, guess)
+            (row if name2 else out["results"]).append(result)
+            made += 1
     return out
+
+
+def _measure(
+    model: Model,
+    measure: str,
+    step: float,
+    duration: float,
+    current: dict | None,
+    level: float,
+    primary: str,
+    ports: list[str],
+    weight: float | None,
+    guess: float | None,
+) -> float | None:
+    """One number of one measure, for a model whose parameters are set."""
+    if measure == "rate":
+        trace = simulate(model, step, duration, current=current, drive=lambda t: level, record=[])
+        return _sig(len(trace.spikes) / (duration / 1000.0))
+    if measure == "psp":
+        return _peak(model, step, primary, ports[0], float(weight or 1.0))
+    found = find_onset(model, step, current, guess)  # type: ignore[arg-type]
+    return found["value"] if found else None
