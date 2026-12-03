@@ -520,7 +520,7 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   parts fresh and `ranFor` is the run's text), or a view change would throw the figures away. The scroll panel has
   `scrollbar-gutter: stable`: a scrollbar that came and went changed the width the charts are drawn for. In e2e `view(name)`
   and `show(part)` (from `characterisation-run.mjs`) switch views: `setting` and `toggle` do it for the figure they touch,
-  and the whole result of a run exists only once both views have been shown.
+  and the whole result of a run exists only once all three views have been shown.
 - **A kept part belongs to a version of NESTML.** The key of a part in a file includes the version that the worker's
   interpreter reports (`version.py`, asked once per runner with a 15 s limit; `?` when it cannot say, which no version
   shares), so after an upgrade the old files are not served (they are pruned with the others, 400 files). The key of a

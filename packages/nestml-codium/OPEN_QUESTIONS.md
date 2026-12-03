@@ -72,18 +72,26 @@ Things that can go wrong and are not fixed yet. Each has what limits the damage 
   the wait is cancelled too. Fix if it matters: a setting for the number of workers, or a priority for the model on the screen.
 - **A new setting that is missing from `PART_KEYS` serves stale parts.** A test checks that every setting is in some
   part, not that it is in the right one. Limit: that test; review new settings against the figures that use them.
-- **The UI tests depend on timing of the `toggle` event and the stream.** The e2e suite (116 checks for this tab, 436 in all) was
-  flaky until its waits were made explicit (`started`, `idle`, `settle`). Limit: the helpers; a new check must use them.
+- **The UI tests depend on timing of the `toggle` event and the stream.** The e2e suite (127 checks for this tab, 447 in all) was
+  flaky until its waits were made explicit (`started`, `idle`, `settle`). Limit: the helpers; a new check must use them. Since the views
+  (only the shown view is made) a check on a figure must also show its view first (`show(part)`). Chromium itself sometimes dies in a
+  long run ("Target crashed", in a different place each time, about one run in three on the development machine; not reproduced as a
+  loop in the page): the browser is started with `--disable-gpu --disable-dev-shm-usage`, and a rerun is the cure.
 - **The generated code runs in the worker with the user's rights.** It comes from NESTML for a model text the user
   wrote or imported (library models from GitHub). Limit: own process per call, killed on timeout, never imported in the
   server; there is no sandbox beyond that.
-- **The whole run has one time limit and it grows with every figure.** A run is 150 s for all parts, and every new figure (seven
-  now) and the onset search (10-12 runs of 300 ms) add to it; a Hodgkin-Huxley model takes 10-35 s for the full set of figures at
+- **The whole run has one time limit and it grows with every figure.** A run is 150 s for all parts, and every new figure (eight
+  now, the parameter screen with the onset measure runs a search for each of its values) and the onset search (10-12 runs of 300 ms) add to it; a Hodgkin-Huxley model takes 10-35 s for the full set of figures at
   the default settings, and a large setting (2000 ms runs, 41 currents) can pass the limit, which stops the run and keeps what was
   finished (a timeout verdict). Limit: the parts are kept one by one, so a later run only makes the rest. Fix if it matters: a limit for
   each part, or an estimate of the time shown before Run.
 - **Some settings are numbers where a choice would be clearer.** The train kind is 0, 1 or 2 in a number field. Limit: the label says
-  what each number is, and the server checks the range. Fix if it matters: a selector in the settings (it needs a type for a setting).
+  what each number is, and the server checks the range. A selector now exists for a setting (`kind: "choice"` in `SETTINGS`, used by
+  the screen's measure): the train kind can move to it when it is touched next.
+- **The parameter screen writes into a neuron that is already made.** The value goes into `P_` and the internals are made again, but the
+  state keeps its initial values, and a model whose constructor uses a parameter in some other way is not followed. Limit: the figure is
+  honest about it only in `LIMITATIONS.md`; a result that looks flat for a parameter that surely matters is the sign. Fix if it matters:
+  make the neuron again from a model text with the parameter changed (a generation for each value: seconds each).
 - **The defaults of the noise and the ramp assume a leaky membrane.** Mean 0.8x and standard deviation 0.3x the onset, ramp to 2x: for a neuron
   with a slow membrane or strong adaptation the noise may not make it fire, or the ramp may be too fast to show the onset. Limit: every
   default can be set; the figure says the numbers it used.
