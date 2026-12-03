@@ -1,9 +1,11 @@
 """The finished characterisations as files, so that switching between models draws the charts again at once.
 
-One JSON file per result, named by the hash of the model text and the settings (``<sha256>.json``): the same text and
-settings always give the same result, so a file never needs updating and a changed model simply has another name. Files
+One JSON file per part of a result (the facts about the model, the synaptic response, the spike train, the rate sweep,
+the pulse response, the f-I curve), named by the hash of the model text, the part and the settings that part depends on
+(``<sha256>.json``): the same text and settings always give the same part, so a file never needs updating and a changed
+model or setting simply has another name. Changing one setting finds all the other parts as they were. Files
 are written whole and moved into place (a reader never sees half a file), a file that does not parse is ignored, and the
-oldest are removed when there are more than *limit*: a result is about a hundred kilobytes.
+oldest are removed when there are more than *limit*.
 """
 
 from __future__ import annotations
@@ -16,12 +18,17 @@ import re
 import tempfile
 from pathlib import Path
 
-LIMIT = 100
+LIMIT = 400  # parts: a run is up to six files, of a few kilobytes to about a hundred
 KEY_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 def result_key(code: str, options: dict) -> str:
     return hashlib.sha256((code + "\0" + json.dumps(options, sort_keys=True)).encode("utf-8")).hexdigest()
+
+
+def part_key(code: str, part: str, options: dict) -> str:
+    """The key of one part of a characterisation: the text, the part and the settings that part depends on."""
+    return result_key(code, {"part": part, **options})
 
 
 class ResultStore:

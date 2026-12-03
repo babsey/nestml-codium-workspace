@@ -42,7 +42,8 @@ class WorkbenchCore:
         self.validator = WarmValidator(python)  # one long-lived pynestml process, started on first use
         self.generation = GenerationChecker(python)  # one process per call: generating code takes seconds
         # one process per call (it generates code, then simulates); finished results are files in the workspace
-        self.characterise = Characteriser(python, store=ResultStore(workspace.root / ".characterisation"))
+        runs = workspace.root / ".characterisation"
+        self.characterise = Characteriser(python, store=ResultStore(runs), generated=runs / "generated")
         self.library_dir = Path(library_dir) if library_dir else default_library_dir()
         # docs live beside an explicit library folder, so tests and custom setups stay in their own folder
         self.docs_dir = (
@@ -91,12 +92,13 @@ class WorkbenchCore:
         """How the neuron behaves (synaptic response, current pulse, f-I curve), like NESTML's model pages."""
         return self.characterise.run(code, options)
 
-    def characterisation_stream(self, code: str, options: object = None):
-        """The events of a characterisation as they come (the quick figures first, the f-I curve a point at a time).
-        The text and the settings are checked at once, before the first event; closing the stream stops the run."""
+    def characterisation_stream(self, code: str, options: object = None, parts: object = None):
+        """The events of a characterisation as they come (what was made before at once, the quick figures first, the f-I
+        curve a point at a time). *parts* names the parts wanted (None: all). The text, the settings and the parts are
+        checked at once, before the first event; closing the stream stops the run."""
         ensure_checkable(code)
         parse_options(options)
-        return self.characterise.stream(code, options)
+        return self.characterise.stream(code, options, parts)
 
     def characterisation_stored(self, code: str, options: object = None) -> dict | None:
         """The characterisation of this text from an earlier run (kept in files), or None: it never starts a run."""

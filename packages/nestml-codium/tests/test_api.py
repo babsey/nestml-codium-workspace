@@ -314,7 +314,7 @@ def test_the_stream_of_a_characterisation_is_one_event_a_line_and_the_parts_come
         {"part": "psp", "data": []},
         {"part": "end"},
     ]
-    monkeypatch.setattr(parts.core.characterise, "_events", lambda code, options, state: iter(sent))
+    monkeypatch.setattr(parts.core.characterise, "_events", lambda code, options, parts, state: iter(sent))
     response = client.post("/api/characterisation/stream", headers=H, json={"code": "model m:\n", "options": {}})
     assert response.status_code == 200 and response.headers["content-type"].startswith("application/x-ndjson")
     lines = [json.loads(x) for x in response.text.splitlines()]
@@ -361,9 +361,28 @@ def test_the_run_behind_a_stream_is_cancelled_and_closed_when_the_response_ends(
         def close(self):
             calls.append("close")
 
-    monkeypatch.setattr(parts.core, "characterisation_stream", lambda code, options=None: FakeRun())
+    monkeypatch.setattr(parts.core, "characterisation_stream", lambda code, options=None, parts=None: FakeRun())
     response = client.post("/api/characterisation/stream", headers=H, json={"code": "model m:\n"})
     assert response.status_code == 200 and len(response.text.splitlines()) == 2
     assert (
         "cancel" in calls and calls[-1] == "close"
     )  # cancelled when the stream ended, closed at the end of the response
+
+
+def test_the_parts_of_a_stream_are_checked_and_passed_on(tmp_path, monkeypatch):
+    parts = build_parts(tmp_path)
+    client = TestClient(create_app(parts.core, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}")
+    url = "/api/characterisation/stream"
+    for bad in ("fi", ["nope"], [1]):
+        response = client.post(url, headers=H, json={"code": "model m:\n", "options": {}, "parts": bad})
+        assert response.status_code == 400 and response.json()["kind"] == "invalid", bad
+    asked = []
+
+    def fake(code, options, wanted, state):
+        asked.append(wanted)
+        return iter([{"part": "end"}])
+
+    monkeypatch.setattr(parts.core.characterise, "_events", fake)
+    assert client.post(url, headers=H, json={"code": "model m:\n", "parts": ["fi", "psp"]}).status_code == 200
+    assert client.post(url, headers=H, json={"code": "model m:\n"}).status_code == 200
+    assert asked == [["psp", "fi"], ["psp", "train", "sweep", "pulse", "fi"]]  # in the order they are made; none: all

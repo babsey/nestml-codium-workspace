@@ -52,13 +52,19 @@ export async function characterisation({ browser, server }) {
       );
     };
   });
-  /** Fill a setting: its group and its Settings are opened first (they are closed at first, the fields are hidden). */
-  const setting = async (label, value) => {
+  /**
+   * Fill a setting: its group and its Settings are opened first (they are closed at first, the fields are hidden). Enter
+   * commits it: once charts are drawn that makes the figures that depend on it again; with *settle* the run it starts is
+   * waited for (before the first run nothing starts).
+   */
+  const setting = async (label, value, { settle = false } = {}) => {
     const input = page.locator(`#characterisation input[aria-label="${label}"]`);
     await input.evaluate((i) => {
       for (let d = i.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
     });
     await input.fill(value);
+    await input.press("Enter");
+    if (settle) await page.waitForFunction(() => window.__charDone(), null, { timeout: 90_000 });
   };
   const status = () => page.locator("#characterisation .ch-status").innerText();
   await page.goto(pageUrl(server));
@@ -344,6 +350,111 @@ export async function characterisation({ browser, server }) {
   );
   await page.locator("#dock-right").click();
 
+  // a change of a setting makes only the figures that depend on it again
+  await page.evaluate(() => {
+    window.__waited = new Set(); // the groups that had a "Computing…" in them at some time
+    const root = document.querySelector("#characterisation");
+    new MutationObserver(() => {
+      for (const g of root.querySelectorAll(".ch-group"))
+        if (g.querySelector(".ch-group-body .ch-wait")) window.__waited.add(g.dataset.part);
+    }).observe(root, { subtree: true, childList: true });
+  });
+  const waited = () => page.evaluate(() => [...window.__waited].sort().join("|"));
+  const forget = () => page.evaluate(() => window.__waited.clear());
+  const bodies = () =>
+    page.evaluate(() =>
+      Object.fromEntries(
+        [...document.querySelectorAll("#characterisation .ch-group")].map((g) => [
+          g.dataset.part,
+          g.querySelector(".ch-group-body").innerHTML.replace(/ch-clip-[a-z0-9]+/g, "clip"), // the clip ids are random
+        ]),
+      ),
+    );
+  await page.waitForFunction(() => {
+    // the charts are drawn for the width of the panel (the dock was just changed back)
+    const svg = document.querySelector("#characterisation svg.ch-chart");
+    return svg && Math.abs(svg.viewBox.baseVal.width - svg.getBoundingClientRect().width) < 2;
+  });
+  let was = await bodies();
+  await setting("Pulse current (pA)", "400", { settle: true });
+  let now = await bodies();
+  check(
+    "changing the pulse current makes the pulse response again and no other figure",
+    (await waited()) === "pulse",
+    await waited(),
+  );
+  check(
+    "the other figures are exactly as they were, the pulse response is new",
+    ["psp", "train", "sweep", "fi"].every((k) => now[k] === was[k]) && now.pulse !== was.pulse,
+    ["psp", "train", "sweep", "fi", "pulse"].filter((k) => now[k] !== was[k]).join(","),
+  );
+  check("and it has the new current", now.pulse.includes("400 pA from 50 to 150 ms"));
+  await forget();
+  was = now;
+  await setting("Largest current (pA)", "600", { settle: true });
+  now = await bodies();
+  check(
+    "changing the largest current of the f-I curve makes that curve again and no other figure",
+    (await waited()) === "fi",
+    await waited(),
+  );
+  check(
+    "the others are as they were",
+    ["psp", "train", "sweep", "pulse"].every((k) => now[k] === was[k]) && now.fi !== was.fi,
+  );
+  await forget();
+  was = now;
+  await setting("Spike weight", "3", { settle: true });
+  now = await bodies();
+  check(
+    "changing the weight of the synaptic response makes that figure again and no other",
+    (await waited()) === "psp",
+    await waited(),
+  );
+  check(
+    "the others are as they were, the response has the weight",
+    ["train", "sweep", "pulse", "fi"].every((k) => now[k] === was[k]) && now.psp.includes("weight 3"),
+  );
+  await forget();
+  was = now;
+  await setting("Train rate (Hz)", "100", { settle: true });
+  now = await bodies();
+  check(
+    "changing the rate of the spike train makes the train and the sweep (which takes its weights) again, not the rest",
+    (await waited()) === "sweep|train",
+    await waited(),
+  );
+  check(
+    "the other figures are as they were, the train has the new rate",
+    ["psp", "pulse", "fi"].every((k) => now[k] === was[k]) && now.train.includes("100 Hz"),
+  );
+  await forget();
+  was = now;
+  await setting("Train run (ms)", "250", { settle: true });
+  now = await bodies();
+  check(
+    "the length of the train does not change the sweep: it comes back as it was",
+    now.sweep === was.sweep && now.train !== was.train,
+  );
+  check(
+    "no other figure was made again: the status does not say the code was generated again",
+    !(await status()).startsWith("Generating"),
+    await status(),
+  );
+  await forget();
+  await setting("Time step (ms)", "0.2", { settle: true });
+  check(
+    "the time step is for every figure: all of them again",
+    (await waited()) === "fi|psp|pulse|sweep|train",
+    await waited(),
+  );
+  await setting("Time step (ms)", "", { settle: true });
+  await setting("Pulse current (pA)", "", { settle: true }); // back to the automatic ones
+  await setting("Largest current (pA)", "", { settle: true });
+  await setting("Spike weight", "", { settle: true });
+  await setting("Train rate (Hz)", "", { settle: true });
+  await setting("Train run (ms)", "", { settle: true });
+
   // the model changes: the charts are of the old text, and it says so
   await setDoc(page, NEURON + "# changed\n");
   check(
@@ -440,6 +551,8 @@ export async function characterisation({ browser, server }) {
   );
 
   // the f-I curve takes long: the other figures are shown before it, it grows a point at a time, and Stop ends it
+  await page.goto(pageUrl(server)); // nothing drawn on this page: the settings below wait for Run
+  await page.waitForSelector("#characterisation .ch-group");
   await setting("Currents", "41");
   await setting("Run of each (ms)", "2000");
   await setting("Sweep rates", "11");
@@ -512,13 +625,14 @@ export async function characterisation({ browser, server }) {
       ) &&
       (await page.locator("#characterisation .ch-wait").count()) === 0,
   );
-  // the server stopped the worker too: the next run is not queued behind the long curve
+  // the server stopped the worker too: the next run is not queued behind the long curve. A change of a setting makes a run
+  // by itself (here a whole run: the figures on the screen are of a run that was stopped), a change while it goes carries on
+  // with what is not made yet.
+  const nextStart = Date.now();
   await setting("Currents", "3");
   await setting("Run of each (ms)", "100");
   await setting("Sweep rates", "3");
   await setting("Sweep run (ms)", "100");
-  const nextStart = Date.now();
-  await page.locator("#characterisation .ch-run").click();
   const again = await page
     .waitForFunction(() => window.__charDone(), null, { timeout: 60_000 })
     .then(
@@ -533,15 +647,14 @@ export async function characterisation({ browser, server }) {
 
   // a bad setting is refused in the page
   await setting("Time step (ms)", "fast");
-  await page.locator("#characterisation .ch-run").click();
   check("a setting that is not a number is named", (await status()) === "Time step must be a number", await status());
-  await setting("Time step (ms)", "");
+  await setting("Time step (ms)", "", { settle: true }); // empty: the default again, a whole run
 
   // a model with an excitatory and an inhibitory spike port: both have a train, only the excitatory one is swept
-  await setting("Currents", "2");
-  await setting("Run of each (ms)", "50");
-  await setting("Sweep rates", "3");
-  await setting("Sweep run (ms)", "200");
+  await setting("Currents", "2", { settle: true });
+  await setting("Run of each (ms)", "50", { settle: true });
+  await setting("Sweep rates", "3", { settle: true });
+  await setting("Sweep run (ms)", "200", { settle: true });
   await setDoc(page, TWO_PORTS);
   await page.locator("#characterisation .ch-run").click();
   await page.waitForFunction(() => window.__charDone(), null, { timeout: 90_000 });

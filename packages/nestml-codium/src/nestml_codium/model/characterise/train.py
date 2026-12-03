@@ -49,30 +49,50 @@ def auto_weight(area: float, gap: float | None, rate: float) -> float:
     return min(max(float(f"{weight:.2g}"), 1e-3), 1e5)
 
 
-def train_response(
-    model: Model, opts: dict, primary: str, names: list[str], ports: list[str], threshold: float | None
-) -> list[dict]:
-    """One run for each spike port: a Poisson train at ``train_rate`` Hz for ``train_duration`` ms."""
+def effect_of(area: float) -> str:
+    """Whether a spike excites or inhibits: it raises the membrane potential, or lowers it (the sign of the area)."""
+    return "inhibitory" if area < 0 else "excitatory"
+
+
+def port_effects(model: Model, step: float, primary: str, ports: list[str]) -> list[dict]:
+    """For each spike port, whether its spikes excite or inhibit (from the response to one spike: only the step)."""
+    return [{"port": port, "effect": effect_of(unit_area(model, step, primary, port))} for port in ports]
+
+
+def port_drives(model: Model, opts: dict, primary: str, ports: list[str], threshold: float | None) -> list[dict]:
+    """For each spike port: whether it excites or inhibits, and the weight of its spikes (the setting, or the one that
+    takes a train at ``train_rate`` to about nine tenths of the way to the threshold)."""
     step = float(opts["step"])
     rate = float(opts["train_rate"])
-    duration = float(opts["train_duration"])
     out = []
-    for i, port in enumerate(ports):
-        seed = int(opts["train_seed"]) + i  # the ports get trains of their own
-        times = poisson_times(rate, duration, seed)
-        area = unit_area(model, step, primary, port)  # also tells whether the port excites or inhibits
+    for port in ports:
+        area = unit_area(model, step, primary, port)
         weight = opts["train_weight"]
         if weight is None:
             rest = model.make(step)
             gap = None if threshold is None else threshold - read_state(rest, primary)
             weight = auto_weight(area, gap, rate)
-        trace = simulate(model, step, duration, spikes=[(t, float(weight), port) for t in times], record=names)
+        out.append({"port": port, "effect": effect_of(area), "weight": weight})
+    return out
+
+
+def train_runs(model: Model, opts: dict, names: list[str], drives: list[dict]) -> list[dict]:
+    """One run for each spike port: a Poisson train at ``train_rate`` Hz for ``train_duration`` ms."""
+    step = float(opts["step"])
+    rate = float(opts["train_rate"])
+    duration = float(opts["train_duration"])
+    out = []
+    for i, drive in enumerate(drives):
+        seed = int(opts["train_seed"]) + i  # the ports get trains of their own
+        times = poisson_times(rate, duration, seed)
+        spikes = [(t, float(drive["weight"]), drive["port"]) for t in times]
+        trace = simulate(model, step, duration, spikes=spikes, record=names)
         out.append(
             {
-                "port": port,
-                "effect": "inhibitory" if area < 0 else "excitatory",  # a spike lowers the membrane potential, or not
+                "port": drive["port"],
+                "effect": drive["effect"],
                 "rate": rate,
-                "weight": weight,
+                "weight": drive["weight"],
                 "seed": seed,
                 "inputs": times,
                 "t": trace.t,
@@ -83,7 +103,14 @@ def train_response(
     return out
 
 
-def sweep_plan(opts: dict, train: list[dict]) -> dict:
+def train_response(
+    model: Model, opts: dict, primary: str, names: list[str], ports: list[str], threshold: float | None
+) -> list[dict]:
+    """The runs of the trains, with the weights worked out first."""
+    return train_runs(model, opts, names, port_drives(model, opts, primary, ports, threshold))
+
+
+def sweep_plan(opts: dict, drives: list[dict]) -> dict:
     """The input rates of the sweep, for each excitatory spike port, with the weight the train of that port was given.
 
     An inhibitory port (one spike lowers the membrane potential) is left out: however fast its spikes come, they never
@@ -95,7 +122,9 @@ def sweep_plan(opts: dict, train: list[dict]) -> dict:
     return {
         "duration": float(opts["sweep_duration"]),
         "ports": [
-            {"port": t["port"], "weight": t["weight"], "rates": rates} for t in train if t.get("effect") != "inhibitory"
+            {"port": d["port"], "weight": d["weight"], "rates": rates}
+            for d in drives
+            if d.get("effect") != "inhibitory"
         ],
     }
 

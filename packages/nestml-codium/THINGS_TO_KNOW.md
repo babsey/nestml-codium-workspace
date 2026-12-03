@@ -421,6 +421,23 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   closes the run when the response ends however it ends, which kills the worker (`RunStream.cancel`, from any thread: it also
   ends a wait behind another run) and frees the lock at once; an unfinished run is not kept. Without that a client that went
   away left the worker running and the next run queued behind it for minutes.
+- **One part at a time, and changing a setting makes only what depends on it again.** Every part (the facts about the model,
+  the synaptic response, the spike train, the rate sweep, the pulse response, the f-I curve) is kept on its own, under the key
+  `part_key(code, part, settings)` where the settings are those in `PART_KEYS` (`options.py`) for that part: `step` for all,
+  the spike weight for the synaptic response, `train_*` for the train, `train_rate`, `train_weight`, `train_seed` and
+  `sweep_*` for the sweep (it takes the weights, the seeds and the default top rate of the trains), `pulse_*`, `fi_*`.
+  **A new setting must be added to `PART_KEYS`** (a test checks that every setting is in some part), else changing it would
+  not make anything again. `POST .../stream` takes `parts` (names; none: all): the parts that were made before are served
+  at once, the worker (one process) makes only the others (`parts` in its request) and each part is kept as soon as it is
+  all there (a curve when its last point has come); a run that is stopped keeps the parts it finished. The generated code is
+  kept too (`<workspace>/.characterisation/generated/<hash of the text>/`, the 8 models used last, with the NESTML version:
+  another version generates again), so a run of one part is a second or less. A model that cannot be simulated is kept as a
+  verdict for the text, whatever the settings. In the page, **a change of a setting** (Enter, or leaving the field) makes the
+  figures of its group again once charts are drawn for this model and text (`changed` in `characterisation-panel.ts`): the
+  group shows "Computing…" and the other figures stay; the train group asks for the train and the sweep (the server serves the
+  sweep as it was when what it depends on did not change), the time step for all; a change while a run goes stops it and goes
+  on with the parts that are not made yet. Run asks for all, so it is free when nothing changed. Before anything is drawn a
+  setting only waits for Run.
 - **Runs are kept in files.** A finished result (`ok`, `model_errors`, `cannot_simulate`) is written to
   `<workspace>/.characterisation/<sha256 of text + settings>.json` (`store.py`: written whole and moved into place, a file
   that does not parse is ignored, the 100 newest are kept). The tab looks for the stored run of the text on the screen when

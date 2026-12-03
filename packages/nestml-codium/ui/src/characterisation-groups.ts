@@ -29,6 +29,29 @@ export const GROUPS: { id: GroupId; title: string; keys: SettingKey[] }[] = [
   },
 ];
 
+/**
+ * The parts of a run that a change of a group's settings makes again. The sweep takes the weights and the seeds of the
+ * trains, so a change in the train group asks for both (the server makes the sweep again only if what it depends on
+ * changed, else it is served as it was).
+ */
+export const GROUP_PARTS: Record<GroupId, GroupId[]> = {
+  psp: ["psp"],
+  train: ["train", "sweep"],
+  sweep: ["sweep"],
+  pulse: ["pulse"],
+  fi: ["fi"],
+};
+export const ALL_PARTS: GroupId[] = GROUPS.map((g) => g.id);
+
+/** The event that says a part has come (the curves send a plan first, then their points). */
+export const MARKER: Record<GroupId, string> = {
+  psp: "psp",
+  train: "train",
+  sweep: "sweep_plan",
+  pulse: "pulse",
+  fi: "fi_plan",
+};
+
 /** The settings that are for every figure: they are not in a group. */
 export const GENERAL_KEYS: SettingKey[] = ["step"];
 
@@ -56,8 +79,8 @@ export class Groups {
   readonly element = el("div", "ch-groups");
   private readonly bodies = new Map<GroupId, HTMLElement>();
 
-  /** *form* makes the settings form for some keys: the panel owns the fields, the groups only hold them. */
-  constructor(form: (keys: SettingKey[]) => HTMLElement) {
+  /** *form* makes the settings form for the keys of a group: the panel owns the fields, the groups only hold them. */
+  constructor(form: (keys: SettingKey[], group: GroupId) => HTMLElement) {
     const closed = readClosed();
     for (const group of GROUPS) {
       const details = el("details", "ch-group");
@@ -70,7 +93,7 @@ export class Groups {
         writeClosed(now);
       });
       const settings = el("details", "ch-settings ch-group-settings");
-      settings.append(el("summary", "", "Settings"), form(group.keys));
+      settings.append(el("summary", "", "Settings"), form(group.keys, group.id));
       const body = el("div", "ch-group-body");
       this.bodies.set(group.id, body);
       details.append(el("summary", "ch-group-title", group.title), settings, body);

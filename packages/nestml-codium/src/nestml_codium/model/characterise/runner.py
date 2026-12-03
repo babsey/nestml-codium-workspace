@@ -1,5 +1,10 @@
 """Run the characterisation worker: one process per call (killed, with its process group, on timeout or when nobody
-listens any more), one at a time, finished results cached by the hash of the code and the options.
+listens any more), one at a time, and every finished part of a result kept by the hash of the code and the settings that
+part depends on.
+
+A request names the parts it wants (all of them, or only some). The ones that were made before are served from memory or
+from the files and the worker makes the others only: changing one setting makes again just the figures that depend on
+it. The code that NESTML generates for a model is kept too, so a run of one part does not wait for NESTML again.
 
 ``stream`` yields the events of the worker (see ``events.py``) as they come, so that the quick figures can be shown
 while the slow one is still being made; ``run`` adds them up. A finished result is kept in memory and, when there is
@@ -10,8 +15,10 @@ cancels the run.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -19,15 +26,17 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
 
-from nestml_codium.model.characterise.events import fresh, merge
-from nestml_codium.model.characterise.options import parse_options
-from nestml_codium.model.characterise.store import ResultStore, result_key
+from nestml_codium.model.characterise.events import events_of, fresh, merge, notes_for, part_done
+from nestml_codium.model.characterise.options import PARTS, parse_options, parse_parts, part_options
+from nestml_codium.model.characterise.store import ResultStore, part_key
 from nestml_codium.model.validate.checker import ensure_checkable
 
 TIMEOUT_S = 150
-CACHE_SIZE = 16
-DETERMINISTIC = {"ok", "model_errors", "cannot_simulate"}  # the same code and options give the same result
+CACHE_SIZE = 64  # parts in memory
+GENERATED_KEPT = 8  # models whose generated code is kept
 
 
 def _kill(proc: subprocess.Popen) -> None:
@@ -80,8 +89,10 @@ class Characteriser:
         timeout: float = TIMEOUT_S,
         cache_size: int = CACHE_SIZE,
         store: ResultStore | None = None,
+        generated: Path | None = None,
     ) -> None:
-        self._store = store  # finished results as files: they outlive the server and the cache below
+        self._store = store  # finished parts as files: they outlive the server and the cache below
+        self._generated = Path(generated) if generated else None  # where the generated code of a model is kept
         self._python = python or os.environ.get("NESTML_PYTHON") or sys.executable
         self._timeout = timeout
         self._cache_size = cache_size
@@ -89,89 +100,171 @@ class Characteriser:
         self._cache_lock = threading.Lock()
         self._run_lock = threading.Lock()  # one at a time: each keeps a CPU busy for seconds
 
+    # -- what is asked ----------------------------------------------------
     def stored(self, code: str, options: object = None) -> dict | None:
-        """The result of an earlier run of this text with these settings, or None. It never starts a run."""
+        """The whole result of an earlier run of this text with these settings, or None (some part is missing). It never
+        starts a run."""
         ensure_checkable(code)
-        key = result_key(code, parse_options(options))
-        return self._cached(key) or self._from_store(key)
+        effective = parse_options(options)
+        known = self._lookup("verdict", code, {})
+        if known is not None:
+            return {**fresh(), **known, "cached": True}
+        if self._lookup("meta", code, effective) is None or any(
+            self._lookup(part, code, effective) is None for part in PARTS
+        ):
+            return None
+        result = fresh()
+        for event in self._served(code, effective, list(PARTS)) or []:
+            merge(result, event)
+        return {**result, "cached": True}
 
-    def run(self, code: str, options: object = None) -> dict:
+    def run(self, code: str, options: object = None, parts: object = None) -> dict:
         """The whole result: the events of ``stream`` added up."""
         result = fresh()
-        for event in self.stream(code, options):
+        for event in self.stream(code, options, parts):
             merge(result, event)
         return result
 
-    def stream(self, code: str, options: object = None) -> RunStream:
-        """The events of the characterisation as they come (a kept result is one ``full`` event). The text and the
-        settings are checked now; ``cancel()`` on the result, from any thread, stops the run."""
+    def stream(self, code: str, options: object = None, parts: object = None) -> RunStream:
+        """The events of the characterisation as they come: what was made before at once, the rest as it is made.
+        *parts* are the parts wanted (None: all). The text, the settings and the parts are checked now; ``cancel()`` on
+        the result, from any thread, stops the run."""
         ensure_checkable(code)
         effective = parse_options(options)  # raises ValueError for a bad setting, before any process starts
-        return RunStream(lambda state: self._stream(code, effective, state))
+        wanted = parse_parts(parts)
+        return RunStream(lambda state: self._stream(code, effective, wanted, state))
 
-    def _stream(self, code: str, effective: dict, state: dict) -> Iterator[dict]:
-        key = result_key(code, effective)
-        hit = self._cached(key) or self._from_store(key)
-        if hit is not None:
-            yield {"part": "full", "data": hit}
+    # -- the parts that are kept -------------------------------------------
+    def _key(self, part: str, code: str, effective: dict) -> str:
+        return part_key(code, part, {} if part == "verdict" else part_options(part, effective))
+
+    def _lookup(self, part: str, code: str, effective: dict) -> Any:
+        """A part that was made before (memory, then the files), or None."""
+        key = self._key(part, code, effective)
+        with self._cache_lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+                return self._cache[key]["data"]
+        found = self._store.get(key) if self._store is not None else None
+        if found is None or found.get("part") != part or "data" not in found:
+            return None
+        self._remember(key, found)
+        return found["data"]
+
+    def _remember(self, key: str, record: dict) -> None:
+        with self._cache_lock:
+            self._cache[key] = record
+            while len(self._cache) > self._cache_size:
+                self._cache.popitem(last=False)
+
+    def _keep(self, part: str, code: str, effective: dict, data: Any) -> None:
+        key = self._key(part, code, effective)
+        record = {"part": part, "data": data}
+        self._remember(key, record)
+        if self._store is not None:
+            self._store.put(key, record)
+
+    def _served(self, code: str, effective: dict, parts: list[str]) -> Iterator[dict] | None:
+        """The events of the parts that are kept (the facts first), or None when the facts are not."""
+        meta = self._lookup("meta", code, effective)
+        if meta is None:
+            return None
+        facts = {k: v for k, v in meta.items() if k != "findings"}
+        events: list[dict] = [
+            {"part": "verdict", "data": {"verdict": "ok", "detail": None, "findings": meta.get("findings", [])}},
+            {"part": "meta", "data": {**facts, "options": effective}},
+            {"part": "notes", "data": notes_for(facts, effective)},
+        ]
+        for part in parts:
+            data = self._lookup(part, code, effective)
+            if data is not None or part in ("pulse", "fi") and facts.get("current") is None:
+                events.extend(events_of(part, data))
+        return iter(events)
+
+    # -- the run ----------------------------------------------------------
+    def _stream(self, code: str, effective: dict, parts: list[str], state: dict) -> Iterator[dict]:
+        started = time.monotonic()
+        known = self._lookup("verdict", code, {})  # a model that cannot be simulated: said before, said again
+        if known is not None:
+            yield {"part": "verdict", "data": known}
+            yield {"part": "meta", "data": {"duration_s": 0.0, "cached": True}}
             return
+        served = self._served(code, effective, parts)
+        missing = [p for p in parts if served is None or self._lookup(p, code, effective) is None]
+        if served is not None:
+            yield from served
+            if not missing or (
+                missing and all(p in ("pulse", "fi") for p in missing) and self._no_current(code, effective)
+            ):
+                yield {"part": "meta", "data": {"duration_s": round(time.monotonic() - started, 1), "cached": True}}
+                return
         while not self._run_lock.acquire(timeout=0.2):  # waiting for the run before this one: cancelling ends the wait
             if state.get("cancelled"):
                 return
         try:
-            hit = self._cached(key)  # another call may have finished the same one while this waited
-            if hit is not None:
-                yield {"part": "full", "data": hit}
-                return
-            started = time.monotonic()
             result = fresh()
+            seen: set[str] = set()
             complete = False
-            for event in self._events(code, effective, state):
-                merge(result, event)
-                if event.get("part") == "end":
+            have_facts = served is not None
+            for event in self._events(code, effective, missing, state):
+                part = event.get("part")
+                if part == "end":
                     complete = True
                     continue
+                merge(result, event)
+                seen.add(part)
+                self._keep_what_is_done(code, effective, result, seen, event)
+                if part in ("meta", "verdict", "notes") and have_facts and part != "verdict":
+                    continue  # the facts and the notes were sent already, from what was kept
+                if part == "verdict" and have_facts and event["data"].get("verdict") == "ok":
+                    continue
                 yield event
+            if complete and result["verdict"] != "ok":
+                self._keep("verdict", code, effective, {k: result[k] for k in ("verdict", "detail", "findings")})
             if state.get("cancelled"):
-                return  # nobody is listening: no time to report, nothing to keep
-            took = {"duration_s": round(time.monotonic() - started, 1), "cached": False}
-            merge(result, {"part": "meta", "data": took})
-            yield {"part": "meta", "data": took}
+                return  # nobody is listening: no time to report
+            yield {"part": "meta", "data": {"duration_s": round(time.monotonic() - started, 1), "cached": False}}
         finally:
             self._run_lock.release()
-        if complete and result["verdict"] in DETERMINISTIC and not state.get("cancelled"):
-            self._keep(key, result)
+            self._prune_generated()
 
-    # -- internals ---------------------------------------------------------
-    def _keep(self, key: str, result: dict) -> None:
-        if self._cache_size > 0:
-            with self._cache_lock:
-                self._cache[key] = result
-                while len(self._cache) > self._cache_size:
-                    self._cache.popitem(last=False)
-        if self._store is not None:
-            self._store.put(key, result)
+    def _no_current(self, code: str, effective: dict) -> bool:
+        meta = self._lookup("meta", code, effective)
+        return meta is not None and meta.get("current") is None
 
-    def _cached(self, key: str) -> dict | None:
-        with self._cache_lock:
-            report = self._cache.get(key)
-            if report is None:
-                return None
-            self._cache.move_to_end(key)
-            return {**report, "cached": True}
+    def _keep_what_is_done(self, code: str, effective: dict, result: dict, seen: set[str], event: dict) -> None:
+        """Keep a part as soon as it is all there (the curves, when their last point has come)."""
+        part = event.get("part")
+        if part == "meta":
+            findings = result.get("findings", [])
+            self._keep(
+                "meta",
+                code,
+                effective,
+                {**{k: v for k, v in event["data"].items() if k != "options"}, "findings": findings},
+            )
+        elif part in ("psp", "train", "pulse"):
+            self._keep(part, code, effective, result[part])
+        elif part in ("sweep_plan", "sweep_point") and part_done(result, "sweep", seen):
+            self._keep("sweep", code, effective, result["sweep"])
+        elif part in ("fi_plan", "fi_point") and part_done(result, "fi", seen):
+            self._keep("fi", code, effective, result["fi"])
 
-    def _from_store(self, key: str) -> dict | None:
-        """A result from a file, which also goes into the memory cache so the next look does not read the file."""
-        found = self._store.get(key) if self._store is not None else None
-        if found is None or found.get("verdict") not in DETERMINISTIC:
+    # -- the generated code ---------------------------------------------
+    def _cache_dir(self, code: str) -> Path | None:
+        if self._generated is None:
             return None
-        with self._cache_lock:
-            self._cache[key] = found
-            while len(self._cache) > self._cache_size:
-                self._cache.popitem(last=False)
-        return {**found, "cached": True}
+        return self._generated / hashlib.sha256(code.encode("utf-8")).hexdigest()[:32]
 
-    def _events(self, code: str, options: dict, state: dict, retried: bool = False) -> Iterator[dict]:
+    def _prune_generated(self) -> None:
+        """Keep the generated code of the models used last."""
+        if self._generated is None or not self._generated.is_dir():
+            return
+        dirs = sorted((d for d in self._generated.iterdir() if d.is_dir()), key=lambda d: d.stat().st_mtime)
+        for old in dirs[: max(0, len(dirs) - GENERATED_KEPT)]:
+            shutil.rmtree(old, ignore_errors=True)
+
+    def _events(self, code: str, options: dict, parts: list[str], state: dict, retried: bool = False) -> Iterator[dict]:
         """The events of one worker process, and ``end`` when it finished by itself. Closing this stops the worker."""
         if state.get("cancelled"):
             return
@@ -210,7 +303,9 @@ class Characteriser:
         try:
             assert proc.stdin is not None and proc.stdout is not None
             try:
-                proc.stdin.write(json.dumps({"code": code, "options": options}))
+                cache = self._cache_dir(code)
+                request = {"code": code, "options": options, "parts": parts, "cache": str(cache) if cache else None}
+                proc.stdin.write(json.dumps(request))
                 proc.stdin.close()
             except OSError:
                 pass  # the worker is gone: its exit says why
@@ -227,7 +322,7 @@ class Characteriser:
                 yield _verdict("timeout", f"the simulation did not finish within {self._timeout:.0f} s")
             elif proc.returncode is not None and proc.returncode < 0:  # a native crash, not the model
                 if seen == 0 and not retried:
-                    yield from self._events(code, options, state, retried=True)
+                    yield from self._events(code, options, parts, state, retried=True)
                     return
                 yield _verdict("internal", f"the simulation was killed by signal {-proc.returncode}")
             elif proc.returncode != 0:

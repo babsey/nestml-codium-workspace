@@ -148,6 +148,7 @@ export interface Backend {
     options: Partial<CharOptions>,
     onEvent: (event: CharEvent) => void,
     signal: AbortSignal,
+    parts?: string[],
   ): Promise<void>;
   /** The result of an earlier run of this text with these settings (kept in files on the server), or null: no run starts. */
   characterisationStored(code: string, options: Partial<CharOptions>): Promise<Characterisation | null>;
@@ -212,12 +213,13 @@ export class HttpBackend implements Backend {
     options: Partial<CharOptions>,
     onEvent: (event: CharEvent) => void,
     signal: AbortSignal,
+    parts?: string[],
   ): Promise<void> {
     const path = "/api/characterisation/stream";
     const res = await fetch(path, {
       method: "POST",
       headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ code, options }),
+      body: JSON.stringify({ code, options, parts }), // parts: only these (undefined: all of them)
       signal,
     });
     if (!res.ok || !res.body) {

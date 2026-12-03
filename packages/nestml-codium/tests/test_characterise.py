@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from nestml_codium.model.characterise.events import fresh, merge
 from nestml_codium.model.characterise.experiments import Model, fi_curve, rheobase, simulate
-from nestml_codium.model.characterise.options import DEFAULTS, parse_options
+from nestml_codium.model.characterise.options import DEFAULTS, PARTS, parse_options, parse_parts, part_options
 from nestml_codium.model.characterise.runner import Characteriser
 from nestml_codium.model.characterise.store import ResultStore, result_key
 from nestml_codium.model.characterise.suite import characterise, characterise_events
@@ -363,7 +363,7 @@ def test_generated_code_that_fails_to_run_is_reported_as_one_the_target_cannot_h
     """The Python target sometimes emits code that misses a function (`ln`, `random_normal`): not an internal error."""
     from nestml_codium.model.characterise import worker
 
-    def boom(model, options):
+    def boom(model, options, parts=None):
         raise NameError("name 'ln' is not defined")
         yield  # a generator, as the real one is
 
@@ -620,16 +620,18 @@ def test_the_parts_come_in_order_and_the_slow_f_i_curve_comes_last_a_point_at_a_
     )
     events = list(characterise_events(model(), opts))
     parts = [e["part"] for e in events]
-    assert parts[:5] == ["meta", "psp", "train", "pulse", "notes"]  # the quick figures first
-    assert parts[5] == "sweep_plan"  # then the rate sweep, a point for each input rate and spike port
+    assert parts[:2] == ["meta", "notes"]  # the facts and the notes at once
+    assert parts[2:4] == ["psp", "train"]  # the quick figures first
+    assert parts[4] == "sweep_plan"  # then the rate sweep, a point for each input rate and spike port
+    pulse = parts.index("pulse")
+    assert set(parts[5:pulse]) == {"sweep_point"}
+    assert len(parts[5:pulse]) == len(events[4]["data"]["ports"][0]["rates"])
     swept = parts.index("fi_plan")
-    assert set(parts[6:swept]) == {"sweep_point"} and len(parts[6:swept]) == len(events[5]["data"]["ports"][0]["rates"])
-    assert set(parts[swept + 1 :]) == {"fi_point"}  # the f-I curve last, a point at a time
+    assert pulse == swept - 1  # the pulse, then the f-I curve last, a point at a time
+    assert set(parts[swept + 1 :]) == {"fi_point"}
     plan = events[swept]["data"]
     assert len(parts[swept + 1 :]) == len(plan["currents"]) and plan["fine"]["currents"] == [374.0, 375.0, 376.0]
-    assert [e["data"]["current"] for e in events[swept + 1 :]] == plan[
-        "currents"
-    ]  # one point for each current, in order
+    assert [e["data"]["current"] for e in events[swept + 1 :]] == plan["currents"]  # a point for each current, in order
 
 
 def test_adding_up_the_events_gives_the_result_and_a_current_not_done_yet_has_no_rate():
@@ -656,7 +658,7 @@ def test_merge_handles_every_kind_of_event():
     assert result["verdict"] == "cannot_simulate" and result["detail"] == "x"
     merge(result, {"part": "notes", "data": ["a", "b"]})
     merge(result, {"part": "notes", "data": ["c"]})
-    assert result["notes"] == ["a", "b", "c"]
+    assert result["notes"] == ["c"]  # the notes follow from the facts and the settings: the last list is the whole
     merge(result, {"part": "full", "data": {"verdict": "ok", "fi": None}})
     assert result == {"verdict": "ok", "fi": None}  # a kept result replaces everything
 
@@ -669,8 +671,8 @@ def test_a_model_without_a_current_input_has_no_f_i_events_at_all():
             del self.P_.I_e
 
     parts = [e["part"] for e in characterise_events(Model(make=NoCurrent, name="n"), parse_options({}))]
-    assert parts[:4] == ["meta", "psp", "train", "notes"] and "pulse" not in parts and "fi_plan" not in parts
-    assert parts[4] == "sweep_plan"  # a sweep needs no current: only spike input
+    assert parts[:5] == ["meta", "notes", "psp", "train", "sweep_plan"]  # a sweep needs no current: only spike input
+    assert "pulse" not in parts and "fi_plan" not in parts
 
 
 @pytest.fixture(scope="module")
@@ -684,23 +686,33 @@ def streamed():
 def test_the_real_worker_tells_what_it_is_doing_and_sends_the_quick_figures_before_the_f_i_curve(streamed):
     _, _, _, events = streamed
     parts = [e["part"] for e in events]
-    assert parts[:3] == ["stage", "stage", "verdict"] and [e["data"] for e in events[:2]] == [
+    assert parts[:5] == ["stage", "stage", "verdict", "meta", "notes"] and [e["data"] for e in events[:2]] == [
         "generating",
         "simulating",
     ]
-    assert parts.index("psp") < parts.index("train") < parts.index("pulse") < parts.index("sweep_plan")
-    assert parts.index("sweep_point") < parts.index("fi_plan") < parts.index("fi_point") and parts[-1] == "meta"
+    assert parts.index("psp") < parts.index("train") < parts.index("sweep_plan") < parts.index("pulse")
+    assert parts.index("sweep_point") < parts.index("pulse") < parts.index("fi_plan") < parts.index("fi_point")
+    assert parts[-1] == "meta"
     assert events[-1]["data"]["cached"] is False
 
 
-def test_a_finished_stream_is_kept_and_the_next_one_is_a_single_full_event(streamed):
+def test_a_finished_stream_is_kept_part_by_part_and_the_next_one_is_served_without_a_worker(streamed):
     runner, code, options, events = streamed
-    again = list(runner.stream(code, options))
-    assert [e["part"] for e in again] == ["full"] and again[0]["data"]["cached"] is True
-    merged = fresh()
+    runner._python = "/nonexistent/python"  # nothing can be run: only what was kept can answer
+    try:
+        again = list(runner.stream(code, options))
+    finally:
+        runner._python = sys.executable
+    parts = [e["part"] for e in again]
+    assert "stage" not in parts and parts[:3] == ["verdict", "meta", "notes"]
+    assert parts[-1] == "meta" and again[-1]["data"]["cached"] is True
+    before, after = fresh(), fresh()
     for event in events:
-        merge(merged, event)
-    assert again[0]["data"]["fi"] == merged["fi"] and again[0]["data"]["psp"] == merged["psp"]
+        merge(before, event)
+    for event in again:
+        merge(after, event)
+    for part in ("psp", "train", "sweep", "pulse", "fi", "notes", "variables", "primary"):
+        assert after[part] == before[part], part
 
 
 def test_closing_the_stream_stops_the_worker_and_keeps_nothing(tmp_path):
@@ -721,7 +733,10 @@ def test_closing_the_stream_stops_the_worker_and_keeps_nothing(tmp_path):
     stream.close()
     assert runner._run_lock.acquire(blocking=False), "the run must be over (the lock free) once the stream is closed"
     runner._run_lock.release()
-    assert runner.stored(code, options) is None and ResultStore(tmp_path).count() == 0  # an unfinished run is not kept
+    # what was finished is kept (the facts, the quick figures); the curve that was not is not: no whole result
+    assert runner.stored(code, options) is None
+    kept = ResultStore(tmp_path).count()
+    assert kept >= 4 and kept < 7  # meta, psp, train, sweep and pulse are kept: not the f-I curve and not a verdict
 
 
 @posix_only
@@ -954,3 +969,134 @@ def test_with_real_nestml_an_excitatory_and_an_inhibitory_port_have_trains_but_o
     assert {t["port"]: t["effect"] for t in r["train"]} == {"exc_spikes": "excitatory", "inh_spikes": "inhibitory"}
     assert [s["port"] for s in r["sweep"]] == ["exc_spikes"]
     assert any("inhibitory port inh_spikes" in n for n in r["notes"])
+
+
+# -- one part at a time: changing a setting makes again only the parts that depend on it ----------------------
+
+
+def test_the_parts_to_make_are_checked_and_come_in_the_order_they_are_made():
+    assert parse_parts(None) == PARTS
+    assert parse_parts(["fi", "psp"]) == ["psp", "fi"]
+    assert parse_parts([]) == []
+    for bad in ("fi", ["nope"], [1], {"fi": 1}):
+        with pytest.raises(ValueError):
+            parse_parts(bad)
+
+
+def test_each_part_depends_on_its_own_settings_and_the_step_and_the_sweep_on_the_train_too():
+    base = parse_options({})
+    keys = {p: part_options(p, base).keys() for p in [*PARTS, "meta"]}
+    assert set(keys["meta"]) == {"step"} and "step" in keys["fi"] and "step" in keys["psp"]
+    assert "fi_max" in keys["fi"] and "fi_max" not in keys["pulse"] and "pulse_start" not in keys["fi"]
+    assert {"train_rate", "train_weight", "train_seed"} <= set(
+        keys["sweep"]
+    )  # the weight and the seeds are the train's
+    assert "train_duration" not in keys["sweep"] and "train_duration" in keys["train"]
+    assert set(keys["psp"]) == {"step", "weight"}
+
+
+def test_events_of_a_kept_part_make_the_part_again_as_it_was(tmp_path):
+    from nestml_codium.model.characterise.events import events_of
+
+    opts = parse_options({"fi_points": 3, "fi_duration": 50.0, "sweep_points": 3, "sweep_duration": 100.0})
+    result = characterise(model(), opts)
+    for part in ("psp", "train", "sweep", "pulse", "fi"):
+        again = fresh()
+        for event in events_of(part, result[part]):
+            merge(again, event)
+        assert again[part] == result[part], part
+
+
+class Counting:
+    """The runner with its worker counted: which parts each call of the worker was asked to make."""
+
+    def __init__(self, runner):
+        self.calls: list[list[str]] = []
+        original = runner._events
+
+        def counted(code, options, parts, state, retried=False):
+            self.calls.append(list(parts))
+            return original(code, options, parts, state, retried)
+
+        runner._events = counted
+
+
+@pytest.fixture(scope="module")
+def parts_runner(tmp_path_factory):
+    root = tmp_path_factory.mktemp("parts")
+    runner = Characteriser(sys.executable, store=ResultStore(root / "runs"), generated=root / "generated")
+    return runner, Counting(runner), EXAMPLE.read_text(encoding="utf-8")
+
+
+QUICK = {"fi_points": 3, "fi_duration": 50.0, "sweep_points": 3, "sweep_duration": 100.0, "train_duration": 100.0}
+
+
+def test_a_run_of_one_part_makes_that_part_only_and_the_others_are_served_as_they_were(parts_runner):
+    runner, counted, code = parts_runner
+    first = runner.run(code, QUICK)
+    assert counted.calls[-1] == PARTS and first["fi"]["rates"][-1] is not None
+    events = list(runner.stream(code, {**QUICK, "fi_points": 4}, ["fi"]))
+    assert counted.calls[-1] == ["fi"]  # only the curve was made again
+    parts = [e["part"] for e in events]
+    assert "fi_plan" in parts and "fi_point" in parts
+    assert not {"psp", "train", "sweep_plan", "pulse"} & set(parts)  # the others were not asked for
+    assert parts[:3] == ["verdict", "meta", "notes"]  # the facts were served at once, from what was kept
+    assert len(next(e["data"] for e in events if e["part"] == "fi_plan")["currents"]) > 3
+
+
+def test_asking_for_all_after_one_setting_changed_makes_only_what_depends_on_it(parts_runner):
+    runner, counted, code = parts_runner
+    before = len(counted.calls)
+    result = runner.run(code, {**QUICK, "pulse_amplitude": 400.0})  # all the parts, one setting changed
+    assert counted.calls[before:] == [["pulse"]]  # the pulse only: the others are kept
+    assert result["pulse"]["amplitude"] == 400.0 and result["psp"] and result["fi"]["rates"][-1] is not None
+
+
+def test_a_train_setting_makes_the_train_and_the_sweep_and_the_train_length_the_train_only(parts_runner):
+    runner, counted, code = parts_runner
+    before = len(counted.calls)
+    runner.run(code, {**QUICK, "train_duration": 150.0})  # the sweep does not depend on it
+    runner.run(code, {**QUICK, "train_rate": 150.0})  # the sweep takes the weights and the top rate of the train
+    assert counted.calls[before:] == [["train"], ["train", "sweep"]]
+
+
+def test_a_part_that_was_made_is_found_again_by_a_new_server_from_the_files(parts_runner, tmp_path):
+    runner, _, code = parts_runner
+    runner.run(code, {**QUICK, "pulse_amplitude": 400.0})  # made here, so that this test stands on its own
+    store = runner._store
+    again = Characteriser("/nonexistent/python", store=store, generated=None)  # no memory, no Python: only the files
+    stored = again.stored(code, {**QUICK, "pulse_amplitude": 400.0})
+    assert stored is not None and stored["cached"] is True and stored["pulse"]["amplitude"] == 400.0
+    assert again.stored(code, {**QUICK, "pulse_amplitude": 123.0}) is None  # this one was never made
+
+
+def test_the_generated_code_is_kept_so_that_a_run_of_one_part_does_not_wait_for_nestml(parts_runner):
+    runner, _, code = parts_runner
+    assert (runner._cache_dir(code) / "characterise_out").is_dir() and (runner._cache_dir(code) / "info.json").is_file()
+    stages = [e["data"] for e in runner.stream(code, {**QUICK, "fi_points": 5}, ["fi"]) if e["part"] == "stage"]
+    assert stages == ["simulating"]  # no "generating": the code was there
+
+
+def test_only_the_generated_code_of_the_models_used_last_is_kept(tmp_path):
+    runner = Characteriser(sys.executable, generated=tmp_path / "generated")
+    for i in range(10):
+        (tmp_path / "generated" / f"{i:02d}" / "x").mkdir(parents=True)
+    runner._prune_generated()
+    assert len(list((tmp_path / "generated").iterdir())) == 8
+
+
+def test_a_model_that_cannot_be_simulated_is_said_so_again_without_a_worker(tmp_path):
+    runner = Characteriser(sys.executable, store=ResultStore(tmp_path / "runs"), generated=tmp_path / "generated")
+    first = runner.run(SYNAPSE, QUICK)
+    assert first["verdict"] == "cannot_simulate"
+    runner._python = "/nonexistent/python"
+    again = runner.run(SYNAPSE, {**QUICK, "fi_points": 7})  # any settings: the verdict is of the model
+    assert again["verdict"] == "cannot_simulate" and again["detail"] == first["detail"]
+
+
+def test_every_setting_belongs_to_some_part_or_a_change_of_it_would_not_make_anything_again():
+    from nestml_codium.model.characterise.options import PART_KEYS
+
+    used = {key for keys in PART_KEYS.values() for key in keys}
+    assert set(DEFAULTS) <= used, sorted(set(DEFAULTS) - used)
+    assert all(key in DEFAULTS for keys in PART_KEYS.values() for key in keys)  # and no key that is not a setting

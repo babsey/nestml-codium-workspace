@@ -4,7 +4,7 @@
 
 import type { CharEvent, CharOptions, Characterisation } from "./api";
 import { applyEvent, emptyResult, fiProgress, readSettings, SETTINGS, sweepProgress } from "./characterisation-model";
-import { GENERAL_KEYS, Groups } from "./characterisation-groups";
+import { ALL_PARTS, GENERAL_KEYS, GROUP_PARTS, GROUPS, Groups, MARKER, type GroupId } from "./characterisation-groups";
 import { VariablePicker } from "./characterisation-variables";
 import { DEFAULT_WIDTH, renderResult } from "./characterisation-view";
 import { el } from "./dom";
@@ -18,6 +18,7 @@ export interface CharacterisationHost {
     options: Partial<CharOptions>,
     onEvent: (event: CharEvent) => void,
     signal: AbortSignal,
+    parts?: string[], // only these parts (the names of the groups); undefined: all of them
   ): Promise<void>;
   /** A result of an earlier run of this text (kept in files), or null; it never starts a run. */
   stored(code: string, options: Partial<CharOptions>): Promise<Characterisation | null>;
@@ -31,11 +32,11 @@ export class CharacterisationPanel {
   private readonly intro = this.makeIntro();
   private readonly problem = el("div", "ch-problem-slot");
   private readonly notes = el("div", "ch-notes");
-  private readonly groups = new Groups((keys) => this.form(keys));
+  private readonly groups = new Groups((keys, group) => this.form(keys, group));
   private readonly picker = new VariablePicker(() => this.draw());
   private ranFor: string | null = null;
   private summaryText = ""; // what the status says about the last run, while the model is as it was
-  private running: { stop: AbortController; model: string } | null = null; // the run that is going
+  private running: { stop: AbortController; model: string; parts: GroupId[] } | null = null; // the run that is going
   private arrived: Set<string> | null = null; // the parts that have come, while a run is going or was stopped
   private frame = 0; // the animation frame that will draw what has come
   private token = 0; // a result that arrives after a newer run was started is ignored
@@ -55,7 +56,7 @@ export class CharacterisationPanel {
     const bar = el("div", "ch-bar");
     bar.append(this.run, this.status);
     const settings = el("details", "ch-settings");
-    settings.append(el("summary", "", "Settings"), this.form(GENERAL_KEYS)); // for every figure: the time step
+    settings.append(el("summary", "", "Settings"), this.form(GENERAL_KEYS, "general")); // for every figure: the time step
     this.status.setAttribute("role", "status");
     this.body.append(this.intro, this.problem, this.groups.element, this.notes);
     root.replaceChildren(bar, settings, this.picker.element, this.body);
@@ -76,7 +77,7 @@ export class CharacterisationPanel {
   }
 
   /** The fields of some settings; they are made once and stay, whatever is drawn again. */
-  private form(keys: readonly string[]): HTMLElement {
+  private form(keys: readonly string[], group: GroupId | "general"): HTMLElement {
     const form = el("div", "ch-form");
     for (const s of SETTINGS.filter((x) => keys.includes(x.key))) {
       const label = el("label", "", s.label);
@@ -85,7 +86,9 @@ export class CharacterisationPanel {
       input.inputMode = "decimal";
       input.placeholder = s.auto ? "auto" : "";
       input.setAttribute("aria-label", s.unit ? `${s.label} (${s.unit})` : s.label);
-      input.addEventListener("keydown", (e) => e.key === "Enter" && void this.start());
+      // a change of a setting makes the figures that depend on it again, no others (Enter or leaving the field)
+      input.addEventListener("change", () => this.commit(input, group));
+      input.addEventListener("keydown", (e) => e.key === "Enter" && this.commit(input, group));
       this.fields.set(s.key, input);
       label.append(input, el("span", "ch-unit", s.unit));
       form.append(label);
@@ -210,8 +213,45 @@ export class CharacterisationPanel {
     }
   }
 
-  /** Run, and show each part as it comes: the quick figures first, the f-I curve growing a point at a time. */
-  private async start(): Promise<void> {
+  /** A setting was typed (Enter, or the field was left): when it changed, the figures that depend on it are made again. */
+  private commit(input: HTMLInputElement, group: GroupId | "general"): void {
+    if (input.value === (input.dataset.committed ?? "")) return; // Enter and the change that follows it: once
+    input.dataset.committed = input.value;
+    void this.changed(group);
+  }
+
+  /**
+   * The settings of a group changed: make that figure again, and no other. Nothing is drawn yet: the setting waits for Run.
+   * The charts on the screen are of another text or model: all of them again (a mix of old and new would mislead). A run that
+   * is going is stopped, and its parts that are not made yet go on with the new one.
+   */
+  private async changed(group: GroupId | "general"): Promise<void> {
+    if (!this.active || !this.shown) return;
+    const wanted = group === "general" ? ALL_PARTS : GROUP_PARTS[group];
+    const rest = this.running ? this.unfinished() : [];
+    if (this.running) this.abort("");
+    const same = this.shownModel === this.host.model() && this.ranFor === this.host.text();
+    const parts = [...new Set([...wanted, ...rest])];
+    await this.start(same && parts.length < ALL_PARTS.length ? parts : undefined);
+  }
+
+  /** The parts of the run that is going that are not all there yet. */
+  private unfinished(): GroupId[] {
+    const r = this.shown;
+    if (!this.running || !r) return [];
+    return this.running.parts.filter((part) => {
+      if (!this.arrived?.has(MARKER[part])) return true;
+      const progress = part === "sweep" ? sweepProgress(r) : part === "fi" ? fiProgress(r) : null;
+      return progress !== null && progress.done < progress.total;
+    });
+  }
+
+  /**
+   * Run, and show each part as it comes: the quick figures first, the f-I curve growing a point at a time. With *parts*
+   * only those figures are made again (the charts of the others stay), else all of them: what was made before with the same
+   * settings is served at once, so a run that changes nothing costs nothing.
+   */
+  private async start(parts?: GroupId[]): Promise<void> {
     if (this.running) return;
     const { options, error } = this.settings();
     if (error) {
@@ -222,14 +262,21 @@ export class CharacterisationPanel {
     const model = this.host.model();
     const mine = ++this.token;
     const stop = new AbortController();
-    this.running = { stop, model };
+    const again = parts && this.shown && this.shownModel === model && this.ranFor === code; // the figures that stay are of this model
+    const wanted = again ? parts : ALL_PARTS;
+    this.running = { stop, model, parts: wanted };
     this.active = true;
     this.looking++; // a look that is still on its way must not replace this run
-    const partial = emptyResult();
+    const partial = again ? this.shown! : emptyResult();
     this.shown = partial;
-    this.arrived = new Set();
+    // the parts that are not asked for have "arrived" (their charts stay); the ones that are asked for are being made
+    this.arrived = new Set(
+      again ? ["meta", "notes", "verdict", ...ALL_PARTS.filter((p) => !wanted.includes(p)).map((p) => MARKER[p])] : [],
+    );
     this.setRunning(true);
-    this.status.textContent = "Starting…";
+    this.status.textContent = again
+      ? `Updating: ${wanted.map((p) => GROUPS.find((g) => g.id === p)!.title.toLowerCase()).join(", ")}…`
+      : "Starting…";
     this.draw();
     try {
       await this.host.stream(
@@ -253,6 +300,7 @@ export class CharacterisationPanel {
           this.soon();
         },
         stop.signal,
+        again ? wanted : undefined,
       );
       if (mine !== this.token) return;
       this.running = null;

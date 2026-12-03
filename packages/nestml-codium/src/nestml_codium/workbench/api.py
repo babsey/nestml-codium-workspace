@@ -138,7 +138,7 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
     async def characterisation_stream(request: Request) -> Response:
         data = await body(request)
         # the text and the settings are checked before the stream starts, so a bad one is a 400 and not half a stream
-        stream = core.characterisation_stream(data.get("code", ""), data.get("options"))
+        stream = core.characterisation_stream(data.get("code", ""), data.get("options"), data.get("parts"))
         done = object()
 
         async def lines():  # one event a line; each wait for the next event is in a thread, the server keeps answering

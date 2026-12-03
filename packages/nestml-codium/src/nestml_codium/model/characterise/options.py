@@ -82,3 +82,34 @@ def parse_options(raw: object) -> dict[str, float | int | None]:
     if out["pulse_stop"] > out["pulse_total"]:  # type: ignore[operator]
         raise ValueError("pulse_stop must not be after pulse_total")
     return out
+
+
+# The parts of a characterisation, in the order they are made, and the settings each of them depends on. A part is kept
+# (and found again) by these settings alone, so changing one setting makes only the parts that depend on it again.
+PARTS = ["psp", "train", "sweep", "pulse", "fi"]
+PART_KEYS: dict[str, list[str]] = {
+    "meta": ["step"],  # the facts about the model: variables, ports, the current input
+    "psp": ["step", "weight"],
+    "train": ["step", "train_rate", "train_weight", "train_duration", "train_seed"],
+    # the sweep takes the weights (and the default top rate) of the trains, and their seeds
+    "sweep": ["step", "train_rate", "train_weight", "train_seed", "sweep_points", "sweep_max", "sweep_duration"],
+    "pulse": ["step", "pulse_amplitude", "pulse_start", "pulse_stop", "pulse_total"],
+    "fi": ["step", "fi_max", "fi_points", "fi_duration", "fi_fine_before", "fi_fine_after", "fi_fine_step"],
+}
+
+
+def part_options(part: str, opts: dict) -> dict:
+    """The settings that the part depends on (of the effective settings *opts*)."""
+    return {key: opts[key] for key in PART_KEYS[part]}
+
+
+def parse_parts(raw: object) -> list[str]:
+    """The parts to make: all of them for None, else those named, in the order they are made."""
+    if raw is None:
+        return list(PARTS)
+    if not isinstance(raw, list) or not all(isinstance(x, str) for x in raw):
+        raise ValueError("parts must be a list of names")
+    unknown = sorted(set(raw) - set(PARTS))
+    if unknown:
+        raise ValueError(f"unknown part: {', '.join(unknown)}")
+    return [p for p in PARTS if p in raw]

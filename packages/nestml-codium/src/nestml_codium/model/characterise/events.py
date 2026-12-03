@@ -5,18 +5,22 @@ result that one call of ``suite.characterise`` returns. The parts, in the order 
 
 - ``stage``: what is going on (``generating``, ``simulating``): only for the person waiting, not part of the result;
 - ``verdict``: the model cannot be simulated (``verdict``, ``detail``, ``findings``): the end;
-- ``meta``: the facts about the model (variables, threshold, ports, current, options, ``verdict`` ``ok``);
+- ``meta``: the facts about the model (variables, threshold, ports and whether each excites or inhibits, the current
+  input, the current at which it starts to fire, the settings, ``verdict`` ``ok``);
 - ``psp``, ``train``, ``pulse``: the figures that are quick;
 - ``sweep_plan`` (the input rates of the sweep for each spike port, with the weight of its train) and a ``sweep_point``
   for each input rate (its output rate), a point at a time: ``sweep[i].outputs`` hold ``None`` for a rate not done yet;
 - ``fi_plan`` (the currents of the curve) and then a ``fi_point`` for each current (its rate): the slow one, a point at
   a time, so the curve can be drawn while it grows. ``fi.rates`` hold ``None`` for a current not done yet;
-- ``notes``: lines for the reader;
+- ``notes``: lines for the reader (they follow from the facts and the settings, so they come right after ``meta``);
 - ``full``: the whole result at once (a result that was kept in a file).
+A part can be asked for alone (``parts`` of a request): the events of the others do not come, and a listener that keeps
+the result it has replaces just that part.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Any
 
 
@@ -51,7 +55,7 @@ def merge(result: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
     elif part in ("psp", "train", "pulse"):
         result[part] = data
     elif part == "notes":
-        result["notes"].extend(data)
+        result["notes"] = list(data)  # derived from the facts and the settings: the last word is the whole list
     elif part == "fi_plan":
         fine = data.get("fine")
         result["fi"] = {
@@ -82,3 +86,56 @@ def merge(result: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
         result.clear()
         result.update(data)
     return result  # a stage: nothing to add
+
+
+def notes_for(meta: dict[str, Any], opts: dict[str, Any]) -> list[str]:
+    """The notes for the reader: what the model lacks, and what is left out (from the facts and the settings)."""
+    notes: list[str] = []
+    if not meta.get("spike_ports"):
+        notes.append("The model has no spike input port: there is no synaptic response or spike train.")
+    current = meta.get("current")
+    if current is None:
+        notes.append("The model has no current input (a continuous input port, or the parameter I_e).")
+    elif meta.get("estimate") is None and int(opts["fi_fine_before"]) + int(opts["fi_fine_after"]) > 0:
+        notes.append("The current at which the neuron starts to fire is not known: no fine steps near it.")
+    for item in meta.get("port_effects") or []:
+        if item["effect"] == "inhibitory":
+            notes.append(
+                f"The inhibitory port {item['port']} is not in the rate sweep: its spikes cannot make the neuron fire."
+            )
+    return notes
+
+
+def events_of(part: str, data: Any) -> Iterator[dict[str, Any]]:
+    """The events that make up a part, from the part as it is kept (a part that was made before, shown again)."""
+    if part in ("psp", "train", "pulse"):
+        yield {"part": part, "data": data}
+    elif part == "sweep":
+        duration = data[0]["duration"] if data else 0.0
+        plan = {"duration": duration, "ports": [{k: s[k] for k in ("port", "weight", "rates")} for s in data]}
+        yield {"part": "sweep_plan", "data": plan}
+        for run in data:
+            for rate, out in zip(run["rates"], run["outputs"], strict=True):
+                yield {"part": "sweep_point", "data": {"port": run["port"], "rate": rate, "out": out}}
+    elif part == "fi" and data is not None:
+        fine = data.get("fine")
+        plan = {
+            "currents": data["currents"],
+            "duration": data["duration"],
+            "fine": {k: fine[k] for k in ("onset", "step", "currents")} if fine else None,
+        }
+        yield {"part": "fi_plan", "data": plan}
+        for current, rate in zip(data["currents"], data["rates"], strict=True):
+            yield {"part": "fi_point", "data": {"current": current, "rate": rate}}
+
+
+def part_done(result: dict[str, Any], part: str, seen: set[str]) -> bool:
+    """Whether a part is all there: its event has come (``seen`` has the names of the events that did), and for a curve
+    every point of it."""
+    if part in ("psp", "train", "pulse"):
+        return part in seen
+    if part == "sweep":
+        return "sweep_plan" in seen and all(x is not None for run in result["sweep"] for x in run["outputs"])
+    if part == "fi":
+        return "fi_plan" in seen and all(x is not None for x in result["fi"]["rates"])
+    return False
