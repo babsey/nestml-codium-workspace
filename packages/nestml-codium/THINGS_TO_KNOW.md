@@ -500,6 +500,17 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   above them. The open state of a `<details>` is written by its `toggle` event, which comes a moment after the click: in
   e2e wait for the stored value before reloading, and open the group and its Settings before `fill` (the helper `setting`
   in `e2e/characterisation-run.mjs`), the fields of a closed group are hidden.
+- **Views** (`characterisation-views.ts`, `Groups.setView`): the seven figures are in two views chosen by buttons under the
+  Run bar, **Synapse** (response, train, rate sweep) and **Stimuli** (pulse, ramp, noise, f-I curve); a third, for a
+  screen of a parameter, is planned. The groups of the other view are `hidden` (their plots stay) and **are not made**:
+  `Groups.isOpen` is "open and in the view shown", so Run, a change of a setting and a switch of model make the figures of
+  the view that is shown only, and choosing a view makes its open figures that have no plot (`viewChanged`; a run that is
+  going carries on with the parts it has not made). The view is kept in localStorage
+  (`nestml-codium-characterisation-view`). Stopping or switching a run keeps what it had made (`abort` marks the finished
+  parts fresh and `ranFor` is the run's text), or a view change would throw the figures away. The scroll panel has
+  `scrollbar-gutter: stable`: a scrollbar that came and went changed the width the charts are drawn for. In e2e `view(name)`
+  and `show(part)` (from `characterisation-run.mjs`) switch views: `setting` and `toggle` do it for the figure they touch,
+  and the whole result of a run exists only once both views have been shown.
 - **A kept part belongs to a version of NESTML.** The key of a part in a file includes the version that the worker's
   interpreter reports (`version.py`, asked once per runner with a 15 s limit; `?` when it cannot say, which no version
   shares), so after an upgrade the old files are not served (they are pruned with the others, 400 files). The key of a

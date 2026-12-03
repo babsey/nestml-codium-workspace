@@ -3,8 +3,17 @@
 // text it ran for is remembered so the tab can say when the model has changed since.
 
 import type { CharEvent, CharOptions, Characterisation } from "./api";
-import { applyEvent, emptyResult, fiProgress, readSettings, SETTINGS, sweepProgress } from "./characterisation-model";
+import {
+  applyEvent,
+  autoValues,
+  emptyResult,
+  fiProgress,
+  readSettings,
+  SETTINGS,
+  sweepProgress,
+} from "./characterisation-model";
 import { ALL_PARTS, GENERAL_KEYS, GROUP_PARTS, GROUPS, Groups, MARKER, type GroupId } from "./characterisation-groups";
+import { viewBar } from "./characterisation-views";
 import { VariablePicker } from "./characterisation-variables";
 import { DEFAULT_WIDTH, renderResult } from "./characterisation-view";
 import { el } from "./dom";
@@ -38,7 +47,7 @@ export class CharacterisationPanel {
   private readonly picker = new VariablePicker(() => this.draw());
   private ranFor: string | null = null;
   private summaryText = ""; // what the status says about the last run, while the model is as it was
-  private running: { stop: AbortController; model: string; parts: GroupId[] } | null = null; // the run that is going
+  private running: { stop: AbortController; model: string; code: string; parts: GroupId[] } | null = null; // the run that is going
   private arrived: Set<string> | null = null; // the parts that have come, while a run is going or was stopped
   private frame = 0; // the animation frame that will draw what has come
   private token = 0; // a result that arrives after a newer run was started is ignored
@@ -61,7 +70,13 @@ export class CharacterisationPanel {
     settings.append(el("summary", "", "Settings"), this.form(GENERAL_KEYS, "general")); // for every figure: the time step
     this.status.setAttribute("role", "status");
     this.body.append(this.intro, this.problem, this.groups.element, this.notes);
-    root.replaceChildren(bar, settings, this.picker.element, this.body);
+    root.replaceChildren(
+      bar,
+      viewBar(this.groups, () => void this.viewChanged()),
+      settings,
+      this.picker.element,
+      this.body,
+    );
     this.groups.onOpen((id) => void this.opened(id));
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(() => {
@@ -70,12 +85,23 @@ export class CharacterisationPanel {
     }
   }
 
+  /** Another view was chosen: the open figures in it that have no plot are made (the others show their plot). */
+  private async viewChanged(): Promise<void> {
+    if (!this.active || !this.shown) return;
+    const wanted = this.openParts().filter((p) => !this.fresh.has(p));
+    if (!wanted.length) return;
+    const rest = this.running ? this.unfinished() : [];
+    if (this.running) this.abort("");
+    await this.start([...new Set([...wanted, ...rest])]);
+  }
+
   private makeIntro(): HTMLElement {
     return el(
       "p",
       "ch-note",
       "Run simulates the neuron of this model with NESTML's Python code, as in the figures of the NESTML model pages: " +
-        "the response to one spike, the response to a current pulse, and the f-I curve. It takes a few seconds.",
+        "the response to one spike, the response to a current pulse, and the f-I curve. It takes a few seconds. " +
+        "The buttons below choose what is shown: the behaviour of the synapses, or the response to stimuli.",
     );
   }
 
@@ -130,7 +156,7 @@ export class CharacterisationPanel {
     } else {
       this.problem.replaceChildren();
       this.groups.show(parts, this.plotted());
-      this.notes.replaceChildren(...parts.slice(5));
+      this.notes.replaceChildren(...parts.slice(GROUPS.length));
     }
     this.picker.update(this.shown);
   }
@@ -179,7 +205,10 @@ export class CharacterisationPanel {
   /** Stop the run that is going: the server stops the worker when the request is given up. */
   private abort(message: string): void {
     if (!this.running) return;
-    for (const part of this.unfinished()) this.fresh.delete(part); // a curve that stopped half way is not a plot
+    const left = this.unfinished();
+    for (const part of left) this.fresh.delete(part); // a curve that stopped half way is not a plot
+    for (const part of this.running.parts) if (!left.includes(part)) this.fresh.add(part); // the others are kept
+    [this.ranFor, this.shownModel] = [this.running.code, this.running.model]; // what is shown is of this text
     this.running.stop.abort();
     this.running = null;
     this.token++; // what is still on its way is not wanted
@@ -298,7 +327,7 @@ export class CharacterisationPanel {
     }
     const mine = ++this.token;
     const stop = new AbortController();
-    this.running = { stop, model, parts: wanted };
+    this.running = { stop, model, code, parts: wanted };
     this.active = true;
     this.looking++; // a look that is still on its way must not replace this run
     if (!same) this.fresh.clear();
@@ -361,16 +390,7 @@ export class CharacterisationPanel {
   private fillPlaceholders(r: Characterisation): void {
     const o = r.options;
     if (!o) return;
-    const worked: Record<string, number | null | undefined> = {
-      weight: r.psp?.[0]?.weight,
-      train_weight: r.train?.[0]?.weight,
-      pulse_amplitude: r.pulse?.amplitude,
-      ramp_max: r.ramp?.maximum,
-      noise_mean: r.noise?.mean,
-      noise_std: r.noise?.std,
-      fi_max: r.fi ? r.fi.currents[r.fi.currents.length - 1] : undefined,
-      sweep_max: r.sweep?.[0]?.rates[r.sweep[0].rates.length - 1],
-    };
+    const worked = autoValues(r);
     for (const [key, field] of this.fields) {
       if (key in worked) field.placeholder = worked[key] == null ? "auto" : `auto: ${worked[key]}`;
       else if (!field.value) field.placeholder = String(o[key as keyof CharOptions] ?? "");

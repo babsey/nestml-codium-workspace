@@ -256,3 +256,25 @@
   color: var(--fg, inherit);
   border-color: var(--accent);
 }
+.ch-views {
+  display: flex;
+  gap: 4px;
+  margin: 2px 0 6px;
+}
+.ch-view {
+  flex: 1;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+}
+.ch-view.selected {
+  color: var(--fg, inherit);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.ch-group[hidden] {
+  display: none;
+}

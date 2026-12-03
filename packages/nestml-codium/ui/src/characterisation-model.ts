@@ -199,3 +199,17 @@ export function fiProgress(r: Characterisation): { done: number; total: number }
   const fi = r.fi;
   return fi ? { done: fi.rates.filter((x) => x !== null).length, total: fi.rates.length } : null;
 }
+
+/** What "auto" came to in a result, for the settings that can be left to the model (shown in their empty fields). */
+export function autoValues(r: Characterisation): Record<string, number | null | undefined> {
+  return {
+    weight: r.psp?.[0]?.weight,
+    train_weight: r.train?.[0]?.weight,
+    pulse_amplitude: r.pulse?.amplitude,
+    ramp_max: r.ramp?.maximum,
+    noise_mean: r.noise?.mean,
+    noise_std: r.noise?.std,
+    fi_max: r.fi ? r.fi.currents[r.fi.currents.length - 1] : undefined,
+    sweep_max: r.sweep?.[0]?.rates[r.sweep[0].rates.length - 1],
+  };
+}

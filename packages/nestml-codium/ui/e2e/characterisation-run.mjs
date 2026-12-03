@@ -13,7 +13,7 @@ export async function run(c) {
   await page.addInitScript(() => {
     window.__charDone = () => {
       // the figures that are open have their plots (a figure that is closed is not made), and nothing is being made
-      const open = [...document.querySelectorAll("#characterisation .ch-group")].filter((g) => g.open);
+      const open = [...document.querySelectorAll("#characterisation .ch-group")].filter((g) => g.open && !g.hidden);
       return (
         document.querySelector("#characterisation .ch-run")?.textContent === "Run" &&
         open.length > 0 &&
@@ -33,8 +33,21 @@ export async function run(c) {
    * commits it: once charts are drawn that makes the figures that depend on it again; with *settle* the run it starts is
    * waited for (before the first run nothing starts).
    */
+  const VIEW_OF = { psp: "synapse", train: "synapse", sweep: "synapse" };
+  /** Show a view (its open figures that have no plot are made: wait for them). */
+  const view = async (name) => {
+    const button = page.locator(`#characterisation .ch-view[data-view="${name}"]`);
+    if ((await button.getAttribute("aria-selected")) === "true") return;
+    const drawn = (await page.locator("#characterisation svg.ch-chart").count()) > 0; // before a run nothing is made
+    await button.click();
+    if (drawn) await page.waitForFunction(() => window.__charDone(), null, { timeout: 90_000 });
+  };
+  /** Show the view that has a figure. */
+  const show = (part) => view(VIEW_OF[part] ?? "stimuli");
   const setting = async (label, value, { settle = false } = {}) => {
     const input = page.locator(`#characterisation input[aria-label="${label}"]`);
+    const part = await input.evaluate((i) => i.closest(".ch-group")?.dataset.part ?? null);
+    if (part) await show(part); // its figure is in a view: the field is shown there
     await input.evaluate((i) => {
       for (let d = i.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
     });
@@ -81,12 +94,14 @@ export async function run(c) {
   if (!done) {
     return false;
   }
-  const titles = await page.locator("#characterisation .ch-group > summary.ch-group-title").allTextContents();
+  const titles = () =>
+    page.locator("#characterisation .ch-group:not([hidden]) > summary.ch-group-title").allTextContents();
   check(
-    "the synaptic response, the spike train, the sweep, the pulse, the ramp and the f-I curve",
-    titles.join("|") ===
-      "Synaptic response|Response to a spike train|Output rate against input rate|Response to pulse current injection|Response to a current ramp|Response to a noisy current|f-I curve",
-    titles.join("|"),
+    "the first view is the synapse: the synaptic response, the spike train and the rate sweep, and the others are hidden",
+    (await titles()).join("|") === "Synaptic response|Response to a spike train|Output rate against input rate" &&
+      (await page.locator("#characterisation .ch-view.selected").innerText()) === "Synapse" &&
+      (await page.locator("#characterisation .ch-view").count()) === 2,
+    (await titles()).join("|"),
   );
   check("Run is back when it is done", (await page.locator("#characterisation .ch-run").innerText()) === "Run");
   check(
@@ -195,6 +210,20 @@ export async function run(c) {
   check(
     "the empty top rate shows what automatic came to: twice the rate of the train",
     (await page.locator('input[aria-label="Sweep top rate (Hz)"]').getAttribute("placeholder")) === "auto: 400",
+  );
+  // the stimuli are another view: choosing it makes the figures that are open there and have no plot
+  await page.locator("#characterisation .ch-view[data-view='stimuli']").click();
+  await page
+    .waitForFunction(() => window.__charDone(), null, { timeout: 30_000 })
+    .catch(async (e) => {
+      console.log(await page.evaluate(() => document.querySelector("#characterisation").innerText.slice(0, 1500)));
+      throw e;
+    });
+  check(
+    "the stimuli view: the pulse, the ramp, the noise and the f-I curve",
+    (await titles()).join("|") ===
+      "Response to pulse current injection|Response to a current ramp|Response to a noisy current|f-I curve",
+    (await titles()).join("|"),
   );
   check(
     "the pulse response shows the threshold, the output spikes and the pulse",
@@ -324,7 +353,11 @@ export async function run(c) {
       (await trainCharts()) === 2,
   );
   const chartWidth = () =>
-    page.evaluate(() => document.querySelector("#characterisation svg.ch-chart")?.getBoundingClientRect().width ?? 0);
+    page.evaluate(
+      () =>
+        document.querySelector("#characterisation .ch-group:not([hidden]) svg.ch-chart")?.getBoundingClientRect()
+          .width ?? 0,
+    );
   const bodyWidth = () =>
     page.evaluate(() => document.querySelector("#characterisation .ch-body")?.getBoundingClientRect().width ?? 0);
   const narrow = await chartWidth();
@@ -335,7 +368,7 @@ export async function run(c) {
   );
   const textSize = () =>
     page
-      .locator("#characterisation svg.ch-chart text.ch-tick")
+      .locator("#characterisation .ch-group:not([hidden]) svg.ch-chart text.ch-tick")
       .first()
       .evaluate((t) => {
         const svg = t.ownerSVGElement;
@@ -346,7 +379,7 @@ export async function run(c) {
   const widened = await page
     .waitForFunction(
       (n) => {
-        const svg = document.querySelector("#characterisation svg.ch-chart"); // wide, and drawn again for that width
+        const svg = document.querySelector("#characterisation .ch-group:not([hidden]) svg.ch-chart"); // wide, and drawn again for that width
         return (
           svg.getBoundingClientRect().width > n + 150 &&
           Math.abs(svg.viewBox.baseVal.width - svg.getBoundingClientRect().width) < 2
@@ -372,6 +405,6 @@ export async function run(c) {
   );
   await page.locator("#dock-right").click();
 
-  Object.assign(c, { asked, requests, setting, status, problems });
+  Object.assign(c, { asked, requests, setting, status, problems, view, show });
   return true;
 }

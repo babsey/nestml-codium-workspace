@@ -3,7 +3,7 @@ import { check, pageUrl, setDoc } from "./lib.mjs";
 import { NEURON } from "./characterisation-models.mjs";
 
 export async function groups(c) {
-  const { server, page, requests, group, bodyOf, toggle, idle, started } = c;
+  const { server, page, requests, group, bodyOf, toggle, idle, started, show } = c;
   // the plot groups: one for each figure, each with the settings of that figure, each can be closed
   const labelsIn = (part) =>
     page
@@ -40,24 +40,28 @@ export async function groups(c) {
     "all the groups are open at first",
     (await groupOpen("psp")) && (await groupOpen("fi")) && (await closed()) === null,
   );
+  await show("fi");
   await page.locator("#characterisation .ch-group[data-part='fi'] > summary").click();
   check(
     "a click on the title of a group closes it: its figures and its settings are hidden",
     !(await groupOpen("fi")) &&
       !(await page.locator("#characterisation .ch-group[data-part='fi'] .ch-group-body").isVisible()) &&
       (await groupOpen("psp")) &&
-      (await page.locator("#characterisation .ch-group[data-part='psp'] .ch-group-body").isVisible()),
+      (await show("psp"),
+      await page.locator("#characterisation .ch-group[data-part='psp'] .ch-group-body").isVisible()),
   );
   check("and is remembered by name", (await closed()) === '["fi"]', await closed());
+  await show("pulse");
   await page.locator("#characterisation .ch-group[data-part='pulse'] > summary").click();
   // `toggle` comes a moment after the click: wait for what it writes before the page goes
   await page.waitForFunction(() => localStorage.getItem("nestml-codium-characterisation-closed")?.includes("pulse"));
   await page.reload();
-  await page.waitForSelector("#characterisation .ch-group");
+  await page.waitForSelector("#characterisation .ch-group:not([hidden])");
   check(
     "the closed groups stay closed after a reload, the others open",
     !(await groupOpen("fi")) && !(await groupOpen("pulse")) && (await groupOpen("psp")) && (await groupOpen("sweep")),
   );
+  await show("fi");
   await page.locator("#characterisation .ch-group[data-part='fi'] > summary").click();
   await page.locator("#characterisation .ch-group[data-part='pulse'] > summary").click();
   await page.waitForFunction(() => localStorage.getItem("nestml-codium-characterisation-closed") === null);
@@ -68,7 +72,7 @@ export async function groups(c) {
 
   // closed before the first run: those figures are not made, and are made when they are opened
   await page.goto(pageUrl(server));
-  await page.waitForSelector("#characterisation .ch-group");
+  await page.waitForSelector("#characterisation .ch-group:not([hidden])");
   await setDoc(page, NEURON + "# the sweep and the f-I curve are closed\n");
   await toggle("sweep");
   await toggle("fi");
@@ -76,20 +80,28 @@ export async function groups(c) {
   await page.locator("#characterisation .ch-run").click();
   await idle();
   check(
-    "the first run makes only the figures that are open",
-    (await requests()).join("|") === "psp,train,pulse,ramp,noise",
+    "the first run makes only the open figures of the view that is shown",
+    (await requests()).join("|") === "pulse,ramp,noise",
   );
   check(
     "the closed figures are empty",
-    (await bodyOf("sweep")) === 0 && (await bodyOf("fi")) === 0 && (await bodyOf("pulse")) > 0,
+    (await bodyOf("sweep")) === 0 &&
+      (await bodyOf("fi")) === 0 &&
+      (await bodyOf("pulse")) > 0 &&
+      (await bodyOf("psp")) === 0,
   );
   await started(() => toggle("fi"));
   check(
     "opening the f-I curve makes it, and it alone",
     (await requests()).join("|") === "fi" && (await bodyOf("fi")) > 0,
   );
+  await show("sweep"); // the synapse view makes its open figures that have no plot (the sweep is closed)
+  check("showing the synapse view makes its open figures", (await requests()).join("|") === "psp,train");
   await started(() => toggle("sweep"));
-  check("and the sweep", (await requests()).join("|") === "sweep" && (await bodyOf("sweep")) > 0);
+  check(
+    "and opening the sweep makes it alone",
+    (await requests()).join("|") === "sweep" && (await bodyOf("sweep")) > 0,
+  );
 
   check(
     "it is remembered as the open tab after a reload",

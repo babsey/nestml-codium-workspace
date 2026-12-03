@@ -35,6 +35,7 @@ Engine, HTTP API and browser editor. The root `CLAUDE.md` has the commands and w
 - The figures are drawn in `characterisation-view.ts` (train, sweep, f-I curve, the whole result), `characterisation-currents.ts` (pulse, ramp, noise) and `characterisation-parts.ts` (what they share): keep each under 400 lines, a new figure that injects a current goes in the middle one.
 - A new figure (part) touches about 25 places: the checklist is in `THINGS_TO_KNOW.md` ("The current ramp"). The section order is the group order, so UI tests that index `renderResult(...)[n]` and the e2e lists (`requests()`, `waited()`, the titles) shift; raise `ENGINE`.
 - A new e2e check that clicks or measures after a redraw must wait for the redraw (`boxOf`, `waitFor`, `settle`): two flakes (delete-folder, diagram box) were clicks on an element that a redraw had replaced.
+- The figures are in views (Synapse, Stimuli: `characterisation-views.ts`); only the shown view is made, so an e2e check on a figure calls `show(part)` first (`view(name)`), and a result is whole only after both views were shown.
 - The Run bar (`.ch-bar`) is `position: sticky; top: -8px` (the panel's padding): keep it that way, `top: 0` leaves a strip of charts above it.
 - Do not run `prettier --write` on the Markdown files: it reflows them (it broke the lists in `PLAN.md`); the format check covers code and CSS only.
 

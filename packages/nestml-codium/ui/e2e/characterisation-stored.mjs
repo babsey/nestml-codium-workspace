@@ -3,11 +3,11 @@ import { api, check, pageUrl, seedModel, setDoc } from "./lib.mjs";
 import { NEURON, SYNAPSE } from "./characterisation-models.mjs";
 
 export async function stored(c) {
-  const { server, page, asked, requests, setting, status } = c;
+  const { server, page, asked, requests, setting, status, show } = c;
   // a figure that is closed is not made, and a figure that is opened and has no plot is
   const group = (part) => `#characterisation .ch-group[data-part='${part}']`;
   const bodyOf = (part) => page.locator(`${group(part)} .ch-group-body`).evaluate((b) => b.childNodes.length);
-  const toggle = (part) => page.locator(`${group(part)} > summary`).click();
+  const toggle = async (part) => (await show(part), page.locator(`${group(part)} > summary`).click());
   const idle = () =>
     page.waitForFunction(
       () =>
@@ -55,8 +55,8 @@ export async function stored(c) {
   await page.locator("#characterisation .ch-run").click();
   await idle();
   check(
-    "Run makes the open figures only",
-    (await requests()).join("|") === "psp,pulse,ramp,noise,fi",
+    "Run makes the open figures of the view that is shown only",
+    (await requests()).join("|") === "psp",
     (await requests()).join("|"),
   );
   check(
@@ -129,6 +129,8 @@ export async function stored(c) {
   await page.waitForFunction(() => window.__charDone(), null, {
     timeout: 90_000,
   });
+  await c.view("stimuli"); // a run makes the figures of the view that is shown: the others when it is shown
+  await c.view("synapse");
   const stored = (await api(server, "/api/characterisation/stored", { code: NEURON, options: {} })).data;
   check("the run is stored on the server, for the text and the settings", stored?.verdict === "ok");
   const openModel = async (id) => {

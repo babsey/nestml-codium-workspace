@@ -56,7 +56,11 @@ let browser;
 try {
   server = await startServer();
   console.log(`server: ${server.base}   browser: ${executablePath}`);
-  browser = await chromium.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
+  browser = await chromium.launch({
+    executablePath,
+    headless: true,
+    args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
+  });
   for (const [name, scenario] of Object.entries(SCENARIOS)) {
     if (!only || only === name) await scenario({ browser, server });
   }

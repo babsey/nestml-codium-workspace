@@ -131,5 +131,7 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
     Each chart can be saved as SVG and its numbers as CSV (hover buttons). The onset current is measured (the formula
     is confirmed by two runs, else searched). Two characterisations run at once, never two of one model text. The part
     cache is keyed with the NESTML version and an engine number.
+    The tab has two views (Synapse, Stimuli); a Parameters view (the rate, the response and the onset against one
+    parameter of the model) is the next step.
     NEXT: Ornstein-Uhlenbeck or synaptic noise, burst settings, a mix of trains, a time budget for the whole run (see
     the risks in `OPEN_QUESTIONS.md`).

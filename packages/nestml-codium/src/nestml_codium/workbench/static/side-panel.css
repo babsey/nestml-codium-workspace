@@ -9,6 +9,7 @@ aside#findings-panel {
   flex: 1 1 auto;
   min-width: 0;
   overflow: auto;
+  scrollbar-gutter: stable; /* a scrollbar that comes and goes would change the width the charts are drawn for */
   padding: 8px 12px;
 }
 .tabbar {

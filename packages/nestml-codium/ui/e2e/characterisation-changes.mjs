@@ -25,7 +25,7 @@ export async function changes(c) {
     );
   await page.waitForFunction(() => {
     // the charts are drawn for the width of the panel (the dock was just changed back)
-    const svg = document.querySelector("#characterisation svg.ch-chart");
+    const svg = document.querySelector("#characterisation .ch-group:not([hidden]) svg.ch-chart");
     return svg && Math.abs(svg.viewBox.baseVal.width - svg.getBoundingClientRect().width) < 2;
   });
   let was = await bodies();
@@ -97,8 +97,8 @@ export async function changes(c) {
   await forget();
   await setting("Time step (ms)", "0.2", { settle: true });
   check(
-    "the time step is for every figure: all of them again",
-    (await waited()) === "fi|noise|psp|pulse|ramp|sweep|train",
+    "the time step is for every figure: all the open ones of the view again (the others when their view is shown)",
+    (await waited()) === "psp|sweep|train",
     await waited(),
   );
   await setting("Time step (ms)", "", { settle: true });

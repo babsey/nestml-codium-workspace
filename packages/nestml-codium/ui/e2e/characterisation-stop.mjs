@@ -6,7 +6,7 @@ export async function stop(c) {
   const { server, page, setting, status, group } = c;
   // the f-I curve takes long: the other figures are shown before it, it grows a point at a time, and Stop ends it
   await page.goto(pageUrl(server)); // nothing drawn on this page: the settings below wait for Run
-  await page.waitForSelector("#characterisation .ch-group");
+  await page.waitForSelector("#characterisation .ch-group:not([hidden])");
   await setting("Currents", "41");
   await setting("Run of each (ms)", "2000");
   await setting("Sweep rates", "11");
@@ -33,6 +33,9 @@ export async function stop(c) {
       () => false,
     );
   check("the rate sweep grows a point at a time too", sweepGrows, await status());
+  // the stimuli are the other view: choosing it while the run goes carries on with what is not made yet, and makes
+  // the figures there (the f-I curve is the long one)
+  await page.locator("#characterisation .ch-view[data-view='stimuli']").click();
   const early = await page
     .waitForFunction(
       () => {

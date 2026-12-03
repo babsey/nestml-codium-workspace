@@ -1,5 +1,6 @@
-// The plot groups of the Characterisation tab: one group for each figure (synaptic response, spike train, rate sweep, pulse
-// response, f-I curve), each a section that can be opened and closed, with the settings of that figure inside it. The groups
+// The plot groups of the Characterisation tab: one group for each figure, each a section that can be opened and closed,
+// with the settings of that figure inside it. The figures are in views (synapse behaviour, stimuli, ...): one view is
+// shown at a time, and a figure of another view is not made. The groups
 // are made once and stay (the fields of the settings keep their values and their focus while the charts are drawn again);
 // what is drawn again is the body of each group. Which groups are closed is kept in the browser (localStorage).
 
@@ -8,29 +9,45 @@ import type { SettingKey } from "./characterisation-model";
 import { el } from "./dom";
 
 export type GroupId = "psp" | "train" | "sweep" | "pulse" | "ramp" | "noise" | "fi";
+export type ViewId = "synapse" | "stimuli";
+
+/** The views, in the order of their buttons: what the neuron does with its synapses, and with injected currents. */
+export const VIEWS: { id: ViewId; title: string }[] = [
+  { id: "synapse", title: "Synapse" },
+  { id: "stimuli", title: "Stimuli" },
+];
 
 /** The groups in the order they are drawn, with the settings that belong to each. The titles are those of the figures. */
-export const GROUPS: { id: GroupId; title: string; keys: SettingKey[] }[] = [
-  { id: "psp", title: "Synaptic response", keys: ["weight"] },
+export const GROUPS: { id: GroupId; view: ViewId; title: string; keys: SettingKey[] }[] = [
+  { id: "psp", view: "synapse", title: "Synaptic response", keys: ["weight"] },
   {
     id: "train",
+    view: "synapse",
     title: "Response to a spike train",
     keys: ["train_rate", "train_weight", "train_duration", "train_kind", "train_seed"],
   },
-  { id: "sweep", title: "Output rate against input rate", keys: ["sweep_points", "sweep_max", "sweep_duration"] },
+  {
+    id: "sweep",
+    view: "synapse",
+    title: "Output rate against input rate",
+    keys: ["sweep_points", "sweep_max", "sweep_duration"],
+  },
   {
     id: "pulse",
+    view: "stimuli",
     title: "Response to pulse current injection",
     keys: ["pulse_amplitude", "pulse_start", "pulse_stop", "pulse_total"],
   },
-  { id: "ramp", title: "Response to a current ramp", keys: ["ramp_max", "ramp_duration"] },
+  { id: "ramp", view: "stimuli", title: "Response to a current ramp", keys: ["ramp_max", "ramp_duration"] },
   {
     id: "noise",
+    view: "stimuli",
     title: "Response to a noisy current",
     keys: ["noise_mean", "noise_std", "noise_duration", "noise_seed"],
   },
   {
     id: "fi",
+    view: "stimuli",
     title: "f-I curve",
     keys: ["fi_max", "fi_points", "fi_duration", "fi_fine_before", "fi_fine_after", "fi_fine_step"],
   },
@@ -67,6 +84,16 @@ export const MARKER: Record<GroupId, string> = {
 export const GENERAL_KEYS: SettingKey[] = ["step"];
 
 export const GROUPS_KEY = "nestml-codium-characterisation-closed";
+export const VIEW_KEY = "nestml-codium-characterisation-view";
+
+function readView(): ViewId {
+  try {
+    const stored = localStorage.getItem(VIEW_KEY);
+    return VIEWS.find((v) => v.id === stored)?.id ?? VIEWS[0].id;
+  } catch {
+    return VIEWS[0].id;
+  }
+}
 
 function readClosed(): Set<string> {
   try {
@@ -91,6 +118,7 @@ export class Groups {
   private readonly bodies = new Map<GroupId, HTMLElement>();
   private readonly details = new Map<GroupId, HTMLDetailsElement>();
   private opened: (id: GroupId) => void = () => {};
+  private current: ViewId = readView();
 
   /** *form* makes the settings form for the keys of a group: the panel owns the fields, the groups only hold them. */
   constructor(form: (keys: SettingKey[], group: GroupId) => HTMLElement) {
@@ -99,6 +127,7 @@ export class Groups {
       const details = el("details", "ch-group");
       details.dataset.part = group.id;
       details.open = !closed.has(group.id);
+      details.hidden = group.view !== this.current;
       this.details.set(group.id, details);
       details.addEventListener("toggle", () => {
         const now = readClosed();
@@ -116,9 +145,25 @@ export class Groups {
     }
   }
 
-  /** Whether the group is open: a figure that is closed is not made. */
+  /** Whether the group is open and in the view that is shown: a figure that is closed, or in another view, is not made. */
   isOpen(id: GroupId): boolean {
-    return this.details.get(id)?.open ?? true;
+    const details = this.details.get(id);
+    return details ? details.open && !details.hidden : true;
+  }
+
+  get view(): ViewId {
+    return this.current;
+  }
+
+  /** Show the groups of a view and hide the others (what is hidden has its plot kept, and is not made). */
+  setView(view: ViewId): void {
+    this.current = view;
+    for (const group of GROUPS) this.details.get(group.id)!.hidden = group.view !== view;
+    try {
+      localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      /* only the memory of the choice is lost */
+    }
   }
 
   /** Call *callback* with the id of a group that was just opened (by a click on its title). */
