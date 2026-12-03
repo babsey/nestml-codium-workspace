@@ -4,6 +4,7 @@
 export interface Line {
   points: [number, number][];
   cls: string; // the style: colour and width come from the style sheet
+  name?: string; // what the line is, for the CSV (the variable)
 }
 
 export interface ChartSpec {
@@ -23,6 +24,8 @@ export interface ChartSpec {
 }
 
 const NS = "http://www.w3.org/2000/svg";
+/** What each drawn chart was made from: the export reads the numbers from here, not from the drawing. */
+export const SPECS = new WeakMap<SVGSVGElement, ChartSpec>();
 const MARGIN = { left: 52, right: 10, top: 8, bottom: 34 };
 
 /** A value as short text: at most 4 significant digits, no trailing zeros, no exponent for ordinary sizes. */
@@ -162,5 +165,6 @@ export function drawChart(spec: ChartSpec): SVGSVGElement {
     spec.yLabel,
   );
   svg.append(yl);
+  SPECS.set(svg, spec);
   return svg;
 }

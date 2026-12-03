@@ -3,6 +3,7 @@
 // are made once and stay (the fields of the settings keep their values and their focus while the charts are drawn again);
 // what is drawn again is the body of each group. Which groups are closed is kept in the browser (localStorage).
 
+import { addExports } from "./characterisation-export";
 import type { SettingKey } from "./characterisation-model";
 import { el } from "./dom";
 
@@ -123,7 +124,9 @@ export class Groups {
     GROUPS.forEach((group, i) => {
       const section = plotted && !plotted.has(group.id) ? undefined : sections[i];
       section?.querySelector(":scope > h3")?.remove(); // the title is the summary of the group
-      this.bodies.get(group.id)!.replaceChildren(...Array.from(section?.childNodes ?? []));
+      const body = this.bodies.get(group.id)!;
+      body.replaceChildren(...Array.from(section?.childNodes ?? []));
+      addExports(body, group.id);
     });
   }
 

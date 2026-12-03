@@ -227,3 +227,32 @@
 .ch-intro[hidden] {
   display: none;
 }
+.ch-chart-wrap {
+  position: relative;
+}
+.ch-export {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+.ch-chart-wrap:hover .ch-export,
+.ch-export:focus-within {
+  opacity: 1;
+}
+.ch-export-btn {
+  font-size: 10px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+}
+.ch-export-btn:hover {
+  color: var(--fg, inherit);
+  border-color: var(--accent);
+}

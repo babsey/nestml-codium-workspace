@@ -474,6 +474,12 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   part in memory has no version: the interpreter is the same for the life of the server. A test that builds a runner
   with a fake interpreter and files must pass `nestml=VERSION` (`tests/characterise_support.py`), or the runner cannot
   find what was kept.
+- **Charts can be saved** (`characterisation-export.ts`): `Groups.show` puts each chart in a `.ch-chart-wrap` with an SVG and
+  a CSV button (shown on hover or focus; a clicked button keeps the bar shown until it loses focus). The SVG is the drawn
+  chart with the computed style copied into each element (a file has no style sheet) and a background in the theme's
+  `--bg`, so it looks as on the screen, in the theme that is on. The CSV is made from the `ChartSpec` that drew the chart
+  (`SPECS`, a `WeakMap`), not from the drawing: `series,x,y` with a row per point and per spike mark. Files are
+  `characterisation-<part>-<n>.svg|csv`. A new kind of chart needs `name` on its lines for a readable CSV.
 - **The Run bar is sticky** (`.ch-bar` in `characterisation.css`): it stays at the top of the panel while the charts
   scroll. `top: -8px` because the panel body has 8 px of padding above the tab; with `top: 0` a strip of charts shows
   above the bar. Its background is `--bg`, so it works in both themes. Checked in e2e (bar top equals body top after a

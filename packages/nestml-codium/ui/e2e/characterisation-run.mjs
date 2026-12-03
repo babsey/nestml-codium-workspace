@@ -1,4 +1,5 @@
 // the first run: the tab opens, Run draws the figures, what each figure shows, the width of the panel.
+import { readFileSync } from "node:fs";
 import { check, pageUrl, setDoc, trackProblems } from "./lib.mjs";
 import { NEURON } from "./characterisation-models.mjs";
 
@@ -100,6 +101,53 @@ export async function run(c) {
         .locator("#characterisation .ch-group[data-part='psp'] .ch-group-body line.ch-moment.arrival")
         .count()) === 1,
   );
+  // a chart can be saved: as an SVG that looks as it does on the screen, and as the numbers
+  const pspChart = "#characterisation .ch-group[data-part='psp'] .ch-group-body .ch-chart-wrap";
+  const saved = async (label) => {
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.locator(`${pspChart} .ch-export-btn`, { hasText: label }).first().click(),
+    ]);
+    return [download.suggestedFilename(), readFileSync(await download.path(), "utf8")];
+  };
+  const [svgName, svgText] = await saved("SVG");
+  check(
+    "a chart is saved as an SVG file with its style in it",
+    svgName === "characterisation-psp-1.svg" &&
+      svgText.startsWith("<svg") &&
+      svgText.includes('xmlns="http://www.w3.org/2000/svg"') &&
+      /<path[^>]*class="ch-line main"[^>]*style="[^"]*stroke:\s*rgb/.test(svgText),
+    `${svgName} ${svgText.slice(0, 60)}`,
+  );
+  const [csvName, csvText] = await saved("CSV");
+  const csvRows = csvText.trim().split("\n");
+  check(
+    "and as CSV: the axes as header, a row for each point",
+    csvName === "characterisation-psp-1.csv" &&
+      csvRows[0] === "series,t (ms),V_m (mV)" &&
+      csvRows.length > 50 &&
+      csvRows[1].split(",").length === 3,
+    `${csvName} ${csvRows.slice(0, 2).join(" | ")} (${csvRows.length} rows)`,
+  );
+  const opacity = () =>
+    page
+      .locator(`${pspChart} .ch-export`)
+      .first()
+      .evaluate((e) => getComputedStyle(e).opacity);
+  await page.evaluate(() => document.activeElement?.blur()); // a clicked button keeps the bar shown (focus)
+  await page.mouse.move(2, 2);
+  await page.waitForFunction(
+    (sel) => getComputedStyle(document.querySelector(`${sel} .ch-export`)).opacity === "0",
+    pspChart,
+  );
+  const hidden = await opacity();
+  await page.locator(`${pspChart} svg`).first().hover();
+  await page.waitForFunction(
+    (sel) => getComputedStyle(document.querySelector(`${sel} .ch-export`)).opacity === "1",
+    pspChart,
+  );
+  check("the buttons are shown only when the chart is hovered", hidden === "0" && (await opacity()) === "1");
+  await page.mouse.move(2, 2);
   const trainSection = "#characterisation .ch-group[data-part='train'] .ch-group-body";
   const trainNote = await page.locator(`${trainSection} .ch-note`).first().innerText();
   check(

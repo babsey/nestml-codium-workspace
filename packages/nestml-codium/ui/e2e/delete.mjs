@@ -61,7 +61,8 @@ export async function deleting({ browser, server }) {
 
   // -- a folder ----------------------------------------------------------------------------------
   await folder("db").click();
-  await bin("Delete the model db with all its versions").click({ force: true });
+  // the list may be drawn again after the click on the folder: click the button itself, not where it was
+  await bin("Delete the model db with all its versions").dispatchEvent("click");
   await page.waitForFunction(() => !document.querySelector('#models button.label[data-id="db"]'));
   check("deleting a folder removes the model", !(await versionsOf("db")).length);
   check("the model on the screen stays", (await folder("da").count()) === 1);

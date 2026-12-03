@@ -46,6 +46,7 @@ function traceCharts(
           {
             points: trace.t.map((t, k) => [t, trace.series[name][k]] as [number, number]),
             cls: main ? "main" : "other",
+            name,
           },
         ],
         hlines:
@@ -147,7 +148,7 @@ export function renderRateSweep(r: Characterisation, width = DEFAULT_WIDTH, stop
         height: tall(130, width),
         xLabel: "input rate (Hz)",
         yLabel: "output rate (Hz)",
-        lines: [{ points: made(run.rates, run.outputs), cls: "main" }],
+        lines: [{ points: made(run.rates, run.outputs), cls: "main", name: "output rate" }],
         dots: true,
         vlines: train ? [{ x: train.rate, cls: "arrival" }] : [], // the rate of the spike train above
         xDomain: [run.rates[0] ?? 0, top],
@@ -198,7 +199,7 @@ export function renderPulse(
       height: tall(80, width),
       xLabel: "t (ms)",
       yLabel: withUnit(r.current.name, unit),
-      lines: [{ points: steps, cls: "current" }],
+      lines: [{ points: steps, cls: "current", name: "current" }],
       xDomain: [0, end],
     }),
   );
@@ -235,7 +236,7 @@ export function renderFiCurve(r: Characterisation, width = DEFAULT_WIDTH, stoppe
       height: tall(150, width),
       xLabel: withUnit("current", r.current.unit),
       yLabel: "rate (Hz)",
-      lines: [{ points: made(fi.currents, fi.rates), cls: "main" }],
+      lines: [{ points: made(fi.currents, fi.rates), cls: "main", name: "rate" }],
       dots: true,
       xDomain: [fi.currents[0] ?? 0, fi.currents[fi.currents.length - 1] ?? 1], // the whole axis from the start
       yDomain: [0, Math.max(1, ...known(fi.rates)) * 1.08],
@@ -262,7 +263,7 @@ export function renderFiCurve(r: Characterisation, width = DEFAULT_WIDTH, stoppe
         height: tall(130, width),
         xLabel: withUnit("current", unit),
         yLabel: "rate (Hz)",
-        lines: [{ points: made(fine.currents, fine.rates), cls: "main" }],
+        lines: [{ points: made(fine.currents, fine.rates), cls: "main", name: "rate" }],
         dots: true,
         vlines: fine.onset === null ? [] : [{ x: fine.onset, cls: "arrival" }],
         xDomain: [first, last], // the axis runs from the smallest to the largest current
