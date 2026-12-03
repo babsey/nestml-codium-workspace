@@ -124,7 +124,7 @@ node, level, code, position, message)` in every NESTML we tried (8.2 to 9.0.1). 
 - The CLI prints the full link on start. When running it detached, set `PYTHONUNBUFFERED=1` or the link
   stays in the buffer.
 
-- `POST /api/characterisation` `{code, options}`: the three figures of the NESTML model pages for the model text
+- `POST /api/characterisation` `{code, options}`: the figures of the characterisation tab (the NESTML model pages and more) for the model text
   (synaptic response, response to a current pulse, f-I curve). Slow (generates code, then simulates): own process per
   call (`model/characterise/`), two at a time (one for each model text), timeout 150 s, cached by code and options. `options` is checked and limited
   (`options.py`, a 400 for a bad one). `POST /api/characterisation/stream` is the same run as a stream of events (see "The parts come one at a time"); `POST /api/characterisation/stored` (same body) only looks for a result that an

@@ -115,9 +115,10 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
     equations, state, parameters, update, handlers, output) in fixed columns, with Split on a box per variable and
     equation in code style, layered with dagre; ports (in on the left, out on the right), hover highlights the arrows,
     Details and Left-right toggles, Copy Mermaid, drag, zoom, click to the line. `pnpm e2e diagram`.
-14. Characterisation tab (right panel): DONE. The three figures of the NESTML model pages for the model on the screen
-    (synaptic response, response to a Poisson spike train at a rate, output rate against input rate, response to a current pulse, f-I curve with a fine
-    segment of 10 currents below and 10 above the rheobase, 1 pA apart, shown as a zoom), from the code of
+14. Characterisation tab (right panel): DONE. The figures of the NESTML model pages and some more, for the model on the
+    screen: synaptic response, response to a spike train (Poisson, regular or bursting), output rate against input rate,
+    response to a current pulse, to a current ramp and to a noisy current, and the f-I curve with a fine segment of 10
+    currents below and 10 above the onset, 1 pA apart, shown as a zoom. From the code of
     NESTML's Python target, no NEST: `model/characterise/` (options, experiments, worker, runner, store), `POST
     /api/characterisation` and `/api/characterisation/stored`, `ui/src/characterisation-*.ts`, `pytest
     tests/test_characterise_*.py`, `pnpm e2e characterisation`. Finished runs are files in `<workspace>/.characterisation/`,
@@ -127,5 +128,8 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
     A variable picker chooses the state variables of the trace charts. Each figure is a group that can be closed, with its own settings; a change of a setting makes only that figure (and what depends on it) again, from parts that are kept one by one.
     A figure that is closed is not made; an opened figure with no plot is. The Run bar stays at the top of the panel
     while the charts scroll.
-    Each chart can be saved as SVG and its numbers as CSV (hover buttons). The onset current is measured (confirmed against the formula, else searched). A current ramp is a figure of its own. A regular spike train is a choice of the train figure. Two characterisations run at once (one for each model text). The train can be bursting, and a noisy current is a figure of its own. NEXT: Ornstein-Uhlenbeck or synaptic noise, burst settings, a mix of trains. Not yet done: a pool of workers for the slow
-    Hodgkin-Huxley family, and a run time budget per figure (see the risks in `OPEN_QUESTIONS.md`).
+    Each chart can be saved as SVG and its numbers as CSV (hover buttons). The onset current is measured (the formula
+    is confirmed by two runs, else searched). Two characterisations run at once, never two of one model text. The part
+    cache is keyed with the NESTML version and an engine number.
+    NEXT: Ornstein-Uhlenbeck or synaptic noise, burst settings, a mix of trains, a time budget for the whole run (see
+    the risks in `OPEN_QUESTIONS.md`).
