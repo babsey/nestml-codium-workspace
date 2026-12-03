@@ -59,6 +59,7 @@ export const SETTINGS: { key: SettingKey; label: string; unit: string; auto: boo
   { key: "train_rate", label: "Train rate", unit: "Hz", auto: false, step: "any" },
   { key: "train_weight", label: "Train weight", unit: "", auto: true, step: "any" },
   { key: "train_duration", label: "Train run", unit: "ms", auto: false, step: "any" },
+  { key: "train_kind", label: "Train kind (0 Poisson, 1 regular)", unit: "", auto: false, step: "1" },
   { key: "train_seed", label: "Train seed", unit: "", auto: false, step: "1" },
   { key: "sweep_points", label: "Sweep rates", unit: "", auto: false, step: "1" },
   { key: "sweep_max", label: "Sweep top rate", unit: "Hz", auto: true, step: "any" },

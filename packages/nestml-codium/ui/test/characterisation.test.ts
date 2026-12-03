@@ -323,6 +323,16 @@ describe("an inhibitory port", () => {
   });
 });
 
+describe("a regular train", () => {
+  it("says it is regular, without a seed, and a result without a kind is a Poisson train", () => {
+    const regular = { ...RESULT.train![0], kind: "regular" as const };
+    const [, train] = renderResult({ ...RESULT, train: [regular] });
+    expect(train.querySelector(".ch-note")?.textContent).toMatch(/^Regular train: \d+ spikes in/);
+    const [, poisson] = renderResult(RESULT);
+    expect(poisson.querySelector(".ch-note")?.textContent).toMatch(/^Poisson train \(seed \d+\)/);
+  });
+});
+
 describe("the ramp section", () => {
   it("tells the top, the length and where the first spike came, with the traces and the current rising", () => {
     const s = renderRamp(RESULT, 460);

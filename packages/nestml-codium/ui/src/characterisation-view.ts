@@ -99,7 +99,7 @@ export function renderSpikeTrain(
       el(
         "p",
         "ch-note",
-        `Poisson train (seed ${run.seed}): ${run.inputs.length} spikes in (marks at the bottom), ` +
+        `${run.kind === "regular" ? "Regular train" : `Poisson train (seed ${run.seed})`}: ${run.inputs.length} spikes in (marks at the bottom), ` +
           `${run.spikes.length} out (red marks), ${formatTick(out)} Hz.`,
       ),
     );

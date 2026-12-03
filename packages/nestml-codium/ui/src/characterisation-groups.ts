@@ -15,7 +15,7 @@ export const GROUPS: { id: GroupId; title: string; keys: SettingKey[] }[] = [
   {
     id: "train",
     title: "Response to a spike train",
-    keys: ["train_rate", "train_weight", "train_duration", "train_seed"],
+    keys: ["train_rate", "train_weight", "train_duration", "train_kind", "train_seed"],
   },
   { id: "sweep", title: "Output rate against input rate", keys: ["sweep_points", "sweep_max", "sweep_duration"] },
   {

@@ -33,6 +33,16 @@ def poisson_times(rate: float, duration: float, seed: int) -> list[float]:
     return times
 
 
+def regular_times(rate: float, duration: float) -> list[float]:
+    """Spike times (ms) of a regular train of *rate* Hz over *duration* ms: one every 1000 / rate ms, the first half an
+    interval in (not at 0, where the run has not settled)."""
+    if rate <= 0:
+        return []
+    interval = 1000.0 / rate
+    count = min(int(max(0.0, duration - interval / 2) // interval) + 1, MAX_SPIKES)
+    return [round(interval / 2 + k * interval, 3) for k in range(count) if interval / 2 + k * interval < duration]
+
+
 def unit_area(model: Model, step: float, variable: str, port: str) -> float:
     """The area (unit of the variable times ms) between the response to one spike of weight 1 and where it started."""
     probe = simulate(model, step, PROBE_MS, spikes=[(10.0, 1.0, port)], record=[variable])
@@ -77,14 +87,16 @@ def port_drives(model: Model, opts: dict, primary: str, ports: list[str], thresh
 
 
 def train_runs(model: Model, opts: dict, names: list[str], drives: list[dict]) -> list[dict]:
-    """One run for each spike port: a Poisson train at ``train_rate`` Hz for ``train_duration`` ms."""
+    """One run for each spike port: a train at ``train_rate`` Hz for ``train_duration`` ms, Poisson (with a seed of its
+    own for each port) or, with ``train_kind`` 1, regular."""
     step = float(opts["step"])
     rate = float(opts["train_rate"])
     duration = float(opts["train_duration"])
     out = []
     for i, drive in enumerate(drives):
         seed = int(opts["train_seed"]) + i  # the ports get trains of their own
-        times = poisson_times(rate, duration, seed)
+        regular = int(opts["train_kind"]) == 1
+        times = regular_times(rate, duration) if regular else poisson_times(rate, duration, seed)
         spikes = [(t, float(drive["weight"]), drive["port"]) for t in times]
         trace = simulate(model, step, duration, spikes=spikes, record=names)
         out.append(
@@ -93,6 +105,7 @@ def train_runs(model: Model, opts: dict, names: list[str], drives: list[dict]) -
                 "effect": drive["effect"],
                 "rate": rate,
                 "weight": drive["weight"],
+                "kind": "regular" if regular else "poisson",
                 "seed": seed,
                 "inputs": times,
                 "t": trace.t,

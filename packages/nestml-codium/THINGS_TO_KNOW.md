@@ -415,6 +415,10 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   (`how: "measured"`). None when no current fires it or it fires with none: the plan of the f-I curve then has `no_onset: true`, no `fine`,
   and the tab says so (the old note "not known" is gone). It depends on the step only, so no part key changed; the engine number
   in the keys of the files (`ENGINE` in `version.py`) went up, so results made with the formula are not served.
+- **A regular train** (`train_kind` 1, `train.regular_times`): a spike every `1000 / train_rate` ms, the first half an interval in; the seed
+  is ignored; the result says `kind: "regular"|"poisson"` and the section "Regular train: ..." (a result without `kind` is Poisson).
+  The setting is a number (0 or 1, like the seed): settings are numeric fields. It is in the `train` part only: **the rate sweep stays
+  Poisson**, and it does not depend on the kind (its weight does not either).
 - **The current ramp** (part `ramp`, `experiments.ramp_response`, `renderRamp`): a current that rises in a straight line from 0 to
   `ramp_max` (default 2x the onset, the group's "Ramp top current") in `ramp_duration` ms (500). The result is a trace like the pulse's with
   `maximum`, `duration` and `first_spike_at` (the current at the time of the first spike, None when it did not fire: a slow rise finds the onset

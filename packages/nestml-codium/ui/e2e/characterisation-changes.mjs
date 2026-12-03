@@ -126,6 +126,12 @@ export async function changes(c) {
   );
   await setting("Ramp top current (pA)", "", { settle: true });
 
+  // the train can be regular
+  await setting("Train kind (0 Poisson, 1 regular)", "1", { settle: true });
+  const trainNote = await page.locator("#characterisation .ch-group[data-part='train'] .ch-note").first().innerText();
+  check("a regular train says so, and has no seed", /^Regular train: \d+ spikes in/.test(trainNote), trainNote);
+  await setting("Train kind (0 Poisson, 1 regular)", "", { settle: true });
+
   // the bar with Run and the status stays at the top while the charts scroll
   const barTop = () =>
     page.evaluate(() => {

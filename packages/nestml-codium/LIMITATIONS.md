@@ -194,8 +194,9 @@ Things that do not work, or work only partly, as of the first version. Each is v
   Hodgkin-Huxley family).
 - **The ramp is one straight rise from 0** to a top current over one length: no steps, no down-ramp, no holding current before it. The first-spike
   current it reports is a little above the onset (the membrane lags the rising current), so the onset of the f-I curve is the better number.
-- **One kind of spike train: Poisson**, the same rate and weight on every spike port (an inhibitory port with the same
-  weight is the mirror image). No regular or bursting trains, no mix of an excitatory and an inhibitory train at once. The
+- **The rate sweep is Poisson only**; the train figure can be Poisson or regular (the same rate and weight on every spike port).
+- **Two kinds of spike train: Poisson and regular**, the same rate and weight on every spike port (an inhibitory port with the same
+  weight is the mirror image). No bursting trains, no mix of an excitatory and an inhibitory train at once. The
   rate sweep (output rate against input rate) keeps the weight of the train and changes only the rate, one run of 1 s for
   each rate: its curve is noisy (the spike count of one run) and a sweep of 11 rates on two ports is 22 runs (about
   22 x 0.1 s for a simple neuron, more for the Hodgkin-Huxley family; it comes before the f-I curve). The automatic weight is a first-order estimate for a linear

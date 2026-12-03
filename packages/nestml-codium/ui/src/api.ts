@@ -53,6 +53,7 @@ export interface CharOptions {
   train_rate: number;
   train_weight: number | null;
   train_duration: number;
+  train_kind: number;
   train_seed: number;
   sweep_points: number;
   sweep_max: number | null;
@@ -83,6 +84,7 @@ export interface Characterisation {
     effect: "excitatory" | "inhibitory"; // one spike raises or lowers the membrane potential
     rate: number;
     weight: number;
+    kind?: "poisson" | "regular"; // missing: a result made before the kind was a setting (Poisson)
     seed: number;
     inputs: number[];
   })[];

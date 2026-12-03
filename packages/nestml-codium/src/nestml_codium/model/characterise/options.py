@@ -22,6 +22,7 @@ DEFAULTS: dict[str, float | int | None] = {
     "train_rate": 200.0,  # Hz, the rate of the Poisson spike train on each spike port
     "train_weight": None,  # the weight of its spikes; None: so that the neuron is driven to about 0.9 of its threshold
     "train_duration": 500.0,  # ms
+    "train_kind": 0,  # 0: a Poisson train, 1: a regular one (a spike every 1000 / train_rate ms)
     "train_seed": 1,  # the same seed gives the same train
     "sweep_points": 11,  # input rates of the sweep, from 0 to sweep_max
     "sweep_max": None,  # Hz, the largest input rate; None: twice the rate of the spike train
@@ -46,12 +47,13 @@ LIMITS: dict[str, tuple[float, float]] = {
     "train_rate": (0.1, 1e5),
     "train_weight": (-1e6, 1e6),
     "train_duration": (50.0, 2000.0),
+    "train_kind": (0, 1),
     "train_seed": (0, 1_000_000),
     "sweep_points": (2, 41),
     "sweep_max": (0.1, 1e5),
     "sweep_duration": (100.0, 5000.0),
 }
-INTEGERS = {"fi_points", "fi_fine_before", "fi_fine_after", "train_seed", "sweep_points"}
+INTEGERS = {"fi_points", "fi_fine_before", "fi_fine_after", "train_seed", "train_kind", "sweep_points"}
 OPTIONAL = {
     "weight",
     "pulse_amplitude",
@@ -95,7 +97,7 @@ PARTS = ["psp", "train", "sweep", "pulse", "ramp", "fi"]
 PART_KEYS: dict[str, list[str]] = {
     "meta": ["step"],  # the facts about the model: variables, ports, the current input
     "psp": ["step", "weight"],
-    "train": ["step", "train_rate", "train_weight", "train_duration", "train_seed"],
+    "train": ["step", "train_rate", "train_weight", "train_duration", "train_kind", "train_seed"],
     # the sweep takes the weights (and the default top rate) of the trains, and their seeds
     "sweep": ["step", "train_rate", "train_weight", "train_seed", "sweep_points", "sweep_max", "sweep_duration"],
     "pulse": ["step", "pulse_amplitude", "pulse_start", "pulse_stop", "pulse_total"],
