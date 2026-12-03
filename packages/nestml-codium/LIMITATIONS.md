@@ -195,6 +195,9 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **The noise is Gaussian white noise held for 2 ms at a time** (not a coloured or a synaptic one), added to the current only: no noise in a
   parameter or in the membrane, and the noise of one run is one seed. Its defaults (mean 0.8 and standard deviation 0.3 times the onset)
   are for a leaky neuron: a neuron with a slow membrane needs a larger one to fire.
+- **The time estimate before Run is a guess**: it counts simulated time and divides by the speed of the last run (a slow default before any run); a model with
+  many state variables or an adapting neuron can be several times slower per step than the one that showed the speed, and the search for the onset is
+  counted as 15 runs. It says so ("a guess") until a run has shown the speed.
 - **A long figure has a time limit** (30 s, a setting, 5 to 600 s): the rate sweep, the f-I curve and the parameter screen stop between two
   points when it is used up and show the points they have. The limit is not checked inside a run (one point, up to 2 s for the curve, longer
   for a big model), and the stopped figure is not kept: the next Run makes the whole figure again. The whole run still stops at 150 s.

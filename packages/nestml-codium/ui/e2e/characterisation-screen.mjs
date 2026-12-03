@@ -8,7 +8,13 @@ export async function screen(c) {
   const dots = () => page.locator(`${part} .ch-group-body circle.ch-dot`).count();
   const settled = () => page.waitForFunction(() => window.__charDone(), null, { timeout: 90_000 });
   requests(); // forget what came before
+  const estimate = () => page.locator("#characterisation .ch-estimate").innerText();
   await view("parameters");
+  check(
+    "the panel says how long the figures that are open take, from the speed of the runs it has seen",
+    /^Estimated (under 1 s|about \d+ s)$/.test(await estimate()),
+    await estimate(),
+  );
   const titles = await page
     .locator("#characterisation .ch-group:not([hidden]) > summary.ch-group-title")
     .allTextContents();

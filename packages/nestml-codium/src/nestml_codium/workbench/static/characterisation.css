@@ -229,6 +229,17 @@
   fill: color-mix(in srgb, var(--accent) 100%, var(--bg));
   background: color-mix(in srgb, var(--accent) 100%, var(--bg));
 }
+.ch-estimate {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ch-estimate.ch-long {
+  color: var(--err);
+}
+.ch-estimate:empty {
+  display: none;
+}
 .ch-legend {
   display: flex;
   flex-wrap: wrap;

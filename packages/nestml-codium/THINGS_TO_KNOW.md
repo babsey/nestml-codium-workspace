@@ -517,6 +517,12 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   (`.ch-legend`); an empty second field is one parameter. The cost is the product (9 x 4 runs by default, and a search for each in the
   onset measure), so the time limit matters here: a stopped grid keeps the rows it began (`values2` is cut to them) and `incomplete.of`
   counts points. No `ENGINE` bump: the keys of the part include the new settings, so old files are not matched.
+- **The estimate before Run** (`characterisation-estimate.ts`, `.ch-estimate` under the view buttons): the simulated milliseconds of the
+  figures that are open (`workMs`: per spike port, the onset search of 15 runs of 300 ms once for the figures with a current, the curve with
+  its fine part, the product of the two parameters in the screen) over the step, over a speed in steps a second. The speed is a slow guess
+  (100 000; a simple neuron does about 300 000) until a run has shown it (`learn` from `duration_s`, not for a run served from files, which
+  counts the cached figures as work and so reads a little slow). It is redrawn when a setting is committed, a view is chosen, a figure is
+  opened and a run ends; it turns red and says so when it passes the 150 s of the whole run. The defaults in the file mirror `options.py`.
 - **The time limit of a figure** (`budget.py`, setting `part_budget`, 30 s, "Time limit of a figure" under Run): the rate sweep, the f-I
   curve and the parameter screen check a `Budget` between their points; when it is used up the figure ends with the points it has and a
   `limit` event (`part`, `after_s`, `done`, `of`) says so, and the figures after it are still made. The checks are between points, never

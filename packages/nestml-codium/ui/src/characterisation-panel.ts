@@ -6,6 +6,7 @@ import type { CharEvent, CharOptions, Characterisation } from "./api";
 import { applyEvent, emptyResult, fiProgress, readSettings, SETTINGS, sweepProgress } from "./characterisation-model";
 import { ALL_PARTS, GENERAL_KEYS, GROUP_PARTS, GROUPS, Groups, MARKER, type GroupId } from "./characterisation-groups";
 import { fillPlaceholders, makeField, type Field } from "./characterisation-form";
+import { Estimate, workMs } from "./characterisation-estimate";
 import { viewBar } from "./characterisation-views";
 import { VariablePicker } from "./characterisation-variables";
 import { DEFAULT_WIDTH, renderResult } from "./characterisation-view";
@@ -31,6 +32,8 @@ export class CharacterisationPanel {
   private readonly run = el("button", "ch-run", "Run");
   private readonly body = el("div", "ch-body");
   private readonly fields = new Map<string, Field>();
+  private readonly guess = el("p", "ch-estimate"); // how long the figures that are open will take
+  private readonly estimator = new Estimate();
   private readonly intro = this.makeIntro();
   private readonly problem = el("div", "ch-problem-slot");
   private readonly notes = el("div", "ch-notes");
@@ -66,6 +69,7 @@ export class CharacterisationPanel {
     root.replaceChildren(
       bar,
       viewBar(this.groups, () => void this.viewChanged()),
+      this.guess,
       settings,
       this.picker.element,
       this.body,
@@ -80,6 +84,7 @@ export class CharacterisationPanel {
 
   /** Another view was chosen: the open figures in it that have no plot are made (the others show their plot). */
   private async viewChanged(): Promise<void> {
+    this.refreshEstimate();
     if (!this.active || !this.shown) return;
     const wanted = this.openParts().filter((p) => !this.fresh.has(p));
     if (!wanted.length) return;
@@ -182,9 +187,10 @@ export class CharacterisationPanel {
     this.shown = result;
     this.arrived = null;
     this.draw();
+    this.refreshEstimate();
     this.summaryText = note ? this.summary({ ...result, cached: false }) + note : this.summary(result);
     this.status.textContent = this.summaryText;
-    this.fillPlaceholders(result);
+    fillPlaceholders(this.fields, result);
   }
 
   /** Stop the run that is going: the server stops the worker when the request is given up. */
@@ -250,6 +256,7 @@ export class CharacterisationPanel {
   private commit(input: Field, group: GroupId | "general"): void {
     if (input.value === (input.dataset.committed ?? "")) return; // Enter and the change that follows it: once
     input.dataset.committed = input.value;
+    this.refreshEstimate();
     void this.changed(group);
   }
 
@@ -269,8 +276,18 @@ export class CharacterisationPanel {
     else this.draw(); // all closed: they are made when they are opened
   }
 
+  /** What the estimate says for the settings in the fields and the figures that are open. */
+  private refreshEstimate(): void {
+    const { options, error } = this.settings();
+    if (error) return;
+    const { text, long } = this.estimator.text(options, this.openParts(), this.shown);
+    this.guess.textContent = text;
+    this.guess.classList.toggle("ch-long", long);
+  }
+
   /** A group was opened: when it has no plot (it was closed when the others were made, or its settings changed) make it. */
   private async opened(id: GroupId): Promise<void> {
+    this.refreshEstimate();
     if (!this.active || !this.shown || this.fresh.has(id)) return;
     const rest = this.running ? this.unfinished() : [];
     if (this.running) this.abort("");
@@ -356,6 +373,14 @@ export class CharacterisationPanel {
       this.running = null;
       this.setRunning(false);
       this.show(partial, code, model, wanted);
+      const spent = partial.duration_s;
+      if (!partial.cached && spent)
+        this.estimator.learn(
+          workMs(options, wanted, partial.spike_ports?.length, partial.current != null),
+          partial.options?.step ?? 0.1,
+          spent,
+        );
+      this.refreshEstimate();
       this.markStale();
     } catch (e) {
       if (mine !== this.token || stop.signal.aborted) return;
@@ -369,10 +394,5 @@ export class CharacterisationPanel {
   private summary(r: Characterisation): string {
     if (r.verdict !== "ok") return "";
     return `${r.model ?? "model"}: ${r.duration_s} s${r.cached ? " (from the cache)" : ""}`;
-  }
-
-  /** What "auto" came to, shown in the empty fields. */
-  private fillPlaceholders(r: Characterisation): void {
-    fillPlaceholders(this.fields, r);
   }
 }
