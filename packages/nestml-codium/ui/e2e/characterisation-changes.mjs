@@ -98,7 +98,7 @@ export async function changes(c) {
   await setting("Time step (ms)", "0.2", { settle: true });
   check(
     "the time step is for every figure: all of them again",
-    (await waited()) === "fi|psp|pulse|ramp|sweep|train",
+    (await waited()) === "fi|noise|psp|pulse|ramp|sweep|train",
     await waited(),
   );
   await setting("Time step (ms)", "", { settle: true });
@@ -126,11 +126,26 @@ export async function changes(c) {
   );
   await setting("Ramp top current (pA)", "", { settle: true });
 
-  // the train can be regular
-  await setting("Train kind (0 Poisson, 1 regular)", "1", { settle: true });
+  // the noise is a figure of its own
+  await forget();
+  await setting("Noise std (pA)", "200", { settle: true });
+  check("changing the noise makes the noise again and no other figure", (await waited()) === "noise", await waited());
+  const noiseNote = await page.locator("#characterisation .ch-group[data-part='noise'] .ch-note").first().innerText();
+  check(
+    "the noise says its size and the rate it made",
+    /with Gaussian noise of 200 pA .*: \d+ spikes, [\d.]+ Hz\./.test(noiseNote),
+    noiseNote,
+  );
+  await setting("Noise std (pA)", "", { settle: true });
+
+  // the train can be regular, or bursting
+  await setting("Train kind (0 Poisson, 1 regular, 2 bursting)", "1", { settle: true });
   const trainNote = await page.locator("#characterisation .ch-group[data-part='train'] .ch-note").first().innerText();
   check("a regular train says so, and has no seed", /^Regular train: \d+ spikes in/.test(trainNote), trainNote);
-  await setting("Train kind (0 Poisson, 1 regular)", "", { settle: true });
+  await setting("Train kind (0 Poisson, 1 regular, 2 bursting)", "2", { settle: true });
+  const burstNote = await page.locator("#characterisation .ch-group[data-part='train'] .ch-note").first().innerText();
+  check("a bursting train says so", /^Bursting train \(bursts of 5 spikes\): \d+ spikes in/.test(burstNote), burstNote);
+  await setting("Train kind (0 Poisson, 1 regular, 2 bursting)", "", { settle: true });
 
   // the bar with Run and the status stays at the top while the charts scroll
   const barTop = () =>

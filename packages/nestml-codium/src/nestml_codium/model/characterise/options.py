@@ -13,6 +13,10 @@ DEFAULTS: dict[str, float | int | None] = {
     "pulse_total": 250.0,  # ms, the length of the run of the pulse experiment
     "ramp_max": None,  # the largest current of the ramp; None: twice the current at which the neuron starts to fire
     "ramp_duration": 500.0,  # ms, the current rises in a straight line from 0 to ramp_max in this time
+    "noise_mean": None,  # the mean of the noisy current; None: 0.8 times the current at which the neuron starts to fire
+    "noise_std": None,  # its standard deviation; None: 0.3 times that current
+    "noise_duration": 500.0,  # ms
+    "noise_seed": 1,  # the same seed gives the same noise
     "fi_max": None,  # the largest current of the f-I curve; None: twice the current at which the neuron starts to fire
     "fi_points": 21,  # currents of the curve, from 0 to fi_max
     "fi_duration": 500.0,  # ms of each run of the curve
@@ -22,7 +26,7 @@ DEFAULTS: dict[str, float | int | None] = {
     "train_rate": 200.0,  # Hz, the rate of the Poisson spike train on each spike port
     "train_weight": None,  # the weight of its spikes; None: so that the neuron is driven to about 0.9 of its threshold
     "train_duration": 500.0,  # ms
-    "train_kind": 0,  # 0: a Poisson train, 1: a regular one (a spike every 1000 / train_rate ms)
+    "train_kind": 0,  # 0: a Poisson train, 1: a regular one (a spike every 1000 / train_rate ms), 2: a bursting one
     "train_seed": 1,  # the same seed gives the same train
     "sweep_points": 11,  # input rates of the sweep, from 0 to sweep_max
     "sweep_max": None,  # Hz, the largest input rate; None: twice the rate of the spike train
@@ -38,6 +42,10 @@ LIMITS: dict[str, tuple[float, float]] = {
     "pulse_total": (10.0, 2000.0),
     "ramp_max": (-1e6, 1e6),
     "ramp_duration": (50.0, 5000.0),
+    "noise_mean": (-1e6, 1e6),
+    "noise_std": (0.0, 1e6),
+    "noise_duration": (50.0, 5000.0),
+    "noise_seed": (0, 1_000_000),
     "fi_max": (0.0, 1e6),
     "fi_points": (2, 41),
     "fi_duration": (50.0, 2000.0),
@@ -47,17 +55,19 @@ LIMITS: dict[str, tuple[float, float]] = {
     "train_rate": (0.1, 1e5),
     "train_weight": (-1e6, 1e6),
     "train_duration": (50.0, 2000.0),
-    "train_kind": (0, 1),
+    "train_kind": (0, 2),
     "train_seed": (0, 1_000_000),
     "sweep_points": (2, 41),
     "sweep_max": (0.1, 1e5),
     "sweep_duration": (100.0, 5000.0),
 }
-INTEGERS = {"fi_points", "fi_fine_before", "fi_fine_after", "train_seed", "train_kind", "sweep_points"}
+INTEGERS = {"fi_points", "fi_fine_before", "fi_fine_after", "train_seed", "train_kind", "noise_seed", "sweep_points"}
 OPTIONAL = {
     "weight",
     "pulse_amplitude",
     "ramp_max",
+    "noise_mean",
+    "noise_std",
     "fi_max",
     "train_weight",
     "sweep_max",
@@ -93,7 +103,7 @@ def parse_options(raw: object) -> dict[str, float | int | None]:
 
 # The parts of a characterisation, in the order they are made, and the settings each of them depends on. A part is kept
 # (and found again) by these settings alone, so changing one setting makes only the parts that depend on it again.
-PARTS = ["psp", "train", "sweep", "pulse", "ramp", "fi"]
+PARTS = ["psp", "train", "sweep", "pulse", "ramp", "noise", "fi"]
 PART_KEYS: dict[str, list[str]] = {
     "meta": ["step"],  # the facts about the model: variables, ports, the current input
     "psp": ["step", "weight"],
@@ -102,6 +112,7 @@ PART_KEYS: dict[str, list[str]] = {
     "sweep": ["step", "train_rate", "train_weight", "train_seed", "sweep_points", "sweep_max", "sweep_duration"],
     "pulse": ["step", "pulse_amplitude", "pulse_start", "pulse_stop", "pulse_total"],
     "ramp": ["step", "ramp_max", "ramp_duration"],
+    "noise": ["step", "noise_mean", "noise_std", "noise_duration", "noise_seed"],
     "fi": ["step", "fi_max", "fi_points", "fi_duration", "fi_fine_before", "fi_fine_after", "fi_fine_step"],
 }
 

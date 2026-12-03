@@ -20,7 +20,7 @@ def test_a_regular_train_stays_inside_the_run_and_is_limited():
 
 def test_the_kind_is_a_setting_that_is_checked_and_belongs_to_the_train_only():
     assert parse_options(None)["train_kind"] == 0 and parse_options({"train_kind": 1.0})["train_kind"] == 1
-    for bad in ({"train_kind": 2}, {"train_kind": -1}, {"train_kind": "regular"}):
+    for bad in ({"train_kind": 3}, {"train_kind": -1}, {"train_kind": "regular"}):
         with pytest.raises(ValueError):
             parse_options(bad)
     assert "train_kind" in PART_KEYS["train"] and "train_kind" not in PART_KEYS["sweep"]

@@ -419,6 +419,13 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   is ignored; the result says `kind: "regular"|"poisson"` and the section "Regular train: ..." (a result without `kind` is Poisson).
   The setting is a number (0 or 1, like the seed): settings are numeric fields. It is in the `train` part only: **the rate sweep stays
   Poisson**, and it does not depend on the kind (its weight does not either).
+- **A bursting train** (`train_kind` 2, `train.bursting_times`): bursts of `BURST_SPIKES` (5) spikes `BURST_GAP_MS` (5 ms) apart, one burst every
+  `5 * 1000 / rate` ms (never less than a burst and a gap), the first half a period in, so the mean rate is the setting (for rates up to 200
+  Hz). `train.train_times(kind, ...)` picks the kind; the result says `kind: "bursting"`.
+- **The noisy current** (part `noise`, `experiments.noise_response`, `renderNoise`): mean (default 0.8x the onset) and standard deviation (0.3x
+  the onset) with a seed, Gaussian, a new sample every `NOISE_HOLD_MS` (2 ms): a sample at every 0.1 ms step is averaged away by the membrane
+  (a std of 38 pA gave 0 spikes with a 10 ms membrane), the held noise is not. The result is a trace with `mean`, `std`, `seed`, `duration` and
+  `rate`. It follows the ramp and comes before the f-I curve; needs a current input; `ENGINE` is 4.
 - **The current ramp** (part `ramp`, `experiments.ramp_response`, `renderRamp`): a current that rises in a straight line from 0 to
   `ramp_max` (default 2x the onset, the group's "Ramp top current") in `ramp_duration` ms (500). The result is a trace like the pulse's with
   `maximum`, `duration` and `first_spike_at` (the current at the time of the first spike, None when it did not fire: a slow rise finds the onset

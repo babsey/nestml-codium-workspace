@@ -13,7 +13,7 @@ export async function groups(c) {
     "each figure is a group with its own settings: the synaptic response, the spike train, the rate sweep",
     (await labelsIn("psp")).join("|") === "Spike weight" &&
       (await labelsIn("train")).join("|") ===
-        "Train rate (Hz)|Train weight|Train run (ms)|Train kind (0 Poisson, 1 regular)|Train seed" &&
+        "Train rate (Hz)|Train weight|Train run (ms)|Train kind (0 Poisson, 1 regular, 2 bursting)|Train seed" &&
       (await labelsIn("sweep")).join("|") === "Sweep rates|Sweep top rate (Hz)|Sweep run (ms)",
     [await labelsIn("psp"), await labelsIn("train"), await labelsIn("sweep")].join(" / "),
   );
@@ -75,7 +75,10 @@ export async function groups(c) {
   requests();
   await page.locator("#characterisation .ch-run").click();
   await idle();
-  check("the first run makes only the figures that are open", (await requests()).join("|") === "psp,train,pulse,ramp");
+  check(
+    "the first run makes only the figures that are open",
+    (await requests()).join("|") === "psp,train,pulse,ramp,noise",
+  );
   check(
     "the closed figures are empty",
     (await bodyOf("sweep")) === 0 && (await bodyOf("fi")) === 0 && (await bodyOf("pulse")) > 0,

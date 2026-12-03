@@ -85,7 +85,7 @@ export async function run(c) {
   check(
     "the synaptic response, the spike train, the sweep, the pulse, the ramp and the f-I curve",
     titles.join("|") ===
-      "Synaptic response|Response to a spike train|Output rate against input rate|Response to pulse current injection|Response to a current ramp|f-I curve",
+      "Synaptic response|Response to a spike train|Output rate against input rate|Response to pulse current injection|Response to a current ramp|Response to a noisy current|f-I curve",
     titles.join("|"),
   );
   check("Run is back when it is done", (await page.locator("#characterisation .ch-run").innerText()) === "Run");

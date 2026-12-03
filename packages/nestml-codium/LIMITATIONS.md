@@ -182,7 +182,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **Only models that NESTML's Python target can generate.** The same models that the generation check calls `inconclusive`
   (all official synapse models, 5 of 30 official neurons on 9.0.1) cannot be simulated; the tab says so. A synapse model has
   no neuron to drive alone.
-- **One neuron, fixed experiments.** No network, no plasticity, no noise; one spike (weight chosen or given) at 10 ms, a
+- **One neuron, fixed experiments.** No network, no plasticity; noise only as a noisy input current; one spike (weight chosen or given) at 10 ms, a
   single rectangular current pulse, constant currents for the f-I curve. Several spike ports get one run each.
 - **The fine steps are placed at a measured onset.** The current at which the neuron starts to fire is guessed from
   `(V_th - E_L) * g_L` or `* C_m / tau_m`, and two short runs (1 % above and below, 300 ms each, stopped at the first
@@ -192,11 +192,14 @@ Things that do not work, or work only partly, as of the first version. Each is v
   one that fires with no current has no onset. Each fine current is a run of its own: 21 more runs of the length of
   each run (about 21 x 0.1 s for a simple neuron, more for the
   Hodgkin-Huxley family).
+- **The noise is Gaussian white noise held for 2 ms at a time** (not a coloured or a synaptic one), added to the current only: no noise in a
+  parameter or in the membrane, and the noise of one run is one seed. Its defaults (mean 0.8 and standard deviation 0.3 times the onset)
+  are for a leaky neuron: a neuron with a slow membrane needs a larger one to fire.
 - **The ramp is one straight rise from 0** to a top current over one length: no steps, no down-ramp, no holding current before it. The first-spike
   current it reports is a little above the onset (the membrane lags the rising current), so the onset of the f-I curve is the better number.
 - **The rate sweep is Poisson only**; the train figure can be Poisson or regular (the same rate and weight on every spike port).
-- **Two kinds of spike train: Poisson and regular**, the same rate and weight on every spike port (an inhibitory port with the same
-  weight is the mirror image). No bursting trains, no mix of an excitatory and an inhibitory train at once. The
+- **Three kinds of spike train: Poisson, regular and bursting**, the same rate and weight on every spike port (an inhibitory port with the same
+  weight is the mirror image). The bursting train has bursts of 5 spikes 5 ms apart (not settings), one burst every 5000 / rate ms (bursts follow each other at 25 ms for rates above 200 Hz); no mix of an excitatory and an inhibitory train at once. The
   rate sweep (output rate against input rate) keeps the weight of the train and changes only the rate, one run of 1 s for
   each rate: its curve is noisy (the spike count of one run) and a sweep of 11 rates on two ports is 22 runs (about
   22 x 0.1 s for a simple neuron, more for the Hodgkin-Huxley family; it comes before the f-I curve). The automatic weight is a first-order estimate for a linear

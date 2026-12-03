@@ -191,7 +191,7 @@ class Characteriser:
         ]
         for part in parts:
             data = self._lookup(part, code, effective)
-            if data is not None or part in ("pulse", "ramp", "fi") and facts.get("current") is None:
+            if data is not None or part in ("pulse", "ramp", "noise", "fi") and facts.get("current") is None:
                 events.extend(events_of(part, data))
         return iter(events)
 
@@ -208,7 +208,9 @@ class Characteriser:
         if served is not None:
             yield from served
             if not missing or (
-                missing and all(p in ("pulse", "ramp", "fi") for p in missing) and self._no_current(code, effective)
+                missing
+                and all(p in ("pulse", "ramp", "noise", "fi") for p in missing)
+                and self._no_current(code, effective)
             ):
                 yield {"part": "meta", "data": {"duration_s": round(time.monotonic() - started, 1), "cached": True}}
                 return
@@ -261,7 +263,7 @@ class Characteriser:
                 effective,
                 {**{k: v for k, v in event["data"].items() if k != "options"}, "findings": findings},
             )
-        elif part in ("psp", "train", "pulse", "ramp"):
+        elif part in ("psp", "train", "pulse", "ramp", "noise"):
             self._keep(part, code, effective, result[part])
         elif part in ("sweep_plan", "sweep_point") and part_done(result, "sweep", seen):
             self._keep("sweep", code, effective, result["sweep"])

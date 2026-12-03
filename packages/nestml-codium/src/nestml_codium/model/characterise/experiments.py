@@ -12,6 +12,7 @@ All times are in ms, as in NESTML's Python target. A current is in the unit of i
 from __future__ import annotations
 
 import math
+import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -239,6 +240,46 @@ def ramp_response(model: Model, opts: dict, names: list[str], current: dict, def
         "maximum": maximum,
         "duration": duration,
         "first_spike_at": first,
+        "t": trace.t,
+        "series": trace.series,
+        "spikes": trace.spikes,
+    }
+
+
+NOISE_HOLD_MS = 2.0  # how long a sample of the noise is held
+
+
+def noise_response(model: Model, opts: dict, names: list[str], current: dict, onset: float | None) -> dict:
+    """A noisy current: a mean and Gaussian noise, the same for the same seed. The noise is a new sample every
+    ``NOISE_HOLD_MS`` (a sample at every time step would be smoothed away by the membrane, whatever its size). The
+    defaults, built from the onset, keep the mean below it and let the noise carry the neuron over it now and then."""
+    mean, std = opts["noise_mean"], opts["noise_std"]
+    mean = (_nice(0.8 * onset) if onset else 400.0) if mean is None else float(mean)
+    std = (_nice(0.3 * onset) if onset else 300.0) if std is None else float(std)
+    duration = float(opts["noise_duration"])
+    rng = random.Random(int(opts["noise_seed"]))
+    held: dict[str, float] = {"slot": -1.0, "value": 0.0}
+
+    def drive(t: float) -> float:
+        slot = t // NOISE_HOLD_MS
+        if slot != held["slot"]:
+            held["slot"], held["value"] = slot, rng.gauss(0.0, 1.0)
+        return mean + std * held["value"]
+
+    trace = simulate(
+        model,
+        float(opts["step"]),
+        duration,
+        current=current,
+        drive=drive,
+        record=names,
+    )
+    return {
+        "mean": mean,
+        "std": std,
+        "duration": duration,
+        "seed": int(opts["noise_seed"]),
+        "rate": _sig(len(trace.spikes) / (duration / 1000.0)),
         "t": trace.t,
         "series": trace.series,
         "spikes": trace.spikes,

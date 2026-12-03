@@ -7,7 +7,7 @@ import { addExports } from "./characterisation-export";
 import type { SettingKey } from "./characterisation-model";
 import { el } from "./dom";
 
-export type GroupId = "psp" | "train" | "sweep" | "pulse" | "ramp" | "fi";
+export type GroupId = "psp" | "train" | "sweep" | "pulse" | "ramp" | "noise" | "fi";
 
 /** The groups in the order they are drawn, with the settings that belong to each. The titles are those of the figures. */
 export const GROUPS: { id: GroupId; title: string; keys: SettingKey[] }[] = [
@@ -24,6 +24,11 @@ export const GROUPS: { id: GroupId; title: string; keys: SettingKey[] }[] = [
     keys: ["pulse_amplitude", "pulse_start", "pulse_stop", "pulse_total"],
   },
   { id: "ramp", title: "Response to a current ramp", keys: ["ramp_max", "ramp_duration"] },
+  {
+    id: "noise",
+    title: "Response to a noisy current",
+    keys: ["noise_mean", "noise_std", "noise_duration", "noise_seed"],
+  },
   {
     id: "fi",
     title: "f-I curve",
@@ -42,6 +47,7 @@ export const GROUP_PARTS: Record<GroupId, GroupId[]> = {
   sweep: ["sweep"],
   pulse: ["pulse"],
   ramp: ["ramp"],
+  noise: ["noise"],
   fi: ["fi"],
 };
 export const ALL_PARTS: GroupId[] = GROUPS.map((g) => g.id);
@@ -53,6 +59,7 @@ export const MARKER: Record<GroupId, string> = {
   sweep: "sweep_plan",
   pulse: "pulse",
   ramp: "ramp",
+  noise: "noise",
   fi: "fi_plan",
 };
 

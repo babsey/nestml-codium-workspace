@@ -45,7 +45,7 @@ def test_a_finished_stream_is_kept_part_by_part_and_the_next_one_is_served_witho
         merge(before, event)
     for event in again:
         merge(after, event)
-    for part in ("psp", "train", "sweep", "pulse", "fi", "notes", "variables", "primary"):
+    for part in ("psp", "train", "sweep", "pulse", "ramp", "noise", "fi", "notes", "variables", "primary"):
         assert after[part] == before[part], part
 
 
@@ -69,7 +69,7 @@ def test_closing_the_stream_stops_the_worker_and_keeps_nothing(tmp_path):
     # what was finished is kept (the facts, the quick figures); the curve that was not is not: no whole result
     assert runner.stored(code, options) is None
     kept = ResultStore(tmp_path).count()
-    assert kept >= 4 and kept < 7  # meta, psp, train, sweep and pulse are kept: not the f-I curve and not a verdict
+    assert kept >= 4 and kept < 9  # meta, psp, train, sweep, pulse, ramp and noise: not the f-I curve, not a verdict
 
 
 @posix_only

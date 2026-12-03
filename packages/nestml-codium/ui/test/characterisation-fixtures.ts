@@ -58,6 +58,16 @@ export const RESULT: Characterisation = {
     series: { V_m: [-70, -62, -66], refr_t: [0, 0, 1] },
     spikes: [280, 410],
   },
+  noise: {
+    mean: 300,
+    std: 110,
+    duration: 500,
+    seed: 1,
+    rate: 8,
+    t: [0, 250, 500],
+    series: { V_m: [-70, -58, -66], refr_t: [0, 0, 1] },
+    spikes: [120, 300, 410, 480],
+  },
   fi: {
     currents: [0, 375, 376, 377, 750],
     rates: [0, 0, 16, 18, 110],

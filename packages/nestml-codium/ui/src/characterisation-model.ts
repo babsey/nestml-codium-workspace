@@ -36,6 +36,7 @@ export function traces(result: Characterisation): CharTrace[] {
     ...(result.train ?? []),
     ...(result.pulse ? [result.pulse] : []),
     ...(result.ramp ? [result.ramp] : []),
+    ...(result.noise ? [result.noise] : []),
   ];
 }
 
@@ -59,7 +60,7 @@ export const SETTINGS: { key: SettingKey; label: string; unit: string; auto: boo
   { key: "train_rate", label: "Train rate", unit: "Hz", auto: false, step: "any" },
   { key: "train_weight", label: "Train weight", unit: "", auto: true, step: "any" },
   { key: "train_duration", label: "Train run", unit: "ms", auto: false, step: "any" },
-  { key: "train_kind", label: "Train kind (0 Poisson, 1 regular)", unit: "", auto: false, step: "1" },
+  { key: "train_kind", label: "Train kind (0 Poisson, 1 regular, 2 bursting)", unit: "", auto: false, step: "1" },
   { key: "train_seed", label: "Train seed", unit: "", auto: false, step: "1" },
   { key: "sweep_points", label: "Sweep rates", unit: "", auto: false, step: "1" },
   { key: "sweep_max", label: "Sweep top rate", unit: "Hz", auto: true, step: "any" },
@@ -70,6 +71,10 @@ export const SETTINGS: { key: SettingKey; label: string; unit: string; auto: boo
   { key: "pulse_total", label: "Pulse run", unit: "ms", auto: false, step: "any" },
   { key: "ramp_max", label: "Ramp top current", unit: "pA", auto: true, step: "any" },
   { key: "ramp_duration", label: "Ramp run", unit: "ms", auto: false, step: "any" },
+  { key: "noise_mean", label: "Noise mean current", unit: "pA", auto: true, step: "any" },
+  { key: "noise_std", label: "Noise std", unit: "pA", auto: true, step: "any" },
+  { key: "noise_duration", label: "Noise run", unit: "ms", auto: false, step: "any" },
+  { key: "noise_seed", label: "Noise seed", unit: "", auto: false, step: "1" },
   { key: "fi_max", label: "Largest current", unit: "pA", auto: true, step: "any" },
   { key: "fi_points", label: "Currents", unit: "", auto: false, step: "1" },
   { key: "fi_duration", label: "Run of each", unit: "ms", auto: false, step: "any" },
@@ -106,6 +111,7 @@ export function emptyResult(): Characterisation {
     sweep: [],
     pulse: null,
     ramp: null,
+    noise: null,
     fi: null,
     notes: [],
     duration_s: 0,
@@ -125,6 +131,7 @@ export function applyEvent(r: Characterisation, event: CharEvent): Characterisat
     case "train":
     case "pulse":
     case "ramp":
+    case "noise":
       (r as unknown as Record<string, unknown>)[event.part] = data;
       break;
     case "notes":

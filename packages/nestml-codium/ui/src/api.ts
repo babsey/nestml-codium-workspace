@@ -45,6 +45,10 @@ export interface CharOptions {
   pulse_total: number;
   ramp_max: number | null;
   ramp_duration: number;
+  noise_mean: number | null;
+  noise_std: number | null;
+  noise_duration: number;
+  noise_seed: number;
   fi_max: number | null;
   fi_points: number;
   fi_duration: number;
@@ -84,7 +88,7 @@ export interface Characterisation {
     effect: "excitatory" | "inhibitory"; // one spike raises or lowers the membrane potential
     rate: number;
     weight: number;
-    kind?: "poisson" | "regular"; // missing: a result made before the kind was a setting (Poisson)
+    kind?: "poisson" | "regular" | "bursting"; // missing: a result made before the kind was a setting (Poisson)
     seed: number;
     inputs: number[];
   })[];
@@ -93,6 +97,8 @@ export interface Characterisation {
   pulse?: (CharTrace & { amplitude: number; start: number; stop: number }) | null;
   /** A current that rises in a straight line from 0 to `maximum`; `first_spike_at` is the current of the first spike. */
   ramp?: (CharTrace & { maximum: number; duration: number; first_spike_at: number | null }) | null;
+  /** A noisy current: a mean and Gaussian noise (held 2 ms at a time); `rate` is the neuron's output rate in Hz. */
+  noise?: (CharTrace & { mean: number; std: number; duration: number; seed: number; rate: number }) | null;
   fi?: {
     currents: number[]; // the whole curve, in order
     rates: (number | null)[]; // null: not made yet (the curve is sent a point at a time)

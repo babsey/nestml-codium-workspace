@@ -79,7 +79,14 @@ export function renderSynapticResponse(
   return s;
 }
 
-/** The response to a Poisson spike train on each spike port: the spikes that go in, and the ones the neuron answers with. */
+/** What a train is called in the note of its section. */
+function trainName(run: { kind?: "poisson" | "regular" | "bursting"; seed: number }): string {
+  if (run.kind === "regular") return "Regular train";
+  if (run.kind === "bursting") return "Bursting train (bursts of 5 spikes)";
+  return `Poisson train (seed ${run.seed})`;
+}
+
+/** The response to a spike train on each spike port: the spikes that go in, and the ones the neuron answers with. */
 export function renderSpikeTrain(
   r: Characterisation,
   width = DEFAULT_WIDTH,
@@ -99,7 +106,7 @@ export function renderSpikeTrain(
       el(
         "p",
         "ch-note",
-        `${run.kind === "regular" ? "Regular train" : `Poisson train (seed ${run.seed})`}: ${run.inputs.length} spikes in (marks at the bottom), ` +
+        `${trainName(run)}: ${run.inputs.length} spikes in (marks at the bottom), ` +
           `${run.spikes.length} out (red marks), ${formatTick(out)} Hz.`,
       ),
     );
@@ -254,6 +261,30 @@ export function renderRamp(
   return s;
 }
 
+export function renderNoise(
+  r: Characterisation,
+  width = DEFAULT_WIDTH,
+  selected: readonly string[] | null = null,
+): HTMLElement {
+  const s = section("Response to a noisy current");
+  const p = r.noise;
+  if (!p || !r.current) {
+    s.append(el("p", "ch-empty", "The model has no current input, so a current cannot be injected."));
+    return s;
+  }
+  const unit = r.current.unit;
+  s.append(
+    el(
+      "p",
+      "ch-note",
+      `A current of ${formatTick(p.mean)} ${unit} with Gaussian noise of ${formatTick(p.std)} ${unit} (a new value every 2 ms, ` +
+        `seed ${p.seed}), into ${r.current.name}: ${p.spikes.length} spikes, ${formatTick(p.rate)} Hz.`,
+    ),
+  );
+  s.append(traceCharts(r, p, { threshold: true }, width, selected));
+  return s;
+}
+
 /** The points of a curve that have been made: a rate that is null is not there yet. */
 const made = (xs: number[], ys: (number | null)[]): [number, number][] =>
   xs.flatMap((x, i) => (ys[i] === null || ys[i] === undefined ? [] : [[x, ys[i] as number] as [number, number]]));
@@ -373,6 +404,7 @@ export function renderResult(
     wait("sweep_plan") ? waiting("Output rate against input rate", stopped) : renderRateSweep(r, width, stopped),
     wait("pulse", true) ? waiting("Response to pulse current injection", stopped) : renderPulse(r, width, selected),
     wait("ramp", true) ? waiting("Response to a current ramp", stopped) : renderRamp(r, width, selected),
+    wait("noise", true) ? waiting("Response to a noisy current", stopped) : renderNoise(r, width, selected),
     wait("fi_plan", true) ? waiting("f-I curve", stopped) : renderFiCurve(r, width, stopped),
   ];
   for (const note of r.notes ?? []) out.push(el("p", "ch-note", note));

@@ -2,7 +2,8 @@
 
 ``characterise_events`` makes the parts it is asked for and no others: the facts about the model (``meta``) and the
 notes always, then, in this order, the synaptic response, the spike train, the rate sweep, the pulse response, the
-response to a ramp and the f-I curve.
+response to a ramp, the response to noise and the
+f-I curve.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from nestml_codium.model.characterise.experiments import (
     current_input,
     fi_plan,
     fi_points,
+    noise_response,
     parameters,
     primary_variable,
     pulse_response,
@@ -96,6 +98,8 @@ def characterise_events(model: Model, opts: dict, parts: list[str] | None = None
     if "ramp" in wanted:
         default_ramp = _nice(2.0 * onset()) if onset() else 1000.0
         yield {"part": "ramp", "data": ramp_response(model, opts, names, current, default_ramp)}
+    if "noise" in wanted:
+        yield {"part": "noise", "data": noise_response(model, opts, names, current, onset())}
     if "fi" in wanted:
         start = onset()
         amplitudes, fine = fi_plan(opts, _nice(2.0 * start) if start else 1000.0, start)
