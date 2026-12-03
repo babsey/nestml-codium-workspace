@@ -73,6 +73,12 @@ export async function view(c) {
   await page.locator(".dg-btn", { hasText: "Fit" }).click(); // the box may be out of sight after the zooming above
   const moved = await boxOf(page.locator("#diagram .dg-node.block.params-block .dg-block-title"));
   await page.mouse.click(moved.x + moved.width / 2, moved.y + moved.height / 2);
+  // the editor moves to the line a moment after the click
+  await page
+    .waitForFunction(() => document.querySelector(".cm-activeLine")?.textContent.includes("parameters"), null, {
+      timeout: 3000,
+    })
+    .catch(() => {});
   check(
     "a plain click after it still does",
     await page.evaluate(() => document.querySelector(".cm-activeLine")?.textContent.includes("parameters")),

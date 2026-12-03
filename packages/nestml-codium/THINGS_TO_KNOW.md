@@ -528,7 +528,7 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   not rebuild the checkboxes unless the list or the checks changed (a click on a box being rebuilt would be lost); in
   Playwright use `click()` on the last box, not `uncheck()`, which sees it checked again and clicks twice.
 - **Plots.** `characterisation-chart.ts` draws small SVG charts (pure arithmetic: `extent`, `niceTicks`, `formatTick`);
-  `characterisation-view.ts` builds the three sections for the width of the panel: the panel measures its body and draws the
+  `characterisation-view.ts` (with `-currents.ts` and `-parts.ts`) builds the sections for the width of the panel: the panel measures its body and draws the
   charts that wide (a `ResizeObserver` draws them again when the width changes by 8 px or more: a bottom dock makes the panel
   twice as wide), so the plot gets the room and the text keeps its size; a chart is a little taller in a wide panel. It builds: the main variable (V_m) first with the spike threshold (pulse run only)
   and the output spikes as marks, then up to three other state variables that change; a variable that stays constant is not

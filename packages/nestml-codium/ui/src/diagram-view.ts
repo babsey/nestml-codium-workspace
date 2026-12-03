@@ -67,7 +67,7 @@ export class DiagramView {
   private dragged = false;
 
   constructor(
-    private readonly root: HTMLElement,
+    root: HTMLElement,
     private readonly onJump: (line: number) => void,
   ) {
     const bar = document.createElement("div");

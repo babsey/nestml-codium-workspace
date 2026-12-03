@@ -49,7 +49,7 @@ export class CharacterisationPanel {
   private active = false; // charts have been asked for (Run, or a stored run shown): from then on they follow the model
 
   constructor(
-    private readonly root: HTMLElement,
+    root: HTMLElement,
     private readonly host: CharacterisationHost,
   ) {
     this.run.type = "button";

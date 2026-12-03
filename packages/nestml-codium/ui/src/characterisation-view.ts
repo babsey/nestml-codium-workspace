@@ -1,66 +1,15 @@
-// The results of a characterisation as charts: the three figures of the NESTML model pages. Text goes in through
+// The results of a characterisation as charts: the spike train, the sweep, the f-I curve and the whole result (the
+// figures of the NESTML model pages and the ones for an injected current are in `characterisation-currents.ts`). Text goes in through
 // textContent only (port, variable and unit names are model text).
 
-import type { CharTrace, Characterisation } from "./api";
+import type { Characterisation } from "./api";
 import { drawChart, formatTick } from "./characterisation-chart";
-import { plotVariables, unitOf, withUnit } from "./characterisation-model";
+import { withUnit } from "./characterisation-model";
+import { renderNoise, renderPulse, renderRamp } from "./characterisation-currents";
+import { DEFAULT_WIDTH, section, tall, traceCharts } from "./characterisation-parts";
 import { el } from "./dom";
 
-export const DEFAULT_WIDTH = 460; // px, when the panel has not been measured
-const H = 120;
-
-/** A chart is a little taller in a wide panel, so it keeps its proportions without getting flat. */
-const tall = (base: number, width: number): number => Math.round(base * Math.min(1.8, Math.max(1, width / 600)));
-
-function section(title: string, note?: string): HTMLElement {
-  const s = el("section", "ch-section");
-  s.append(el("h3", "", title));
-  if (note) s.append(el("p", "ch-note", note));
-  return s;
-}
-
-/** Charts of one run: the main variable on top (with the threshold and the spikes), the others that move below it. */
-function traceCharts(
-  r: Characterisation,
-  trace: CharTrace,
-  extras: {
-    vlines?: { x: number; cls: string }[];
-    bands?: { from: number; to: number; cls: string }[];
-    threshold?: boolean; // the spike threshold as a level on the main plot: for the run that makes the neuron fire
-    inputs?: number[]; // the spikes that go in, as marks along the bottom of the main plot
-  },
-  width: number,
-  selected: readonly string[] | null,
-): HTMLElement {
-  const box = el("div", "ch-charts");
-  const total = trace.t.length ? trace.t[trace.t.length - 1] : 1;
-  plotVariables(r, trace, selected).forEach((name, i) => {
-    const main = i === 0 && name === r.primary;
-    box.append(
-      drawChart({
-        width,
-        height: tall(H, width),
-        xLabel: "t (ms)",
-        yLabel: withUnit(name, unitOf(r, name)),
-        lines: [
-          {
-            points: trace.t.map((t, k) => [t, trace.series[name][k]] as [number, number]),
-            cls: main ? "main" : "other",
-            name,
-          },
-        ],
-        hlines:
-          main && extras.threshold && r.threshold != null ? [{ y: r.threshold, label: "V_th", cls: "threshold" }] : [],
-        ticks: main ? trace.spikes : [],
-        marks: main ? extras.inputs : [],
-        xDomain: [0, total],
-        vlines: extras.vlines,
-        bands: extras.bands,
-      }),
-    );
-  });
-  return box;
-}
+export { DEFAULT_WIDTH, renderNoise, renderPulse, renderRamp };
 
 export function renderSynapticResponse(
   r: Characterisation,
@@ -164,124 +113,6 @@ export function renderRateSweep(r: Characterisation, width = DEFAULT_WIDTH, stop
     );
     s.append(box);
   }
-  return s;
-}
-
-export function renderPulse(
-  r: Characterisation,
-  width = DEFAULT_WIDTH,
-  selected: readonly string[] | null = null,
-): HTMLElement {
-  const s = section("Response to pulse current injection");
-  const p = r.pulse;
-  if (!p || !r.current) {
-    s.append(el("p", "ch-empty", "The model has no current input, so a current cannot be injected."));
-    return s;
-  }
-  const unit = r.current.unit;
-  s.append(
-    el(
-      "p",
-      "ch-note",
-      `${formatTick(p.amplitude)} ${unit} from ${formatTick(p.start)} to ${formatTick(p.stop)} ms, into ${r.current.name}` +
-        (r.current.via === "parameter" ? " (the parameter, as the model has no input port for a current)" : "."),
-    ),
-  );
-  s.append(
-    traceCharts(r, p, { bands: [{ from: p.start, to: p.stop, cls: "pulse" }], threshold: true }, width, selected),
-  );
-  const end = p.t.length ? p.t[p.t.length - 1] : p.stop;
-  const steps: [number, number][] = [
-    [0, 0],
-    [p.start, 0],
-    [p.start, p.amplitude],
-    [p.stop, p.amplitude],
-    [p.stop, 0],
-    [end, 0],
-  ];
-  const current = el("div", "ch-charts");
-  current.append(
-    drawChart({
-      width,
-      height: tall(80, width),
-      xLabel: "t (ms)",
-      yLabel: withUnit(r.current.name, unit),
-      lines: [{ points: steps, cls: "current", name: "current" }],
-      xDomain: [0, end],
-    }),
-  );
-  s.append(current);
-  return s;
-}
-
-export function renderRamp(
-  r: Characterisation,
-  width = DEFAULT_WIDTH,
-  selected: readonly string[] | null = null,
-): HTMLElement {
-  const s = section("Response to a current ramp");
-  const p = r.ramp;
-  if (!p || !r.current) {
-    s.append(el("p", "ch-empty", "The model has no current input, so a current cannot be injected."));
-    return s;
-  }
-  const unit = r.current.unit;
-  s.append(
-    el(
-      "p",
-      "ch-note",
-      `The current rises in a straight line from 0 to ${formatTick(p.maximum)} ${unit} in ${formatTick(p.duration)} ms, into ${r.current.name}` +
-        (p.first_spike_at === null
-          ? ": the neuron did not fire."
-          : `: the neuron fires its first spike at ${formatTick(p.first_spike_at)} ${unit}.`),
-    ),
-  );
-  s.append(traceCharts(r, p, { threshold: true }, width, selected));
-  const current = el("div", "ch-charts");
-  current.append(
-    drawChart({
-      width,
-      height: tall(80, width),
-      xLabel: "t (ms)",
-      yLabel: withUnit(r.current.name, unit),
-      lines: [
-        {
-          points: [
-            [0, 0],
-            [p.duration, p.maximum],
-          ],
-          cls: "current",
-          name: "current",
-        },
-      ],
-      xDomain: [0, p.duration],
-    }),
-  );
-  s.append(current);
-  return s;
-}
-
-export function renderNoise(
-  r: Characterisation,
-  width = DEFAULT_WIDTH,
-  selected: readonly string[] | null = null,
-): HTMLElement {
-  const s = section("Response to a noisy current");
-  const p = r.noise;
-  if (!p || !r.current) {
-    s.append(el("p", "ch-empty", "The model has no current input, so a current cannot be injected."));
-    return s;
-  }
-  const unit = r.current.unit;
-  s.append(
-    el(
-      "p",
-      "ch-note",
-      `A current of ${formatTick(p.mean)} ${unit} with Gaussian noise of ${formatTick(p.std)} ${unit} (a new value every 2 ms, ` +
-        `seed ${p.seed}), into ${r.current.name}: ${p.spikes.length} spikes, ${formatTick(p.rate)} Hz.`,
-    ),
-  );
-  s.append(traceCharts(r, p, { threshold: true }, width, selected));
   return s;
 }
 
