@@ -467,7 +467,7 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   (`nestml-codium-characterisation-closed`). A model that cannot be simulated empties the groups and shows the reason
   above them. The open state of a `<details>` is written by its `toggle` event, which comes a moment after the click: in
   e2e wait for the stored value before reloading, and open the group and its Settings before `fill` (the helper `setting`
-  in `e2e/characterisation.mjs`), the fields of a closed group are hidden.
+  in `e2e/characterisation-run.mjs`), the fields of a closed group are hidden.
 - **The Run bar is sticky** (`.ch-bar` in `characterisation.css`): it stays at the top of the panel while the charts
   scroll. `top: -8px` because the panel body has 8 px of padding above the tab; with `top: 0` a strip of charts shows
   above the bar. Its background is `--bg`, so it works in both themes. Checked in e2e (bar top equals body top after a

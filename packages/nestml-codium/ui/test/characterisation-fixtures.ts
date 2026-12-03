@@ -1,0 +1,62 @@
+import type { Characterisation } from "../src/api";
+
+export const RESULT: Characterisation = {
+  verdict: "ok",
+  detail: null,
+  findings: [],
+  model: "iaf",
+  primary: "V_m",
+  variables: [
+    { name: "V_m", unit: "mV" },
+    { name: "refr_t", unit: "ms" },
+    { name: "still", unit: "" },
+    { name: "a", unit: "" },
+    { name: "b", unit: "" },
+    { name: "c", unit: "" },
+    { name: "d", unit: "" },
+  ],
+  threshold: -55,
+  spike_ports: ["spikes"],
+  current: { name: "I_stim", unit: "pA", via: "port" },
+  psp: [
+    {
+      port: "spikes",
+      weight: 30,
+      at: 10,
+      t: [0, 1, 2],
+      series: { V_m: [-70, -69, -69.5], refr_t: [0, 0.5, 0] },
+      spikes: [],
+    },
+  ],
+  train: [
+    {
+      port: "spikes",
+      effect: "excitatory",
+      rate: 200,
+      weight: 6.7,
+      seed: 1,
+      inputs: [5, 12, 30, 41, 77],
+      t: [0, 50, 100],
+      series: { V_m: [-70, -60, -66], refr_t: [0, 1, 0] },
+      spikes: [44, 91],
+    },
+  ],
+  sweep: [{ port: "spikes", weight: 6.7, duration: 1000, rates: [0, 200, 400], outputs: [0, 20, 80] }],
+  pulse: {
+    amplitude: 560,
+    start: 50,
+    stop: 150,
+    t: [0, 100, 250],
+    series: { V_m: [-70, -60, -70], refr_t: [0, 0, 2] },
+    spikes: [80, 120],
+  },
+  fi: {
+    currents: [0, 375, 376, 377, 750],
+    rates: [0, 0, 16, 18, 110],
+    duration: 500,
+    fine: { onset: 375, step: 1, currents: [375, 376, 377], rates: [0, 16, 18] },
+  },
+  notes: [],
+  duration_s: 3.1,
+  cached: false,
+};
