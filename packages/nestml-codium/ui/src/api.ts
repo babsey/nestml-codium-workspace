@@ -93,6 +93,7 @@ export interface Characterisation {
     duration: number;
     /** The small steps right after the current at which the neuron starts to fire, on their own (null: none). */
     fine: { onset: number | null; step: number; currents: number[]; rates: (number | null)[] } | null;
+    no_onset?: boolean; // the neuron did not fire with any current that was tried: there is no fine segment
   } | null;
   notes?: string[];
   duration_s: number;

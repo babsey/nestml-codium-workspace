@@ -119,6 +119,7 @@ def simulate(
     current: dict | None = None,
     drive: Callable[[float], float] | None = None,
     record: list[str] | None = None,
+    until_spike: bool = False,  # stop at the first spike of the neuron (to ask only whether it fires)
 ) -> Trace:
     """One run: spikes arrive at their time, the current follows *drive(t)*, the state variables are recorded."""
     neuron = model.make(step)
@@ -144,6 +145,8 @@ def simulate(
             for n in names:
                 series[n].append(_sig(read_state(neuron, n)))
         neuron.step(t, step)
+        if until_spike and out:
+            break
     return Trace(t_axis, series, [_sig(s) for s in out])
 
 

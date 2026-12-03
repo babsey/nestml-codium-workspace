@@ -104,6 +104,19 @@ describe("the f-I curve without a fine segment", () => {
     const [, , , , curve] = renderResult({ ...RESULT, fi });
     expect(curve.querySelectorAll("svg.ch-chart")).toHaveLength(1);
     expect(curve.textContent).not.toContain("Near the rheobase");
+    expect(curve.textContent).not.toContain("did not fire");
+  });
+  it("says so when the neuron did not fire with any current that was tried", () => {
+    const fi = { ...RESULT.fi!, fine: null, no_onset: true };
+    const [, , , , curve] = renderResult({ ...RESULT, fi });
+    expect(curve.querySelector(".ch-note:last-of-type")?.textContent).toContain("did not fire with any current");
+  });
+  it("is told about it by the event that plans the curve", () => {
+    const r = applyEvent(emptyResult(), {
+      part: "fi_plan",
+      data: { currents: [0, 1], duration: 50, fine: null, no_onset: true },
+    });
+    expect(r.fi?.no_onset).toBe(true);
   });
 });
 

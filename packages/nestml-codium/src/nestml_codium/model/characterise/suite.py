@@ -24,6 +24,7 @@ from nestml_codium.model.characterise.experiments import (
     state_names,
     synaptic_response,
 )
+from nestml_codium.model.characterise.onset import find_onset
 from nestml_codium.model.characterise.options import PARTS
 from nestml_codium.model.characterise.train import (
     port_drives,
@@ -80,14 +81,25 @@ def characterise_events(model: Model, opts: dict, parts: list[str] | None = None
             yield {"part": "sweep_point", "data": point}
     if current is None:
         return  # no pulse and no f-I curve: the notes say so
+    found: dict[str, Any] | None | bool = False  # the onset, once looked for (None: there is none)
+
+    def onset() -> float | None:
+        nonlocal found
+        if found is False:
+            found = find_onset(model, float(opts["step"]), current, estimate)
+        return found["value"] if found else None
+
     if "pulse" in wanted:
-        default_pulse = _nice(1.5 * estimate) if estimate else 500.0
+        default_pulse = _nice(1.5 * onset()) if onset() else 500.0
         yield {"part": "pulse", "data": pulse_response(model, opts, names, current, default_pulse)}
     if "fi" in wanted:
-        amplitudes, fine = fi_plan(opts, _nice(2.0 * estimate) if estimate else 1000.0, estimate)
+        start = onset()
+        amplitudes, fine = fi_plan(opts, _nice(2.0 * start) if start else 1000.0, start)
         curve: dict[str, Any] = {"currents": amplitudes, "duration": float(opts["fi_duration"]), "fine": None}
+        wants_fine = int(opts["fi_fine_before"]) + int(opts["fi_fine_after"]) > 0
+        curve["no_onset"] = start is None and wants_fine  # the neuron did not fire with any current tried
         if fine:
-            curve["fine"] = {"onset": estimate, "step": float(opts["fi_fine_step"]), "currents": fine}
+            curve["fine"] = {"onset": start, "step": float(opts["fi_fine_step"]), "currents": fine}
         yield {"part": "fi_plan", "data": curve}
         for amplitude, rate in fi_points(model, opts, current, amplitudes):
             yield {"part": "fi_point", "data": {"current": amplitude, "rate": rate}}

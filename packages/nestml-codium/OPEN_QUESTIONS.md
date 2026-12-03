@@ -51,11 +51,12 @@ Decisions that are not made yet. Each has a suggested default so work can contin
 15. **Where should the stored runs live, and for how long?** Now `<workspace>/.characterisation/`, the 400 newest files (a run is up to six),
     never versioned or exported. Default: keep; a result could instead be kept next to the version it was made for
     (`<id>_vN.run.json`) so that a saved version carries its figures.
-16. **Should the current at which the neuron starts to fire be measured instead of estimated?** The fine segment of the
-    f-I curve is placed at `(V_th - E_L) * g_L` or `* C_m / tau_m`, which is exact for a leaky integrate-and-fire neuron
-    and wrong for adapting or conductance-heavy ones (no fine segment at all without those parameters). Default: keep
-    the formula; a bisection over the current (about 10 runs of the length of one run) would work for every model that
-    fires, at the cost of those runs on every characterisation.
+16. **How should the onset current be measured?** DONE: it is measured (`onset.py`): the formula is the first guess, two
+    runs 1 % above and below confirm it (a leaky neuron: 2 short runs), else a search between a current that does not
+    make the neuron fire and one that does (about 10 to 12 runs of 300 ms, stopped at the first spike). Still open:
+    the time to the first spike near the onset is long, so a measured value is a hair above the true one (below the
+    1 pA resolution of the fine steps); a neuron with a slow adaptation may fire only after the 300 ms (its onset is then
+    too high); a neuron that fires with no current has no onset.
 17. **Which NESTML models can the Python target simulate?** On 9.0.1 five official neurons produce no code and two
     produce code that does not run (`random_normal`, `ln` are not defined). Default: report it ("cannot be
     simulated") and wait for NESTML; a workaround would be to run those with the NEST target when NEST is installed.

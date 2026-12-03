@@ -142,12 +142,14 @@ export function applyEvent(r: Characterisation, event: CharEvent): Characterisat
         currents: number[];
         duration: number;
         fine: { onset: number | null; step: number; currents: number[] } | null;
+        no_onset?: boolean;
       };
       r.fi = {
         currents: [...plan.currents],
         rates: plan.currents.map(() => null),
         duration: plan.duration,
         fine: plan.fine ? { ...plan.fine, rates: plan.fine.currents.map(() => null) } : null,
+        no_onset: plan.no_onset === true,
       };
       break;
     }

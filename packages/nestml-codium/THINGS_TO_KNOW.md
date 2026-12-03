@@ -404,11 +404,17 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   `pulse_stop`; the current goes into the first continuous input port (what a `dc_generator` connects to), else into the
   parameter `I_e`; with neither, no pulse and no f-I curve (a note says so). f-I curve: constant currents from 0 to
   `fi_max`, the spikes of each run counted per second. **Fine steps near the onset:** when the current at which the neuron
-  starts to fire is known (`rheobase`), `fi_fine_before` currents (default 10) below it, the current itself and `fi_fine_after`
+  starts to fire is found (`onset.py`, see below), `fi_fine_before` currents (default 10) below it, the current itself and `fi_fine_after`
   (default 10) above it, `fi_fine_step` apart (default 1 pA), are added (never below 0), and the even currents inside that
   stretch are left out: the rate jumps there (0 Hz at 375 pA, 16 Hz at 376 pA for the example) and the even steps cannot show it. The result has the whole curve (`currents`, `rates`) and
   the segment on its own (`fine`); the tab draws the whole curve and a zoom on the segment, whose axis runs from the smallest to the largest current of it. Both numbers 0 turn it off. The defaults for the pulse (1.5x) and the top of the curve (2x) come
-  from the current at which a leaky neuron starts to fire, `(V_th - E_L) * C_m / tau_m` (`rheobase`), else 500 and 1000.
+  from that current, else 500 and 1000. **The onset is measured** (`onset.py`, `find_onset`, asked for by the worker when the pulse or the f-I
+  curve is wanted, once): the formula `rheobase` is the first guess; two runs of 300 ms at 1.01x and 0.99x the guess (stopped at the first
+  spike, `simulate(until_spike=True)`) confirm it (`how: "confirmed"`), else it looks upwards (from 2x the guess, or 100 pA without one,
+  doubling up to 12 times) for a current that makes the neuron fire and halves the bracket until it is 0.1 pA or 0.1 % wide
+  (`how: "measured"`). None when no current fires it or it fires with none: the plan of the f-I curve then has `no_onset: true`, no `fine`,
+  and the tab says so (the old note "not known" is gone). It depends on the step only, so no part key changed; the engine number
+  in the keys of the files (`ENGINE` in `version.py`) went up, so results made with the formula are not served.
 - **The parts come one at a time** (`events.py`, `suite.characterise_events`, `runner.stream`): the worker writes one JSON
   event a line to stdout as soon as a part is ready: `stage` (`generating`, `simulating`), `verdict`, `meta`, `psp`, `train`,
   `pulse`, `notes`, then `fi_plan` and a `fi_point` for each current, the slow one last (a curve of 40 currents with long runs

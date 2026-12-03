@@ -271,6 +271,14 @@ export function renderFiCurve(r: Characterisation, width = DEFAULT_WIDTH, stoppe
       }),
     );
     s.append(zoom);
+  } else if (fi.no_onset) {
+    s.append(
+      el(
+        "p",
+        "ch-note",
+        "The neuron did not fire with any current that was tried: there are no fine steps near its onset.",
+      ),
+    );
   }
   return s;
 }

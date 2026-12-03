@@ -58,7 +58,7 @@ def test_the_fine_segment_does_not_go_below_zero_current():
     assert fi["fine"]["currents"][0] == 1.0 and min(fi["currents"]) == 0.0  # 5 - 2*4 would be -3, -1: left out
 
 
-def test_without_a_known_current_of_onset_there_is_no_fine_segment_and_a_note_says_so():
+def test_without_a_formula_for_the_current_of_onset_it_is_measured_and_the_fine_segment_is_there_all_the_same():
     class Odd(Leaky):  # no tau_m and no g_L: nothing tells where it starts to fire
         def __init__(self, dt):
             super().__init__(dt)
@@ -71,7 +71,9 @@ def test_without_a_known_current_of_onset_there_is_no_fine_segment_and_a_note_sa
                 self.emit_spike(t)
 
     r = characterise(Model(make=Odd, name="odd", continuous=[("I_stim", "pA")]), parse_options({"fi_points": 3}))
-    assert r["fi"]["fine"] is None and any("fine steps" in n for n in r["notes"])
+    fine = r["fi"]["fine"]
+    assert fine is not None and 375 <= fine["onset"] <= 376 and not r["fi"]["no_onset"]
+    assert not any("fine steps" in n for n in r["notes"])
 
 
 def test_a_bad_fine_setting_is_refused():

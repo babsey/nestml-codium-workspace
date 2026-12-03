@@ -32,7 +32,7 @@ from typing import Any
 from nestml_codium.model.characterise.events import events_of, fresh, merge, notes_for, part_done
 from nestml_codium.model.characterise.options import parse_options, parse_parts, part_options
 from nestml_codium.model.characterise.store import ResultStore, part_key
-from nestml_codium.model.characterise.version import nestml_version
+from nestml_codium.model.characterise.version import ENGINE, nestml_version
 from nestml_codium.model.validate.checker import ensure_checkable
 
 TIMEOUT_S = 150
@@ -142,7 +142,7 @@ class Characteriser:
     def _key(self, part: str, code: str, effective: dict) -> str:
         options = {} if part == "verdict" else part_options(part, effective)
         if self._store is not None:  # what is kept in files outlives the server, and NESTML may have changed since
-            options = {**options, "nestml": self._version()}
+            options = {**options, "nestml": self._version(), "engine": ENGINE}
         return part_key(code, part, options)
 
     def _version(self) -> str:

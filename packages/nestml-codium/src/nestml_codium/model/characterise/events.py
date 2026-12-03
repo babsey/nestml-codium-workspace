@@ -63,6 +63,7 @@ def merge(result: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
             "rates": [None] * len(data["currents"]),
             "duration": data["duration"],
             "fine": {**fine, "rates": [None] * len(fine["currents"])} if fine else None,
+            "no_onset": bool(data.get("no_onset")),
         }
     elif part == "sweep_plan":
         result["sweep"] = [
@@ -96,8 +97,7 @@ def notes_for(meta: dict[str, Any], opts: dict[str, Any]) -> list[str]:
     current = meta.get("current")
     if current is None:
         notes.append("The model has no current input (a continuous input port, or the parameter I_e).")
-    elif meta.get("estimate") is None and int(opts["fi_fine_before"]) + int(opts["fi_fine_after"]) > 0:
-        notes.append("The current at which the neuron starts to fire is not known: no fine steps near it.")
+    # the current at which the neuron starts to fire is found by runs: the f-I curve says when it was not
     for item in meta.get("port_effects") or []:
         if item["effect"] == "inhibitory":
             notes.append(
@@ -123,6 +123,7 @@ def events_of(part: str, data: Any) -> Iterator[dict[str, Any]]:
             "currents": data["currents"],
             "duration": data["duration"],
             "fine": {k: fine[k] for k in ("onset", "step", "currents")} if fine else None,
+            "no_onset": bool(data.get("no_onset")),
         }
         yield {"part": "fi_plan", "data": plan}
         for current, rate in zip(data["currents"], data["rates"], strict=True):
