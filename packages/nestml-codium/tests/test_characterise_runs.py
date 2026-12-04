@@ -111,7 +111,7 @@ def test_generated_code_that_fails_to_run_is_reported_as_one_the_target_cannot_h
     """The Python target sometimes emits code that misses a function (`ln`, `random_normal`): not an internal error."""
     from nestml_codium.model.characterise import worker
 
-    def boom(model, options, parts=None, resume=None):
+    def boom(model, options, parts=None, resume=None, panels=None):
         raise NameError("name 'ln' is not defined")
         yield  # a generator, as the real one is
 

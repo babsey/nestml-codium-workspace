@@ -30,7 +30,7 @@ from nestml_codium.model.characterise.experiments import (
 )
 from nestml_codium.model.characterise.mix import mix_response
 from nestml_codium.model.characterise.onset import find_onset
-from nestml_codium.model.characterise.options import PARTS
+from nestml_codium.model.characterise.options import PARTS, panel_options
 from nestml_codium.model.characterise.screen import screen_response
 from nestml_codium.model.characterise.train import (
     port_drives,
@@ -42,12 +42,17 @@ from nestml_codium.model.characterise.train import (
 
 
 def characterise_events(
-    model: Model, opts: dict, parts: list[str] | None = None, resume: dict[str, Any] | None = None
+    model: Model,
+    opts: dict,
+    parts: list[str] | None = None,
+    resume: dict[str, Any] | None = None,
+    panels: list[int] | None = None,
 ) -> Iterator[dict[str, Any]]:
     """The experiments as events: the facts and the notes, then the parts asked for (all of them by default).
 
-    *resume* has what a sweep, a curve or a screen had made when it was stopped (made with the same settings): those
-    points come at once and only the rest is simulated."""
+    *resume* has what a sweep, a curve or a panel of the screen (``resume["screen"][index]``) had made when it was
+    stopped (made with the same settings): those points come at once and only the rest is simulated. *panels* are the
+    indexes of the panels of the screen to make (None: all of them)."""
     resume = resume or {}
     wanted = list(PARTS) if parts is None else [p for p in PARTS if p in parts]
     probe = model.make(float(opts["step"]))
@@ -148,13 +153,26 @@ def characterise_events(
     if current is not None:
         yield from with_current()
     if "screen" in wanted:  # the last: the quick figures and the curve do not wait for it
-        needs_onset = str(opts["screen_measure"]) == "rate" and opts["screen_current"] is None
-        yield {
-            "part": "screen",
-            "data": screen_response(
-                model, opts, primary, ports, current, onset() if needs_onset else None, budget, resume.get("screen")
-            ),
-        }
+        everyone = opts["screens"]
+        for index in range(len(everyone)) if panels is None else panels:
+            panel = panel_options(opts, everyone[index])
+            needs_onset = str(panel["screen_measure"]) == "rate" and panel["screen_current"] is None
+            yield {
+                "part": "screen",
+                "data": {
+                    "index": index,
+                    "panel": screen_response(
+                        model,
+                        panel,
+                        primary,
+                        ports,
+                        current,
+                        onset() if needs_onset else None,
+                        budget,
+                        (resume.get("screen") or {}).get(str(index)),  # JSON keys are text
+                    ),
+                },
+            }
 
 
 def characterise(model: Model, opts: dict, parts: list[str] | None = None) -> dict[str, Any]:

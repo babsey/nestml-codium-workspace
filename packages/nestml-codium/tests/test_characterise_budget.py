@@ -89,7 +89,7 @@ def test_the_sweep_is_stopped_the_same_way(monkeypatch):
 def test_a_screen_that_runs_out_of_time_keeps_the_values_it_made_and_is_not_whole(monkeypatch):
     _with_clock(monkeypatch)
     result = characterise(model(), parse_options({**QUICK, "part_budget": 5.0}), ["screen"])
-    screen = result["screen"]
+    screen = result["screen"][0]
     assert screen["incomplete"]["done"] < screen["incomplete"]["of"] == 5
     assert (
         len(screen["values"]) == len(screen["results"]) == screen["incomplete"]["done"]
@@ -99,7 +99,7 @@ def test_a_screen_that_runs_out_of_time_keeps_the_values_it_made_and_is_not_whol
 
 def test_a_figure_that_finishes_in_time_says_nothing_and_a_figure_that_is_complete_is_whole():
     result = characterise(model(), parse_options(QUICK), ["fi", "screen"])
-    assert result["limits"] == {} and "incomplete" not in result["screen"]
+    assert result["limits"] == {} and "incomplete" not in result["screen"][0]
     assert part_done(result, "screen", {"screen"})
 
 

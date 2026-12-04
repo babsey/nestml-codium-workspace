@@ -1,7 +1,7 @@
 // How long a run will take, before it is made: the simulated time of the figures that would be made, in time steps, over
 // the speed of the last run (steps a second). A guess, and said to be: the model decides how fast a step is.
 
-import type { CharOptions, Characterisation } from "./api";
+import type { CharOptions, Characterisation, ScreenOptions } from "./api";
 import type { GroupId } from "./characterisation-groups";
 
 export const RUN_LIMIT_S = 150; // the limit of the whole run when the setting `run_budget` is not typed (`runner.TIMEOUT_S`)
@@ -35,8 +35,19 @@ export function workMs(options: Partial<CharOptions>, parts: readonly GroupId[],
     const v = (options as Record<string, unknown>)[key];
     return typeof v === "number" && Number.isFinite(v) ? v : DEFAULTS[key];
   };
-  const measure = options.screen_measure ?? "rate";
-  const grid = n("screen_points") * (options.screen_param2 ? n("screen_points2") : 1);
+  // each panel of the screen is a screen of its own; the settings that are not in a panel are the one panel
+  const panels = options.screens?.length ? options.screens : [options];
+  const screen = panels.reduce((sum, panel) => {
+    const own = (key: keyof ScreenOptions): number => {
+      const v = panel[key];
+      return typeof v === "number" && Number.isFinite(v) ? v : DEFAULTS[key];
+    };
+    const grid = own("screen_points") * (panel.screen_param2 ? own("screen_points2") : 1);
+    const measure = panel.screen_measure ?? "rate";
+    return (
+      sum + grid * (measure === "psp" ? 100 : measure === "onset" ? ONSET_RUNS * ONSET_MS : own("screen_duration"))
+    );
+  }, 0);
   const per: Record<GroupId, number> = {
     psp: 200 * ports,
     train: n("train_duration") * ports,
@@ -46,7 +57,7 @@ export function workMs(options: Partial<CharOptions>, parts: readonly GroupId[],
     ramp: hasCurrent ? n("ramp_duration") : 0,
     noise: hasCurrent ? n("noise_duration") : 0,
     fi: hasCurrent ? (n("fi_points") + n("fi_fine_before") + n("fi_fine_after") + 1) * n("fi_duration") : 0,
-    screen: grid * (measure === "psp" ? 100 : measure === "onset" ? ONSET_RUNS * ONSET_MS : n("screen_duration")),
+    screen,
   };
   const currentFigures = parts.some((p) => ["pulse", "ramp", "noise", "fi"].includes(p));
   const search = hasCurrent && currentFigures ? ONSET_RUNS * ONSET_MS : 0; // the onset is searched once for them

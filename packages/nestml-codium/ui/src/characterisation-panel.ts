@@ -3,10 +3,12 @@
 // text it ran for is remembered so the tab can say when the model has changed since.
 
 import type { CharEvent, CharOptions, Characterisation } from "./api";
-import { applyEvent, emptyResult, fiProgress, readSettings, SETTINGS, sweepProgress } from "./characterisation-model";
+import { applyEvent, emptyResult, fiProgress, SETTINGS, sweepProgress } from "./characterisation-model";
 import { ALL_PARTS, GENERAL_KEYS, GROUP_PARTS, GROUPS, Groups, MARKER, type GroupId } from "./characterisation-groups";
 import { fillPlaceholders, makeField, type Field } from "./characterisation-form";
 import { Estimate, workMs } from "./characterisation-estimate";
+import { readRun, ScreenPanels } from "./characterisation-panels";
+import { INTRO, progressText, summaryOf } from "./characterisation-text";
 import { viewBar } from "./characterisation-views";
 import { VariablePicker } from "./characterisation-variables";
 import { DEFAULT_WIDTH, renderResult } from "./characterisation-view";
@@ -34,9 +36,16 @@ export class CharacterisationPanel {
   private readonly fields = new Map<string, Field>();
   private readonly guess = el("p", "ch-estimate"); // how long the figures that are open will take
   private readonly estimator = new Estimate();
-  private readonly intro = this.makeIntro();
+  private readonly intro = el("p", "ch-note", INTRO);
   private readonly problem = el("div", "ch-problem-slot");
   private readonly notes = el("div", "ch-notes");
+  private readonly screens = new ScreenPanels(
+    (field) => this.commit(field, "screen"), // a field of a panel
+    () => {
+      this.refreshEstimate(); // a panel was added or removed
+      void this.changed("screen");
+    },
+  );
   private readonly groups = new Groups((keys, group) => this.form(keys, group));
   private readonly fresh = new Set<GroupId>(); // the groups whose plot on the screen is of this model, text and settings
   private requested: GroupId[] = []; // the parts of the latest run, until its result is shown
@@ -93,18 +102,9 @@ export class CharacterisationPanel {
     await this.start([...new Set([...wanted, ...rest])]);
   }
 
-  private makeIntro(): HTMLElement {
-    return el(
-      "p",
-      "ch-note",
-      "Run simulates the neuron of this model with NESTML's Python code, as in the figures of the NESTML model pages: " +
-        "the response to one spike, the response to a current pulse, and the f-I curve. It takes a few seconds. " +
-        "The buttons below choose what is shown: the behaviour of the synapses, or the response to stimuli.",
-    );
-  }
-
   /** The fields of some settings; they are made once and stay, whatever is drawn again. */
   private form(keys: readonly string[], group: GroupId | "general"): HTMLElement {
+    if (group === "screen") return this.screens.element; // the panels of the screen have fields of their own
     const form = el("div", "ch-form");
     for (const s of SETTINGS.filter((x) => keys.includes(x.key))) {
       // a change of a setting makes the figures that depend on it again, no others (Enter or leaving the field)
@@ -123,7 +123,7 @@ export class CharacterisationPanel {
   }
 
   private settings(): { options: Partial<CharOptions>; error: string | null } {
-    return readSettings(Object.fromEntries([...this.fields].map(([k, f]) => [k, f.value])));
+    return readRun(this.fields, this.screens);
   }
 
   /** The charts are drawn as wide as the panel, so that their text keeps its size and the plot takes the room. */
@@ -188,9 +188,10 @@ export class CharacterisationPanel {
     this.arrived = null;
     this.draw();
     this.refreshEstimate();
-    this.summaryText = note ? this.summary({ ...result, cached: false }) + note : this.summary(result);
+    this.summaryText = note ? summaryOf({ ...result, cached: false }) + note : summaryOf(result);
     this.status.textContent = this.summaryText;
     fillPlaceholders(this.fields, result);
+    this.screens.fillPlaceholders(result);
   }
 
   /** Stop the run that is going: the server stops the worker when the request is given up. */
@@ -357,13 +358,7 @@ export class CharacterisationPanel {
           }
           applyEvent(partial, event);
           this.arrived?.add(event.part);
-          const fi = fiProgress(partial);
-          const sweep = sweepProgress(partial);
-          if (event.part === "sweep_point" && sweep) {
-            this.status.textContent = `Rate sweep: ${sweep.done} of ${sweep.total} rates…`;
-          }
-          if (event.part === "fi_point" && fi)
-            this.status.textContent = `f-I curve: ${fi.done} of ${fi.total} currents…`;
+          this.status.textContent = progressText(partial, event.part) ?? this.status.textContent;
           this.soon();
         },
         stop.signal,
@@ -389,10 +384,5 @@ export class CharacterisationPanel {
       this.status.textContent = `failed: ${(e as Error).message}`;
       this.draw();
     }
-  }
-
-  private summary(r: Characterisation): string {
-    if (r.verdict !== "ok") return "";
-    return `${r.model ?? "model"}: ${r.duration_s} s${r.cached ? " (from the cache)" : ""}`;
   }
 }

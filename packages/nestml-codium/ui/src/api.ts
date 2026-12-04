@@ -80,6 +80,7 @@ export interface CharOptions {
   screen_points: number;
   screen_current: number | null;
   screen_duration: number;
+  screens: ScreenOptions[]; // the panels of the screen: each has the screen_* settings
   part_budget: number; // s: the time one long figure (sweep, f-I curve, screen) may take
   run_budget: number; // s: the time the whole run may take (the server stops it after that)
 }
@@ -141,35 +142,49 @@ export interface Characterisation {
     fine: { onset: number | null; step: number; currents: number[]; rates: (number | null)[] } | null;
     no_onset?: boolean; // the neuron did not fire with any current that was tried: there is no fine segment
   } | null;
-  /** One measure of the model for each value of one of its parameters (`message`: why there is none). */
-  screen?: {
-    param: string | null;
-    measure: "rate" | "psp" | "onset";
-    unit: string | null; // the unit of the parameter
-    baseline?: number; // its value in the model
-    values: number[];
-    results: (number | null)[]; // null: the measure does not exist for that value (no spike, for the onset)
-    duration?: number;
-    current?: number | null; // the constant current of the rate
-    port?: string | null; // the spike port of the PSP
-    weight?: number | null;
-    message: string;
-    /** With a second parameter: its name, unit, value in the model and values, and `grid[j][i]` for `values2[j]`, `values[i]`. */
-    param2?: string;
-    unit2?: string;
-    baseline2?: number;
-    values2?: number[];
-    grid?: (number | null)[][];
-    /** The screen was stopped by its time budget after `done` of `of` values. */
-    incomplete?: { done: number; of: number; after_s: number };
-  } | null;
+  /** The panels of the parameter screen, in order (null: not made yet). */
+  screen?: (ScreenResult | null)[];
   /** The long figures that were stopped by their time budget: how far each got. */
   limits?: Record<string, { after_s: number; done: number; of: number }>;
   notes?: string[];
   duration_s: number;
   cached: boolean;
 }
-/** One part of a characterisation, sent as soon as it is made (`stage` tells what is going on and is not part of it). */
+/** One measure of the model for each value of one of its parameters: a panel of the screen (`message`: why none). */
+export interface ScreenResult {
+  param: string | null;
+  measure: "rate" | "psp" | "onset";
+  unit: string | null; // the unit of the parameter
+  baseline?: number; // its value in the model
+  values: number[];
+  results: (number | null)[]; // null: the measure does not exist for that value (no spike, for the onset)
+  duration?: number;
+  current?: number | null; // the constant current of the rate
+  port?: string | null; // the spike port of the PSP
+  weight?: number | null;
+  message: string;
+  /** With a second parameter: its name, unit, value in the model and values, and `grid[j][i]` for `values2[j]`, `values[i]`. */
+  param2?: string;
+  unit2?: string;
+  baseline2?: number;
+  values2?: number[];
+  grid?: (number | null)[][];
+  /** The screen was stopped by its time budget after `done` of `of` values. */
+  incomplete?: { done: number; of: number; after_s: number };
+}
+/** The settings of one panel of the screen. */
+export type ScreenOptions = Pick<
+  CharOptions,
+  | "screen_param"
+  | "screen_param2"
+  | "screen_points2"
+  | "screen_measure"
+  | "screen_from"
+  | "screen_to"
+  | "screen_points"
+  | "screen_current"
+  | "screen_duration"
+>;
 /** The response to a train on every spike port at once (the part `mix`). */
 export type MixRun = CharTrace & {
   duration: number;
@@ -177,6 +192,7 @@ export type MixRun = CharTrace & {
   rate: number; // the output rate of the neuron (Hz)
   ports: { port: string; effect: "excitatory" | "inhibitory"; rate: number; weight: number; inputs: number[] }[];
 };
+/** One part of a characterisation, sent as soon as it is made (`stage` tells what is going on and is not part of it). */
 export interface CharEvent {
   part: string;
   data?: unknown;

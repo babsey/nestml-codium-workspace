@@ -41,7 +41,7 @@ def fresh() -> dict[str, Any]:
         "ramp": None,
         "noise": None,
         "fi": None,
-        "screen": None,
+        "screen": [],  # the panels of the parameter screen, in order (None: not made yet)
         "limits": {},
         "notes": [],
     }
@@ -60,8 +60,12 @@ def merge(result: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
     part, data = event["part"], event.get("data")
     if part in ("verdict", "meta"):
         result.update(data)
-    elif part in ("psp", "train", "mix", "pulse", "ramp", "noise", "screen"):
+    elif part in ("psp", "train", "mix", "pulse", "ramp", "noise"):
         result[part] = data
+    elif part == "screen":  # one panel of the parameter screen: {index, panel}
+        panels = result["screen"]
+        panels.extend([None] * (data["index"] + 1 - len(panels)))
+        panels[data["index"]] = data["panel"]
     elif part == "limit":
         result["limits"][data["part"]] = {k: v for k, v in data.items() if k != "part"}
     elif part == "notes":
@@ -118,9 +122,13 @@ def notes_for(meta: dict[str, Any], opts: dict[str, Any]) -> list[str]:
 
 def events_of(part: str, data: Any) -> Iterator[dict[str, Any]]:
     """The events that make up a part, from the part as it is kept (a part that was made before, shown again)."""
-    if part in ("psp", "train", "mix", "pulse", "ramp", "noise", "screen"):
+    if part in ("psp", "train", "mix", "pulse", "ramp", "noise"):
         if data is not None:
             yield {"part": part, "data": data}
+    elif part == "screen":  # the panels as they are kept: a list, a panel that was not made is None
+        for index, panel in enumerate(data or []):
+            if panel is not None:
+                yield {"part": "screen", "data": {"index": index, "panel": panel}}
     elif part == "sweep":
         duration = data[0]["duration"] if data else 0.0
         plan = {"duration": duration, "ports": [{k: s[k] for k in ("port", "weight", "rates")} for s in data]}
@@ -145,7 +153,9 @@ def part_done(result: dict[str, Any], part: str, seen: set[str]) -> bool:
     """Whether a part is all there: its event has come (``seen`` has the names of the events that did), and for a curve
     every point of it."""
     if part == "screen":
-        return part in seen and not (result["screen"] or {}).get("incomplete")
+        panels = result["screen"]
+        wanted = len(result.get("options", {}).get("screens") or [None])
+        return part in seen and len(panels) == wanted and all(p is not None and not p.get("incomplete") for p in panels)
     if part in ("psp", "train", "mix", "pulse", "ramp", "noise"):
         return part in seen
     if part == "sweep":

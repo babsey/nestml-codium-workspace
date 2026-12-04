@@ -133,7 +133,7 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
     cache is keyed with the NESTML version and an engine number.
     The tab has three views (Synapse, Stimuli, Parameters); the last screens one parameter of the model (the rate, the
     response to a spike or the onset current against its value).
-    The screen takes a second parameter (a curve for each of its values, a heatmap, or a smooth plane).
+    The screen takes a second parameter (a curve for each of its values, a heatmap, or a smooth plane). It is a list of panels, added and removed for any parameter, each with settings of its own and kept on its own.
     The bursting train has settings (spikes in a burst, gap). A mix of trains: one run with a train on every spike port at once.
     The noisy current can be an Ornstein-Uhlenbeck current (kind and correlation time).
     NEXT: synaptic noise (see

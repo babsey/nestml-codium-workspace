@@ -12,7 +12,7 @@ QUICK = {"screen_points": 5, "screen_duration": 100.0, "fi_points": 3, "fi_durat
 
 
 def screen(raw=None, m=None):
-    return characterise(m or model(), parse_options({**QUICK, **(raw or {})}), ["screen"])["screen"]
+    return characterise(m or model(), parse_options({**QUICK, **(raw or {})}), ["screen"])["screen"][0]
 
 
 def test_the_rate_at_a_constant_current_changes_with_the_parameter_and_the_values_hold_the_one_of_the_model():
@@ -81,7 +81,7 @@ def test_the_screen_comes_last_and_depends_on_its_own_settings_and_the_weight_on
     assert PARTS[-1] == "screen"
     order = [e["part"] for e in characterise_events(model(), parse_options(QUICK), ["fi", "screen"])]
     assert order.index("fi_plan") < order.index("screen")
-    assert "screen_param" in PART_KEYS["screen"] and "fi_points" not in PART_KEYS["screen"]
+    assert "screen_param" in PART_KEYS["screen_panel"] and "fi_points" not in PART_KEYS["screen_panel"]
     assert part_options("screen", parse_options({"fi_max": 9.0})) == part_options("screen", parse_options({}))
 
 
@@ -158,10 +158,10 @@ def test_a_grid_that_runs_out_of_time_keeps_the_rows_it_began_and_is_not_whole(m
 
     monkeypatch.setattr(suite_module, "Budget", lambda limit: Budget(limit, Clock()))
     opts = parse_options({**QUICK, "screen_param2": "V_th", "screen_points2": 4, "part_budget": 5.0})
-    r = characterise(base_model(), opts, ["screen"])["screen"]
+    r = characterise(base_model(), opts, ["screen"])["screen"][0]
     assert r["incomplete"]["of"] == 20 and r["incomplete"]["done"] < 20
     assert len(r["values2"]) == len(r["grid"]) < 4
-    assert not part_done({"screen": r}, "screen", {"screen"})
+    assert not part_done({"screen": [r]}, "screen", {"screen"})
 
 
 def test_the_second_parameter_and_its_values_are_settings_that_are_checked_and_part_of_the_screen():
@@ -170,4 +170,4 @@ def test_the_second_parameter_and_its_values_are_settings_that_are_checked_and_p
     for bad in ({"screen_param2": "a b"}, {"screen_points2": 1}, {"screen_points2": 8}):
         with pytest.raises(ValueError):
             parse_options(bad)
-    assert {"screen_param2", "screen_points2"} <= set(PART_KEYS["screen"])
+    assert {"screen_param2", "screen_points2"} <= set(PART_KEYS["screen_panel"])

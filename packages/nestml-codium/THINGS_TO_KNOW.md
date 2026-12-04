@@ -515,6 +515,22 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   above them. The open state of a `<details>` is written by its `toggle` event, which comes a moment after the click: in
   e2e wait for the stored value before reloading, and open the group and its Settings before `fill` (the helper `setting`
   in `e2e/characterisation-run.mjs`), the fields of a closed group are hidden.
+- **The panels of the screen** (`options.screens`, `characterisation-panels.ts`): the parameter screen is a list of 1 to `MAX_PANELS` (6) panels,
+  each with the nine `screen_*` settings of its own. The server parses `screens` (a list of objects with `screen_*` keys, each checked as the
+  flat ones are); the flat `screen_*` settings are the base of every panel (a key a panel does not give) and, when there is no `screens`, the one
+  panel. A panel is the old screen: `PART_KEYS["screen_panel"]` are its settings, and **each panel is kept on its own** under that key with the
+  settings of that panel (`options.panel_options(opts, panel)`, the runner's `_kept_panels`, `_missing_panels`, `_has`), so adding a panel, or
+  changing one, makes only that panel; a panel is found by its settings, not its place (swapping two makes nothing). The worker gets `panels`,
+  the indexes to make, and `resume["screen"]` is the stopped panels by index as text (`"0"`: JSON keys); a panel comes as one `screen` event
+  `{index, panel}` as soon as it is made, `result["screen"]` is the list (`merge` and `applyEvent` fill it; a `meta` event cuts it to the number
+  of panels asked for, so a panel that was removed goes), and a panel that was stopped by its time limit is kept as `partial_screen_panel`.
+  `PART_KEYS["screen"]` is only `step`, `weight` and `screens`: the part is never kept whole. In the page `ScreenPanels` makes an editor for each
+  panel (fields made once and kept), "Add parameter" (a text field with the model's parameters, up to 6) and a remove button (not for the last
+  panel); the fields of a panel are named like the settings with `, panel N` after the first (`Values, panel 2`) so that a field can be told from
+  another's, and each has its own `<datalist>` (an id each). They are in the group's Settings; `readRun` puts them into `options.screens`, and the
+  fields of the run are read without the `screen_*` ones (`readSettings(values, include)`). `renderScreen` draws a block for each panel (a heading
+  `N: parameter` when there are several, "Computing…" for one not made yet), `ENGINE` is 7. `screen_points2` is an integer setting (a float made
+  one setting two keys of a kept panel, 4 and 4.0).
 - **The parameter screen** (part `screen`, `screen.py`, `renderScreen` in `characterisation-screen.ts`): a parameter of the model is
   changed over `screen_from`..`screen_to` times its value (`screen_points` values) and one measure is made for each: `rate` at a constant
   current (`screen_current`, default 1.5x the onset), `psp` (the peak of the response to one spike on the first spike port, one weight for

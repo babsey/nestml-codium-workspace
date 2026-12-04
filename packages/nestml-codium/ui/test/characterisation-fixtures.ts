@@ -74,18 +74,23 @@ export const RESULT: Characterisation = {
     duration: 500,
     fine: { onset: 375, step: 1, currents: [375, 376, 377], rates: [0, 16, 18] },
   },
-  screen: {
-    param: "tau_m",
-    measure: "rate",
-    unit: "ms",
-    baseline: 10,
-    values: [5, 10, 15],
-    results: [0, 20, 40],
-    duration: 300,
-    current: 560,
-    message: "",
-  },
+  screen: [
+    {
+      param: "tau_m",
+      measure: "rate",
+      unit: "ms",
+      baseline: 10,
+      values: [5, 10, 15],
+      results: [0, 20, 40],
+      duration: 300,
+      current: 560,
+      message: "",
+    },
+  ],
   notes: [],
   duration_s: 3.1,
   cached: false,
 };
+
+/** The one panel of the parameter screen in the result above. */
+export const PANEL = RESULT.screen![0]!;

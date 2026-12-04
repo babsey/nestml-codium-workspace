@@ -23,9 +23,9 @@ from typing import Any
 
 from nestml_codium.model.characterise.events import events_of, fresh, merge, notes_for, part_done
 from nestml_codium.model.characterise.generated import GeneratedCode, text_key
-from nestml_codium.model.characterise.options import parse_options, parse_parts
+from nestml_codium.model.characterise.options import panel_options, parse_options, parse_parts
 from nestml_codium.model.characterise.part_cache import PartCache
-from nestml_codium.model.characterise.partial import LONG_PARTS, PARTIAL, partials
+from nestml_codium.model.characterise.partial import LONG_PARTS, PARTIAL, SCREEN_PANEL, partials, unfinished_panels
 from nestml_codium.model.characterise.run_stream import RunStream
 from nestml_codium.model.characterise.slots import Slots
 from nestml_codium.model.characterise.store import ResultStore
@@ -66,8 +66,8 @@ class Characteriser:
         known = self._parts.lookup("verdict", code, {})
         if known is not None:
             return {**fresh(), **known, "cached": True}
-        if self._parts.lookup("meta", code, effective) is None or any(
-            self._parts.lookup(part, code, effective) is None for part in wanted
+        if self._parts.lookup("meta", code, effective) is None or not all(
+            self._has(part, code, effective) for part in wanted
         ):
             return None
         result = fresh()
@@ -116,7 +116,7 @@ class Characteriser:
             {"part": "notes", "data": notes_for(facts, effective)},
         ]
         for part in parts:
-            data = self._parts.lookup(part, code, effective)
+            data = self._kept_panels(code, effective) if part == "screen" else self._parts.lookup(part, code, effective)
             if data is not None or part in ("pulse", "ramp", "noise", "fi") and facts.get("current") is None:
                 events.extend(events_of(part, data))
         return iter(events)
@@ -130,7 +130,7 @@ class Characteriser:
             yield {"part": "meta", "data": {"duration_s": 0.0, "cached": True}}
             return
         served = self._served(code, effective, parts)
-        missing = [p for p in parts if served is None or self._parts.lookup(p, code, effective) is None]
+        missing = [p for p in parts if served is None or not self._has(p, code, effective)]
         if served is not None:
             yield from served
             if not missing or (
@@ -178,12 +178,24 @@ class Characteriser:
     def _resume(self, code: str, effective: dict, parts: list[str]) -> dict[str, Any]:
         """What the figures that are asked for had made when they were stopped (same settings), for the worker."""
         found = {p: self._parts.lookup(PARTIAL + p, code, effective) for p in parts if p in LONG_PARTS}
-        return {p: data for p, data in found.items() if data is not None}
+        found = {p: data for p, data in found.items() if data is not None}
+        if "screen" in parts:  # by the index of the panel, as text (it goes to the worker as JSON)
+            stopped = {}
+            for i in self._missing_panels(code, effective):
+                panel = panel_options(effective, effective["screens"][i])
+                data = self._parts.lookup(PARTIAL + SCREEN_PANEL, code, panel)
+                if data is not None:
+                    stopped[str(i)] = data
+            if stopped:
+                found["screen"] = stopped
+        return found
 
     def _keep_partial(self, code: str, effective: dict, result: dict, parts: list[str], seen: set[str]) -> None:
         """The points of a long figure that was begun and is not whole: the next run goes on from them."""
         for part, data in partials(result, parts, seen).items():
             self._parts.keep(PARTIAL + part, code, effective, data)
+        for index, panel in unfinished_panels(result).items():
+            self._parts.keep(PARTIAL + SCREEN_PANEL, code, panel_options(effective, effective["screens"][index]), panel)
 
     def _no_current(self, code: str, effective: dict) -> bool:
         meta = self._parts.lookup("meta", code, effective)
@@ -200,16 +212,33 @@ class Characteriser:
                 effective,
                 {**{k: v for k, v in event["data"].items() if k != "options"}, "findings": findings},
             )
-        elif (
-            part in ("psp", "train", "mix", "pulse", "ramp", "noise")
-            or part == "screen"
-            and part_done(result, "screen", seen)
-        ):
+        elif part in ("psp", "train", "mix", "pulse", "ramp", "noise"):
             self._parts.keep(part, code, effective, result[part])
+        elif part == "screen":  # a panel is kept as soon as it is whole, on its own
+            panel = event["data"]["panel"]
+            if not panel.get("incomplete"):
+                index = event["data"]["index"]
+                self._parts.keep(SCREEN_PANEL, code, panel_options(effective, effective["screens"][index]), panel)
         elif part in ("sweep_plan", "sweep_point") and part_done(result, "sweep", seen):
             self._parts.keep("sweep", code, effective, result["sweep"])
         elif part in ("fi_plan", "fi_point") and part_done(result, "fi", seen):
             self._parts.keep("fi", code, effective, result["fi"])
+
+    # -- the panels of the parameter screen: each is kept on its own ----------------
+    def _kept_panels(self, code: str, effective: dict) -> list[dict | None]:
+        """The panels of the screen that were made before (None for one that was not), in order."""
+        return [
+            self._parts.lookup(SCREEN_PANEL, code, panel_options(effective, panel)) for panel in effective["screens"]
+        ]
+
+    def _missing_panels(self, code: str, effective: dict) -> list[int]:
+        return [i for i, data in enumerate(self._kept_panels(code, effective)) if data is None]
+
+    def _has(self, part: str, code: str, effective: dict) -> bool:
+        """Whether a part was made before (the screen: every panel of it)."""
+        if part == "screen":
+            return not self._missing_panels(code, effective)
+        return self._parts.lookup(part, code, effective) is not None
 
     def _events(self, code: str, options: dict, parts: list[str], state: dict) -> Iterator[dict]:
         """The events of one worker process, and ``end`` when it finished by itself. Closing this stops the worker."""
@@ -220,5 +249,6 @@ class Characteriser:
             "parts": parts,
             "cache": str(folder) if folder else None,
             "resume": self._resume(code, options, parts),
+            "panels": self._missing_panels(code, options) if "screen" in parts else None,
         }
         return worker_events(self._python, request, self._limit(options), state)

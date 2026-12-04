@@ -1,6 +1,6 @@
 // The characterisation tab without the DOM: which variables are plotted, what a setting field means, how a value reads.
 
-import type { CharEvent, CharOptions, CharTrace, Characterisation, MixRun } from "./api";
+import type { CharEvent, CharOptions, CharTrace, Characterisation, MixRun, ScreenResult } from "./api";
 
 export const MAX_EXTRA_PLOTS = 3; // besides the main variable, so a model with twenty state variables stays readable
 
@@ -150,10 +150,19 @@ export const SETTINGS: Setting[] = [
   { key: "step", label: "Time step", unit: "ms", auto: false, step: "any" },
 ];
 
-/** The settings in the fields: a number, or null for an empty field of an "auto" setting. A bad field is an error text. */
-export function readSettings(values: Record<string, string>): { options: Partial<CharOptions>; error: string | null } {
+/** Whether a setting is one of a panel of the parameter screen (each panel has fields of its own for these). */
+export const isPanelSetting = (s: Setting): boolean => s.key.startsWith("screen_");
+
+/**
+ * The settings in the fields: a number, or null for an empty field of an "auto" setting. A bad field is an error text.
+ * Only the settings that *include* says yes to are read (the settings of the run, or those of a panel of the screen).
+ */
+export function readSettings(
+  values: Record<string, string>,
+  include: (s: Setting) => boolean = () => true,
+): { options: Partial<CharOptions>; error: string | null } {
   const options: Record<string, number | string | null> = {};
-  for (const s of SETTINGS) {
+  for (const s of SETTINGS.filter(include)) {
     const raw = (values[s.key] ?? "").trim();
     if (raw === "") {
       if (s.auto) options[s.key] = null;
@@ -184,7 +193,7 @@ export function emptyResult(): Characterisation {
     ramp: null,
     noise: null,
     fi: null,
-    screen: null,
+    screen: [],
     limits: {},
     notes: [],
     duration_s: 0,
@@ -199,6 +208,9 @@ export function applyEvent(r: Characterisation, event: CharEvent): Characterisat
     case "verdict":
     case "meta":
       Object.assign(r, data);
+      // a panel that was removed: the facts of the run say how many there are now
+      if (r.options?.screens && r.screen && r.screen.length > r.options.screens.length)
+        r.screen = r.screen.slice(0, r.options.screens.length);
       break;
     case "psp":
     case "train":
@@ -206,9 +218,17 @@ export function applyEvent(r: Characterisation, event: CharEvent): Characterisat
     case "pulse":
     case "ramp":
     case "noise":
-    case "screen":
       (r as unknown as Record<string, unknown>)[event.part] = data;
       break;
+    case "screen": {
+      // one panel of the parameter screen: {index, panel}
+      const { index, panel } = data as { index: number; panel: ScreenResult };
+      const panels = [...(r.screen ?? [])];
+      while (panels.length <= index) panels.push(null);
+      panels[index] = panel;
+      r.screen = panels;
+      break;
+    }
     case "limit": {
       const { part, ...rest } = data as { part: string; after_s: number; done: number; of: number };
       r.limits = { ...r.limits, [part]: rest };
@@ -295,7 +315,5 @@ export function autoValues(r: Characterisation): Record<string, number | string 
     noise_std: r.noise?.std,
     fi_max: r.fi ? r.fi.currents[r.fi.currents.length - 1] : undefined,
     sweep_max: r.sweep?.[0]?.rates[r.sweep[0].rates.length - 1],
-    screen_current: r.screen?.current,
-    screen_param: r.screen?.param,
   };
 }

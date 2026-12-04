@@ -258,9 +258,7 @@ export function renderResult(
     wait("fi_plan", true)
       ? waiting("f-I curve", stopped)
       : limited(renderFiCurve(r, width, stopped || !!r.limits?.fi), r.limits?.fi, "currents"),
-    wait("screen")
-      ? waiting("Parameter screen", stopped)
-      : limited(renderScreen(r, width), r.screen?.incomplete, "values"),
+    wait("screen") ? waiting("Parameter screen", stopped) : renderScreen(r, width, progress),
   ];
   for (const note of r.notes ?? []) out.push(el("p", "ch-note", note));
   return out;

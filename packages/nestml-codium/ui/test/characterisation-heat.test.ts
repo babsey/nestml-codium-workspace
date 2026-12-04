@@ -5,7 +5,7 @@ import { chartCsv } from "../src/characterisation-export";
 import { drawHeat, LEVELS, level, nearest, position, scaleOf, type Heat } from "../src/characterisation-heat";
 import { STYLE_KEY } from "../src/characterisation-screen";
 import { renderResult } from "../src/characterisation-view";
-import { RESULT } from "./characterisation-fixtures";
+import { PANEL, RESULT } from "./characterisation-fixtures";
 
 const heat: Heat = {
   xs: [5, 10, 15],
@@ -100,7 +100,7 @@ describe("drawHeat", () => {
 describe("the scale under the screen", () => {
   it("says it is logarithmic when it is, and not otherwise", () => {
     const skewed = {
-      ...RESULT.screen!,
+      ...PANEL,
       param2: "V_th",
       unit2: "mV",
       baseline2: -55,
@@ -110,8 +110,8 @@ describe("the scale under the screen", () => {
         [0, 30, 280],
       ],
     };
-    const note = (grid: object) =>
-      renderResult({ ...RESULT, screen: { ...skewed, grid } as typeof skewed })[8].querySelectorAll(".ch-scale-note");
+    const note = (grid: (number | null)[][]) =>
+      renderResult({ ...RESULT, screen: [{ ...skewed, grid }] })[8].querySelectorAll(".ch-scale-note");
     expect(note(skewed.grid)).toHaveLength(2); // the heatmap and the plane
     expect(note(skewed.grid)[0].textContent).toContain("logarithmic");
     expect(
@@ -125,7 +125,7 @@ describe("the scale under the screen", () => {
 
 describe("the choice between the curves and the heatmap", () => {
   const two = {
-    ...RESULT.screen!,
+    ...PANEL,
     param2: "V_th",
     unit2: "mV",
     baseline2: -55,
@@ -136,7 +136,7 @@ describe("the choice between the curves and the heatmap", () => {
       [null, null, 8],
     ],
   };
-  const screen = () => renderResult({ ...RESULT, screen: two })[8];
+  const screen = () => renderResult({ ...RESULT, screen: [two] })[8];
   beforeEach(() => localStorage.clear());
 
   it("shows the curves first and has a heatmap with a cell for each pair", () => {

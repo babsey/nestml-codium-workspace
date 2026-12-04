@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from typing import Any
 
 DEFAULTS: dict[str, float | int | None] = {
     "step": 0.1,  # ms, the time step of the simulation
@@ -49,6 +50,7 @@ DEFAULTS: dict[str, float | int | None] = {
     "screen_points": 9,
     "screen_current": None,  # the constant current of the rate; None: 1.5 times the onset of the model
     "screen_duration": 300.0,  # ms of each run
+    "screens": None,  # the panels of the parameter screen (a list of the screen_* settings); None: one, from the above
     "part_budget": 30.0,  # s one long figure (sweep, f-I curve, screen) may take: it ends with the points it has
     "run_budget": 150.0,  # s the whole run may take: the worker is killed after it (the parts made so far are kept)
 }
@@ -99,11 +101,24 @@ LIMITS: dict[str, tuple[float, float]] = {
     "part_budget": (5.0, 600.0),
     "run_budget": (20.0, 1800.0),
 }
+MAX_PANELS = 6  # panels of the parameter screen
+SCREEN_KEYS = (
+    "screen_param",
+    "screen_param2",
+    "screen_measure",
+    "screen_from",
+    "screen_to",
+    "screen_points",
+    "screen_points2",
+    "screen_current",
+    "screen_duration",
+)  # the settings of one panel of the screen
 # settings that are words: a name of a parameter (None: automatic) and one of the measures
 IDENTIFIER_OPTIONS = {"screen_param", "screen_param2"}
 CHOICES: dict[str, tuple[str, ...]] = {"screen_measure": ("rate", "psp", "onset")}
 INTEGERS = {
     "screen_points",
+    "screen_points2",
     "fi_points",
     "fi_fine_before",
     "fi_fine_after",
@@ -147,16 +162,8 @@ def _word(key: str, value: object) -> str | None:
     return value
 
 
-def parse_options(raw: object) -> dict[str, float | int | None]:
-    """The effective settings: the defaults, changed by *raw* (a dict from the browser), each checked and limited."""
-    if raw is None:
-        raw = {}
-    if not isinstance(raw, dict):
-        raise ValueError("options must be an object")
-    unknown = sorted(set(raw) - set(DEFAULTS))
-    if unknown:
-        raise ValueError(f"unknown option: {', '.join(unknown)}")
-    out = dict(DEFAULTS)
+def _apply(out: dict, raw: dict) -> None:
+    """Put the settings in *raw* into *out*, each checked and limited."""
     for key, value in raw.items():
         if value is None and key in OPTIONAL:
             out[key] = None
@@ -170,12 +177,52 @@ def parse_options(raw: object) -> dict[str, float | int | None]:
         if not low <= value <= high:
             raise ValueError(f"option {key} must be between {low:g} and {high:g}")
         out[key] = int(value) if key in INTEGERS else float(value)
-    if out["screen_to"] <= out["screen_from"]:  # type: ignore[operator]
+
+
+def _panels(raw: object, base: dict) -> list[dict]:
+    """The panels of the screen: each is *base* (the screen_* settings) changed by what its entry in *raw* says."""
+    if raw is None:
+        return [dict(base)]
+    if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_PANELS:
+        raise ValueError(f"screens must be a list of 1 to {MAX_PANELS} panels")
+    panels = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            raise ValueError("each screen must be an object")
+        unknown = sorted(set(entry) - set(SCREEN_KEYS))
+        if unknown:
+            raise ValueError(f"unknown screen option: {', '.join(unknown)}")
+        panel = dict(base)
+        _apply(panel, entry)
+        if panel["screen_to"] <= panel["screen_from"]:
+            raise ValueError("screen_to must be larger than screen_from")
+        panels.append(panel)
+    return panels
+
+
+def panel_options(opts: dict, panel: dict) -> dict:
+    """The settings for one panel of the screen: the effective settings with the screen_* ones of that panel."""
+    return {**opts, **panel}
+
+
+def parse_options(raw: object) -> dict[str, Any]:
+    """The effective settings: the defaults, changed by *raw* (a dict from the browser), each checked and limited."""
+    if raw is None:
+        raw = {}
+    if not isinstance(raw, dict):
+        raise ValueError("options must be an object")
+    unknown = sorted(set(raw) - set(DEFAULTS))
+    if unknown:
+        raise ValueError(f"unknown option: {', '.join(unknown)}")
+    out = dict(DEFAULTS)
+    _apply(out, {k: v for k, v in raw.items() if k != "screens"})
+    if out["screen_to"] <= out["screen_from"]:
         raise ValueError("screen_to must be larger than screen_from")
-    if out["pulse_stop"] <= out["pulse_start"]:  # type: ignore[operator]
+    if out["pulse_stop"] <= out["pulse_start"]:
         raise ValueError("pulse_stop must be after pulse_start")
-    if out["pulse_stop"] > out["pulse_total"]:  # type: ignore[operator]
+    if out["pulse_stop"] > out["pulse_total"]:
         raise ValueError("pulse_stop must not be after pulse_total")
+    out["screens"] = _panels(raw.get("screens"), {key: out[key] for key in SCREEN_KEYS})
     return out
 
 
@@ -203,7 +250,8 @@ PART_KEYS: dict[str, list[str]] = {
     "ramp": ["step", "ramp_max", "ramp_duration"],
     "noise": ["step", "noise_mean", "noise_std", "noise_duration", "noise_seed", "noise_kind", "noise_tau"],
     "fi": ["step", "fi_max", "fi_points", "fi_duration", "fi_fine_before", "fi_fine_after", "fi_fine_step"],
-    "screen": [
+    "screen": ["step", "weight", "screens"],  # all the panels: they are kept one by one, as "screen_panel"
+    "screen_panel": [  # one panel of the screen, with the screen_* settings of that panel (``panel_options``)
         "step",
         "weight",
         "screen_param",

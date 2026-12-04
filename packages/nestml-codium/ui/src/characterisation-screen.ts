@@ -1,17 +1,17 @@
 // The parameter screen: one measure of the model against the value of one of its parameters. Text goes in through
 // textContent only (the name of a parameter and its unit are model text).
 
-import type { Characterisation } from "./api";
+import type { Characterisation, ScreenResult } from "./api";
 import { drawChart, formatTick } from "./characterisation-chart";
 import { drawHeat, scaleOf } from "./characterisation-heat";
 import { unitOf, withUnit } from "./characterisation-model";
-import { DEFAULT_WIDTH, section, tall } from "./characterisation-parts";
+import { DEFAULT_WIDTH, limitNote, section, tall } from "./characterisation-parts";
 import { el } from "./dom";
 
 const MAX_FAMILY = 7; // the curves of a second parameter (the setting allows 7 values)
 
 /** What each measure is called, as a sentence and as the label of the axis. */
-function measureName(r: Characterisation, s: NonNullable<Characterisation["screen"]>): { text: string; axis: string } {
+function measureName(r: Characterisation, s: ScreenResult): { text: string; axis: string } {
   if (s.measure === "psp") {
     const unit = unitOf(r, r.primary ?? "");
     return {
@@ -31,12 +31,41 @@ function measureName(r: Characterisation, s: NonNullable<Characterisation["scree
   };
 }
 
-export function renderScreen(r: Characterisation, width = DEFAULT_WIDTH): HTMLElement {
+/**
+ * The parameter screen: a block for each panel, in order. *progress* is set while a run is going or was stopped: a panel
+ * that is not there yet says so (a panel is there as soon as it is made).
+ */
+export function renderScreen(
+  r: Characterisation,
+  width = DEFAULT_WIDTH,
+  progress: { stopped: boolean } | null = null,
+): HTMLElement {
   const sec = section("Parameter screen");
-  const s = r.screen;
-  if (!s || !s.values.length) {
-    sec.append(el("p", "ch-empty", s?.message || "The parameter screen has not been made."));
-    return sec;
+  const count = Math.max(r.options?.screens?.length ?? 0, r.screen?.length ?? 0, 1);
+  for (let i = 0; i < count; i++) {
+    const panel = r.screen?.[i];
+    const block = el("div", "ch-panel");
+    if (count > 1)
+      block.append(el("h4", "", `${i + 1}: ${panel?.param ?? r.options?.screens?.[i]?.screen_param ?? "…"}`));
+    if (!panel) {
+      const waits = progress ? (progress.stopped ? "Not made: the run was stopped." : "Computing…") : null;
+      block.append(el("p", waits ? "ch-note ch-wait" : "ch-empty", waits ?? "The parameter screen has not been made."));
+    } else {
+      block.append(...renderPanel(r, panel, width));
+      const limit = limitNote(panel.incomplete, "values");
+      if (limit) block.append(limit);
+    }
+    sec.append(block);
+  }
+  return sec;
+}
+
+/** What one panel shows: the note, and the curves, or the heatmap and the plane for two parameters. */
+function renderPanel(r: Characterisation, s: ScreenResult, width: number): HTMLElement[] {
+  const sec = el("div", "ch-panel-figure");
+  if (!s.values.length) {
+    sec.append(el("p", "ch-empty", s.message || "The parameter screen has not been made."));
+    return [sec];
   }
   const name = measureName(r, s);
   const unit = s.unit ?? "";
@@ -91,7 +120,7 @@ export function renderScreen(r: Characterisation, width = DEFAULT_WIDTH): HTMLEl
   );
   if (!two) {
     sec.append(curves);
-    return sec;
+    return [sec];
   }
   const field = {
     xs: s.values,
@@ -132,7 +161,7 @@ export function renderScreen(r: Characterisation, width = DEFAULT_WIDTH): HTMLEl
   }
   curves.append(legend);
   sec.append(styleChoice({ curves, heat, plane }), curves, heat, plane);
-  return sec;
+  return [sec];
 }
 
 export const STYLE_KEY = "nestml-codium-characterisation-screen-style";

@@ -1,0 +1,69 @@
+/* The panels of the parameter screen (see characterisation-panels.ts). */
+.ch-panels {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 0 2px;
+}
+.ch-panel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ch-panel-editor {
+  padding: 4px 8px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.ch-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ch-panel-remove {
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1.2;
+}
+.ch-panel-remove:hover {
+  color: var(--err);
+}
+.ch-panel-new {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ch-panel-pick {
+  flex: 0 1 180px;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 12px;
+}
+.ch-panel-add {
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+  font-size: 12px;
+}
+.ch-panel-add:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.ch-panel + .ch-panel {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}

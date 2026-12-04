@@ -7,12 +7,13 @@ import pytest
 # -- the settings --------------------------------------------------------------------------------------
 from characterise_support import Leaky, model
 from nestml_codium.model.characterise.experiments import Model, fi_curve, rheobase, simulate
-from nestml_codium.model.characterise.options import DEFAULTS, parse_options
+from nestml_codium.model.characterise.options import DEFAULTS, SCREEN_KEYS, parse_options
 from nestml_codium.model.characterise.suite import characterise
 
 
 def test_defaults_are_used_when_nothing_is_given():
-    assert parse_options(None) == DEFAULTS and parse_options({}) == DEFAULTS
+    only_panel = [{key: DEFAULTS[key] for key in SCREEN_KEYS}]  # the screen_* settings are the one panel of the screen
+    assert parse_options(None) == {**DEFAULTS, "screens": only_panel} == parse_options({})
 
 
 def test_a_given_setting_replaces_the_default_and_an_integer_stays_an_integer():

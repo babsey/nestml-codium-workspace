@@ -4,7 +4,7 @@ import { fillPlaceholders, makeField, type Field } from "../src/characterisation
 import { applyEvent, emptyResult, readSettings, SETTINGS } from "../src/characterisation-model";
 import { GENERAL_KEYS, GROUPS } from "../src/characterisation-groups";
 import { renderResult } from "../src/characterisation-view";
-import { RESULT } from "./characterisation-fixtures";
+import { PANEL, RESULT } from "./characterisation-fixtures";
 
 const setting = (key: string) => SETTINGS.find((s) => s.key === key)!;
 
@@ -43,38 +43,36 @@ describe("makeField", () => {
 });
 
 describe("what auto came to", () => {
-  it("names the parameter that was chosen and offers the parameters of the model", () => {
+  it("is shown in the empty fields of the settings that can be left to the model", () => {
     const fields = new Map<string, Field>();
-    const param = makeField(setting("screen_param"), () => {});
-    const current = makeField(setting("screen_current"), () => {});
-    document.body.append(param.label);
-    fields.set("screen_param", param.field);
-    fields.set("screen_current", current.field);
-    const r = {
-      ...RESULT,
-      options: { ...RESULT.options! },
-      parameters: [
-        { name: "tau_m", value: 10, unit: "ms" },
-        { name: "C_m", value: 250, unit: "pF" },
-      ],
-    };
-    fillPlaceholders(fields, r);
-    expect((param.field as HTMLInputElement).placeholder).toBe("auto: tau_m");
-    expect((current.field as HTMLInputElement).placeholder).toBe("auto: 560");
-    expect([...document.querySelectorAll("#ch-names-screen_param option")].map((o) => o.textContent)).toEqual([
-      "tau_m",
-      "C_m",
-    ]);
-    param.label.remove();
+    const weight = makeField(setting("train_weight"), () => {});
+    fields.set("train_weight", weight.field);
+    fillPlaceholders(fields, { ...RESULT, options: { ...RESULT.options! } });
+    expect((weight.field as HTMLInputElement).placeholder).toBe("auto: 6.7");
   });
 });
 
-it("the screen comes as one event and replaces the one before", () => {
+it("the screen comes as one event for each panel, and a panel replaces the one before", () => {
   const r = emptyResult();
-  applyEvent(r, { part: "screen", data: RESULT.screen as never });
-  expect(r.screen?.values).toEqual([5, 10, 15]);
-  applyEvent(r, { part: "screen", data: { ...RESULT.screen, values: [1] } as never });
-  expect(r.screen?.values).toEqual([1]);
+  applyEvent(r, { part: "screen", data: { index: 0, panel: PANEL } });
+  expect(r.screen?.[0]?.values).toEqual([5, 10, 15]);
+  applyEvent(r, { part: "screen", data: { index: 2, panel: { ...PANEL, values: [1] } } });
+  expect(r.screen).toHaveLength(3);
+  expect(r.screen?.[1]).toBeNull(); // not made yet
+  expect(r.screen?.[2]?.values).toEqual([1]);
+  applyEvent(r, { part: "screen", data: { index: 0, panel: { ...PANEL, values: [2] } } });
+  expect(r.screen?.[0]?.values).toEqual([2]);
+});
+
+it("the facts of a run say how many panels the screen has now: a panel that was removed is dropped", () => {
+  const r = emptyResult();
+  applyEvent(r, { part: "screen", data: { index: 0, panel: PANEL } });
+  applyEvent(r, { part: "screen", data: { index: 1, panel: { ...PANEL, param: "V_th" } } });
+  expect(r.screen).toHaveLength(2);
+  applyEvent(r, { part: "meta", data: { options: { ...RESULT.options!, screens: [{}] } } });
+  expect(r.screen).toHaveLength(1);
+  applyEvent(r, { part: "meta", data: { options: { ...RESULT.options!, screens: [{}, {}] } } });
+  expect(r.screen).toHaveLength(1); // more panels asked for than made: nothing is made up
 });
 
 it("a figure that was stopped by its time budget says so, and the curve is not waiting for the rest", () => {
@@ -89,8 +87,8 @@ it("a figure that was stopped by its time budget says so, and the curve is not w
 });
 
 it("a screen that was stopped keeps its values and says so; the time limit is a setting of every figure", () => {
-  const screen = { ...RESULT.screen!, values: [5, 10], results: [0, 20], incomplete: { done: 2, of: 3, after_s: 5 } };
-  const section = renderResult({ ...RESULT, screen })[8];
+  const screen = { ...PANEL, values: [5, 10], results: [0, 20], incomplete: { done: 2, of: 3, after_s: 5 } };
+  const section = renderResult({ ...RESULT, screen: [screen] })[8];
   expect(section.querySelectorAll("circle")).toHaveLength(2);
   expect(section.textContent).toContain("2 of 3 values are made");
   expect(GENERAL_KEYS).toContain("part_budget");
@@ -128,7 +126,7 @@ it("the kind of the noise is a choice from a list and its correlation time a num
 
 describe("the screen of two parameters", () => {
   const two = {
-    ...RESULT.screen!,
+    ...PANEL,
     param2: "V_th",
     unit2: "mV",
     baseline2: -55,
@@ -140,7 +138,7 @@ describe("the screen of two parameters", () => {
     ],
   };
   it("is a curve for each value of the second parameter, with a legend, and says what the second parameter is", () => {
-    const s = renderResult({ ...RESULT, screen: two })[8];
+    const s = renderResult({ ...RESULT, screen: [two] })[8];
     expect(s.querySelectorAll("path.ch-line")).toHaveLength(3);
     expect(s.querySelectorAll("circle")).toHaveLength(3 + 3 + 1); // the values that have a result
     expect([...s.querySelectorAll(".ch-legend li")].map((li) => li.textContent)).toEqual([
@@ -157,7 +155,7 @@ describe("the screen of two parameters", () => {
   });
   it("a grid that was stopped draws the rows it has", () => {
     const part = { ...two, values2: [-70], grid: [[0, 10, 20]], incomplete: { done: 3, of: 9, after_s: 5 } };
-    const s = renderResult({ ...RESULT, screen: part })[8];
+    const s = renderResult({ ...RESULT, screen: [part] })[8];
     expect(s.querySelectorAll("path.ch-line")).toHaveLength(1);
     expect(s.textContent).toContain("3 of 9 values are made");
   });

@@ -97,6 +97,7 @@ def events(
     parts: list[str] | None = None,
     cache: Path | None = None,
     resume: dict | None = None,
+    panels: list[int] | None = None,
 ) -> Iterator[dict]:
     """The characterisation as events (see ``events.py``): ``stage`` events while the code is made, then the parts.
 
@@ -141,7 +142,7 @@ def events(
                 build=lambda step, values: construct(cls, step, values),
             )
             yield {"part": "verdict", "data": {"verdict": "ok", "detail": None, "findings": findings}}
-            yield from characterise_events(model, options, parts, resume)
+            yield from characterise_events(model, options, parts, resume, panels)
         except Exception as exc:  # noqa: BLE001 (whatever the generated code does wrong is an outcome, not a crash)
             # most often the Python target's generated code that does not run (it misses a function such as `ln`)
             yield _verdict("cannot_simulate", f"the generated code failed: {type(exc).__name__}: {exc}", findings)
@@ -183,7 +184,10 @@ def main() -> None:
         cache = payload.get("cache")
         parts = parse_parts(payload.get("parts"))
         resume = payload.get("resume") if isinstance(payload.get("resume"), dict) else None
-        for event in events(payload["code"], payload.get("options"), parts, Path(cache) if cache else None, resume):
+        panels = payload.get("panels") if isinstance(payload.get("panels"), list) else None
+        for event in events(
+            payload["code"], payload.get("options"), parts, Path(cache) if cache else None, resume, panels
+        ):
             emit(event)
     except ValueError as exc:  # bad options: the server checks them first, so this is only a second line of defence
         emit(_verdict("internal", str(exc)))

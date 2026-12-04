@@ -36,7 +36,7 @@ def whole(model, raw, parts, resume=None):
 
 def cut(result, part, keep):
     """What a figure had made when it was stopped: the first *keep* numbers, the others not made."""
-    data = result[part]
+    data = result[part][0] if part == "screen" else result[part]  # a screen is a list of panels
     if part == "fi":
         return {**data, "rates": [r if i < keep else None for i, r in enumerate(data["rates"])], "fine": None}
     if part == "sweep":
@@ -68,7 +68,7 @@ def test_a_screen_that_was_stopped_goes_on_from_its_values_one_parameter_or_two(
         counted = Counting()
         full = whole(counted.model(), raw, ["screen"])
         again = Counting()
-        partial = full["screen"]
+        partial = full["screen"][0]
         if "grid" in partial:
             partial = {
                 **partial,
@@ -77,7 +77,7 @@ def test_a_screen_that_was_stopped_goes_on_from_its_values_one_parameter_or_two(
             }
         else:
             partial = cut(full, "screen", 2)
-        resumed = whole(again.model(), raw, ["screen"], {"screen": partial})
+        resumed = whole(again.model(), raw, ["screen"], {"screen": {"0": partial}})
         assert resumed["screen"] == full["screen"], raw
         assert again.made < counted.made, raw
 
@@ -96,7 +96,7 @@ def test_a_screen_with_a_figure_that_was_never_begun_is_made_whole():
         Counting().model(),
         parse_options(QUICK),
         ["screen"],
-    )["screen"]["results"]
+    )["screen"][0]["results"]
 
 
 def test_a_run_that_is_stopped_in_the_curve_keeps_its_points_and_the_next_run_goes_on_from_them(tmp_path):

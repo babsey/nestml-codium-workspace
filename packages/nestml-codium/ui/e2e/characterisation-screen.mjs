@@ -31,9 +31,9 @@ export async function screen(c) {
     "the empty fields say what was chosen and the field offers the parameters of the model",
     (await page.locator("#characterisation input[aria-label='Parameter']").getAttribute("placeholder")) ===
       "auto: tau_m" &&
-      (await page.locator("#ch-names-screen_param option").evaluateAll((os) => os.map((o) => o.value))).includes(
-        "V_th",
-      ),
+      (
+        await page.locator(`${part} .ch-panel-editor datalist option`).evaluateAll((os) => os.map((o) => o.value))
+      ).includes("V_th"),
   );
 
   // another parameter: the screen alone is made again
@@ -123,4 +123,52 @@ export async function screen(c) {
   );
   await setting("Second parameter", "", { settle: true });
   check("and without it there is one curve again", (await page.locator(`${part} path.ch-line`).count()) === 1);
+
+  // panels: a screen of another parameter is added next to the first, with settings of its own, and removed again
+  const blocks = () => page.locator(`${part} .ch-group-body .ch-panel`);
+  const headings = () => page.locator(`${part} .ch-group-body .ch-panel > h4`).allTextContents();
+  const pick = page.locator(`${part} .ch-panel-pick`);
+  await pick.evaluate((i) => {
+    for (let d = i.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+  });
+  check(
+    "there is one panel at first, and no button to remove it",
+    (await blocks().count()) === 1 && (await page.locator(`${part} .ch-panel-remove`).isHidden()),
+  );
+  await requests();
+  await pick.fill("V_th");
+  await page.locator(`${part} .ch-panel-add`).click();
+  await settled();
+  check(
+    "a panel is added for a parameter: the screen is made again, and there are two figures with their parameters",
+    (await requests()).join("|") === "screen" && (await headings()).join("|") === "1: tau_m|2: V_th",
+    (await headings()).join("|"),
+  );
+  check(
+    "the new panel is a screen of its own, the first is as it was",
+    (await blocks().nth(1).innerText()).includes("V_th from") &&
+      (await blocks().nth(0).innerText()).includes("tau_m from"),
+    JSON.stringify([
+      (await blocks().nth(0).innerText()).slice(0, 300),
+      (await blocks().nth(1).innerText()).slice(0, 300),
+    ]),
+  );
+  await setting("Values, panel 2", "4", { settle: true });
+  const text = (i) => blocks().nth(i).innerText();
+  check(
+    "a setting of the second panel (its own field, named with its number) changes that panel only",
+    (await text(1)).includes("(4 values") && (await text(0)).includes("(9 values"),
+    JSON.stringify([(await text(0)).slice(0, 120), (await text(1)).slice(0, 120)]),
+  );
+  await page.locator(`${part} .ch-panel-remove[aria-label='Remove panel 1']`).click();
+  await settled();
+  check(
+    "a panel is removed with its button: the other is left, with no heading, and still has its own settings",
+    (await blocks().count()) === 1 &&
+      (await headings()).length === 0 &&
+      (await text(0)).includes("V_th from") &&
+      (await text(0)).includes("(4 values"),
+    JSON.stringify((await text(0)).slice(0, 160)),
+  );
+  check("and the last panel cannot be removed", await page.locator(`${part} .ch-panel-remove`).first().isHidden());
 }

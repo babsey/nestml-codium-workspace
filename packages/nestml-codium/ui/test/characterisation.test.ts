@@ -12,7 +12,7 @@ import {
   withUnit,
 } from "../src/characterisation-model";
 import { renderNoise, renderRamp, renderRateSweep, renderResult } from "../src/characterisation-view";
-import { RESULT } from "./characterisation-fixtures";
+import { PANEL, RESULT } from "./characterisation-fixtures";
 
 describe("plotVariables", () => {
   const trace = (series: Record<string, number[]>) => ({ t: [0, 1, 2], series, spikes: [] });
@@ -87,7 +87,7 @@ describe("renderResult", () => {
       pulse: null,
       ramp: null,
       fi: null,
-      screen: null,
+      screen: [],
       current: null,
     });
     expect(parts.map((p) => p.querySelector(".ch-empty")?.textContent)).toEqual([
@@ -111,8 +111,8 @@ describe("renderResult", () => {
     expect(screen.textContent).toContain("output rate for a constant current of 560 pA");
   });
   it("leaves out the values that have no result and says so; a screen that could not be made says why", () => {
-    const some = { ...RESULT.screen!, measure: "onset" as const, results: [null, 375, 300] };
-    const parts = renderResult({ ...RESULT, screen: some })[8];
+    const some = { ...PANEL, measure: "onset" as const, results: [null, 375, 300] };
+    const parts = renderResult({ ...RESULT, screen: [some] })[8];
     expect(parts.querySelectorAll("circle")).toHaveLength(2);
     expect(parts.textContent).toContain("1 of the values have no onset (the neuron did not fire)");
     const none = {
@@ -123,7 +123,9 @@ describe("renderResult", () => {
       results: [],
       message: "Nothing here.",
     };
-    expect(renderResult({ ...RESULT, screen: none })[8].querySelector(".ch-empty")?.textContent).toBe("Nothing here.");
+    expect(renderResult({ ...RESULT, screen: [none] })[8].querySelector(".ch-empty")?.textContent).toBe(
+      "Nothing here.",
+    );
   });
   it("shows the reason, as text, when the model cannot be simulated", () => {
     const [box] = renderResult({
