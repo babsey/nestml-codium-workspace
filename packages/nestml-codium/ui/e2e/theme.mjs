@@ -32,9 +32,9 @@ export async function theme({ browser, server }) {
     await page.goto(pageUrl(server, "broken"));
     await page.waitForSelector("#findings li[data-severity] button", { timeout: 60_000 });
 
-    await page.locator(".cm-content").click();
+    await page.locator("#editor .cm-content").click();
     const caret = await page.evaluate(() => {
-      const content = document.querySelector(".cm-content");
+      const content = document.querySelector("#editor .cm-content");
       return {
         color: getComputedStyle(content).caretColor,
         background: getComputedStyle(document.querySelector(".cm-editor")).backgroundColor,
@@ -49,15 +49,15 @@ export async function theme({ browser, server }) {
     // secondary text: it was grey on grey (4.0:1) in the light theme
     await expectReadable(page, scheme, "the findings summary line", "#findings-summary");
     await expectReadable(page, scheme, "a finding", "#findings li[data-severity] button");
-    await expectReadable(page, scheme, "the line numbers", ".cm-gutters .cm-lineNumbers .cm-gutterElement");
+    await expectReadable(page, scheme, "the line numbers", "#editor .cm-gutters .cm-lineNumbers .cm-gutterElement");
     await expectReadable(page, scheme, "the Save button", "#save");
 
-    await page.locator(".cm-line", { hasText: "zzz" }).getByText("zzz").first().hover();
+    await page.locator("#editor .cm-line", { hasText: "zzz" }).getByText("zzz").first().hover();
     await page.waitForSelector(".cm-tooltip-lint", { timeout: 8000 });
     await expectReadable(page, scheme, "the lint message tooltip", ".cm-tooltip-lint .cm-diagnostic");
 
     await page.mouse.move(900, 500);
-    await page.locator(".cm-line", { hasText: "update:" }).getByText("update").first().hover();
+    await page.locator("#editor .cm-line", { hasText: "update:" }).getByText("update").first().hover();
     await page.waitForSelector(".cm-tooltip-hover .tip", { timeout: 8000 });
     await expectReadable(page, scheme, "the hover documentation", ".cm-tooltip-hover .tip");
 

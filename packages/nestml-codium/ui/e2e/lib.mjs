@@ -165,10 +165,10 @@ export const seedBroken = (server) => seedModel(server, "broken", BROKEN_MODEL);
 
 // -- page helpers -------------------------------------------------------------------------------
 export const docText = (page) =>
-  page.evaluate(() => [...document.querySelectorAll(".cm-line")].map((line) => line.textContent).join("\n"));
+  page.evaluate(() => [...document.querySelectorAll("#editor .cm-line")].map((line) => line.textContent).join("\n"));
 
 export async function setDoc(page, text) {
-  await page.locator(".cm-content").click();
+  await page.locator("#editor .cm-content").click();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.insertText(text);
 }
@@ -197,7 +197,7 @@ export const modelListShows = (page, text) =>
     );
 
 export async function appendToDoc(page, text) {
-  await page.locator(".cm-content").click();
+  await page.locator("#editor .cm-content").click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.insertText(text);
 }

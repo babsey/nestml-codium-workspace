@@ -14,8 +14,8 @@ export async function fold({ browser, server }) {
   await seedModel(server, "fold_plain", PLAIN);
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const problems = trackProblems(page);
-  const lines = () => page.evaluate(() => [...document.querySelectorAll(".cm-line")].map((l) => l.textContent));
-  const folded = () => page.locator(".cm-foldPlaceholder").count();
+  const lines = () => page.evaluate(() => [...document.querySelectorAll("#editor .cm-line")].map((l) => l.textContent));
+  const folded = () => page.locator("#editor .cm-foldPlaceholder").count();
   // the gutter also holds a hidden copy of the marker, to size itself: the one that is shown
   const marker = (title) => page.locator(`.cm-foldGutter span[title='${title}']`).filter({ visible: true });
   const open = async (id) => {
@@ -43,7 +43,7 @@ export async function fold({ browser, server }) {
     (await folded()) === 0 && open_.includes("# What it is.") && open_.includes("# Where it comes from."),
     open_.join(" | "),
   );
-  await page.locator(".cm-content").click();
+  await page.locator("#editor .cm-content").click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type("# typed");
   check("typing does not collapse it again", (await folded()) === 0 && (await lines()).includes("        V_m += 1 mV"));

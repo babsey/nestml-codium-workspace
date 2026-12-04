@@ -53,7 +53,7 @@ export async function split(c) {
   // -- it follows the text -----------------------------------------------------------------------
   await page.locator("#tab-diagram").click(); // closes the panel
   await page.locator("#tab-diagram").click(); // and opens it again
-  await page.locator(".cm-content").click();
+  await page.locator("#editor .cm-content").click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.insertText("        refr_t = 1\n");
   await page.waitForFunction(

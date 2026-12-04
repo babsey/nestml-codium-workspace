@@ -1,0 +1,78 @@
+/* The Python tab: the code that NESTML generates for the model, read-only (see python-panel.ts). The panel is wider
+   while it is shown, as the diagram's and the characterisation's. */
+main.python-open {
+  --side: minmax(520px, 50%);
+}
+.python {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  height: 100%;
+}
+.py-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.py-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.py-btn,
+.py-file {
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 12px;
+}
+.py-btn {
+  cursor: pointer;
+}
+.py-btn:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.py-note {
+  padding: 6px 2px;
+  font-size: 13px;
+}
+.py-headline {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+.py-explanation {
+  margin: 0;
+  color: var(--muted);
+}
+.py-code {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.py-code .cm-editor {
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+}
+.py-code .cm-gutters {
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+}
+.py-code .cm-scroller {
+  font:
+    13px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}

@@ -71,6 +71,26 @@ def test_a_model_that_generates_is_reported_with_timing_and_then_served_from_the
     assert time.monotonic() - started < 0.5 and checker.cached_reports() == 1
 
 
+def test_the_python_code_of_the_model_comes_with_the_same_generation_and_a_check_leaves_it_out():
+    checker = GenerationChecker()
+    report = checker.check(FINE)
+    assert "files" not in report and report["verdict"] == "generated"  # a check says only what NESTML made of it
+    started = time.monotonic()
+    shown = checker.python(FINE)
+    assert time.monotonic() - started < 0.5 and shown["cached"] is True  # the check's generation is reused
+    assert [f["name"] for f in shown["files"]] == ["fine.py"]
+    code = shown["files"][0]["code"]
+    assert "class Neuron_fine" in code and "def recompute_internal_variables" in code
+    assert "files" not in checker.check(FINE)  # still without the code
+
+
+def test_a_model_nestml_cannot_generate_has_no_python_to_show():
+    checker = GenerationChecker()
+    for code in (UNIT_ERROR, FREE_UNIT):
+        shown = checker.python(code)
+        assert shown["verdict"] in ("model_errors", "inconclusive") and shown["files"] == []
+
+
 def test_a_unit_error_in_an_ode_is_found_with_its_position_although_the_validator_calls_it_clean():
     assert check_code(UNIT_ERROR) == []  # the reason this check exists
     report = GenerationChecker().check(UNIT_ERROR)

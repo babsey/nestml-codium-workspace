@@ -36,7 +36,7 @@ export async function dialogs({ browser, server }) {
   const waitStatus = (test, arg) => page.waitForFunction(test, arg, { timeout: 30_000 });
 
   await page.goto(pageUrl(server));
-  await page.waitForSelector(".cm-content");
+  await page.waitForSelector("#editor .cm-content");
 
   // -- empty workspace and empty library ---------------------------------------------------------
   await page.locator("#open").click();

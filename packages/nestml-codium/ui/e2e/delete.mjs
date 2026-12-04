@@ -68,7 +68,7 @@ export async function deleting({ browser, server }) {
   check("the model on the screen stays", (await folder("da").count()) === 1);
 
   // -- the model on the screen, with unsaved text ------------------------------------------------
-  await page.locator(".cm-content").click();
+  await page.locator("#editor .cm-content").click();
   await page.keyboard.insertText("# unsaved\n");
   await bin("Delete the model da with all its versions").click({ force: true });
   check(

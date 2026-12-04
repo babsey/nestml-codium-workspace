@@ -323,6 +323,18 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
 - The page has an inline SVG favicon so the browser does not request `/favicon.ico` (the server would answer 404,
   which shows up as a console error).
 - Findings are rendered with `textContent`, never as HTML, so model text and messages cannot inject markup.
+- **The Python tab** (`ui/src/python-panel.ts`, `python-language.ts`, `POST /api/python`, `WorkbenchCore.generated_python`,
+  `GenerationChecker.python`; `pnpm e2e python`): the fifth tab of the right activity bar shows the Python code that NESTML's
+  `python_standalone` target generates for the model (the file `<model>.py`, not the files every generated package shares), in a read-only
+  CodeMirror view with a small Python highlighter (`highlight-style.ts` is shared with the NESTML editor). It is **the generation of the
+  check**: `generate_worker` returns `files` (`{"<name>.py": source}`), the checker caches the whole report by the hash of the text, `check()`
+  leaves `files` out and `python()` returns them as `[{name, code}]`, so asking for the code after a check (or the check after the code) costs
+  nothing. It takes seconds, so it is made when the tab is shown for a text it was not made for (and when another model is opened while it is
+  shown, `Documents.after`; not before the first model has loaded, the editor starts with a template), and by the Refresh button; **typing makes
+  nothing**, the status line says "changed since: Refresh". A model NESTML makes no code for (`model_errors`, or the Python target failing:
+  `inconclusive`) shows the words of the generation check (`describeReport`) in place of the code. Several models in one text give a file
+  list. The docstring that opens a generated file (the NEST licence) starts collapsed like the header of a model; Copy copies the whole file.
+  Only the lines on the screen are in the page's DOM (CodeMirror), so a test checks the top of the file. There is no MCP tool for it yet.
 - **The header of a model starts collapsed** (`ui/src/header-fold.ts`, `pnpm e2e fold`): the comment lines (`#`) and `"""` docstrings from
   the first line to the first line of code (empty lines allowed between them) are folded from the end of the first line to the end of the
   last one, when a model is loaded into the editor (`Documents.setText`: opening, a new model, the library). It needs 3 lines of header at

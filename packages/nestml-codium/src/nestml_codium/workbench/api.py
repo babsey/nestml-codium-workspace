@@ -130,6 +130,11 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         # seconds of work in another process: wait for it in a thread so the server keeps answering
         return _ok(await run_in_threadpool(core.check_generation, data.get("code", "")))
 
+    async def python(request: Request) -> Response:
+        data = await body(request)
+        # the same seconds of work as the generation check: in a thread so the server keeps answering
+        return _ok(await run_in_threadpool(core.generated_python, data.get("code", "")))
+
     async def characterisation(request: Request) -> Response:
         data = await body(request)
         # up to a minute or two of work in another process: wait for it in a thread so the server keeps answering
@@ -198,6 +203,7 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         Route("/api/library/{kind}/{name}", guarded(library_model)),
         Route("/api/check", guarded(check), methods=["POST"]),
         Route("/api/generation", guarded(generation), methods=["POST"]),
+        Route("/api/python", guarded(python), methods=["POST"]),
         Route("/api/characterisation", guarded(characterisation), methods=["POST"]),
         Route("/api/characterisation/stream", guarded(characterisation_stream), methods=["POST"]),
         Route("/api/characterisation/stored", guarded(characterisation_stored), methods=["POST"]),

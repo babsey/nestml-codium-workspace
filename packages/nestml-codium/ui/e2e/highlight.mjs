@@ -19,9 +19,13 @@ export async function highlight({ browser, server }) {
   // a coloured token is a span of its own; plain text (names, a type nobody knows) is not
   const coloured = (text) =>
     page
-      .waitForFunction((t) => [...document.querySelectorAll(".cm-line span")].some((s) => s.textContent === t), text, {
-        timeout: 10_000,
-      })
+      .waitForFunction(
+        (t) => [...document.querySelectorAll("#editor .cm-line span")].some((s) => s.textContent === t),
+        text,
+        {
+          timeout: 10_000,
+        },
+      )
       .then(
         () => true,
         () => false,
@@ -29,7 +33,7 @@ export async function highlight({ browser, server }) {
   check("a unit missing from the built-in list is coloured (uV)", await coloured("uV"));
   check("another one is too (GHz)", await coloured("GHz"));
   const variable = await page.evaluate(() =>
-    [...document.querySelectorAll(".cm-line span")].some((s) => s.textContent === "C"),
+    [...document.querySelectorAll("#editor .cm-line span")].some((s) => s.textContent === "C"),
   );
   check("a variable named like a unit (C) is not coloured as one", variable === false);
   check("no console errors or failed requests", problems.length === 0, problems.join("; "));

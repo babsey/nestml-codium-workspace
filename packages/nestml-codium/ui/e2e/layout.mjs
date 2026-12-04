@@ -106,7 +106,7 @@ export async function layout({ browser, server }) {
   await page.locator('#parameters section:nth-of-type(2) input[type="number"]').fill("-65");
   check(
     "and editing it changes the text of the state line",
-    await page.evaluate(() => document.querySelector(".cm-content").textContent.includes("V_m mV = -65 mV")),
+    await page.evaluate(() => document.querySelector("#editor .cm-content").textContent.includes("V_m mV = -65 mV")),
   );
   await setDoc(page, "model beta:\n    parameters:\n        tau ms = 10 ms  # time\n        E_th mV = E_L + 5 mV\n");
   const field = page.locator('#parameters input[type="number"]');
@@ -154,7 +154,7 @@ export async function layout({ browser, server }) {
   check(
     "each tab shows its name",
     (await page.locator("#findings-panel .tabs .label").allTextContents()).join("|") ===
-      "Findings|Parameters|Diagram|Characterisation",
+      "Findings|Parameters|Diagram|Characterisation|Python",
   );
   await page.locator("#splitter").focus();
   const tall = place.height;

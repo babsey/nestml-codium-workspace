@@ -8,14 +8,14 @@ export async function staticFiles({ browser, server }) {
   const seen = [];
   page.on("response", (r) => r.url().endsWith("/app.js") && seen.push(r));
   await page.goto(pageUrl(server));
-  await page.waitForSelector(".cm-line", { timeout: 30_000 });
+  await page.waitForSelector("#editor .cm-line", { timeout: 30_000 });
   check("the bundle was served", seen.length === 1 && seen[0].status() === 200, `${seen.length} answers`);
   const headers = seen[0] ? await seen[0].allHeaders() : {};
   check("it says no-cache", headers["cache-control"] === "no-cache", JSON.stringify(headers["cache-control"]));
   check("it has validators", Boolean(headers.etag && headers["last-modified"]), JSON.stringify(Object.keys(headers)));
   seen.length = 0;
   await page.reload();
-  await page.waitForSelector(".cm-line", { timeout: 30_000 });
+  await page.waitForSelector("#editor .cm-line", { timeout: 30_000 });
   check(
     "a reload asks again and is told it is unchanged (304)",
     seen.length === 1 && seen[0].status() === 304,

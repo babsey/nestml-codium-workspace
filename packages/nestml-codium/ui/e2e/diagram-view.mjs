@@ -57,7 +57,7 @@ export async function view(c) {
   // a drag that starts on a box moves the drawing and does not jump to the line; a click still does
   await setDoc(page, MODEL);
   await page.waitForSelector("#diagram .dg-node.block.params-block");
-  await page.locator(".cm-content").click();
+  await page.locator("#editor .cm-content").click();
   await page.keyboard.press("ControlOrMeta+Home");
   await page.locator(".dg-btn", { hasText: "Fit" }).click();
   const box = await boxOf(page.locator("#diagram .dg-node.block.params-block .dg-block-frame"));

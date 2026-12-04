@@ -1,4 +1,4 @@
-// Opt-in browser tests: `pnpm e2e` (or `pnpm e2e dialogs|completion|characterisation|delete|diagram|findings|fold|generation|highlight|hover|layout|save|static|tabs|theme` for one part).
+// Opt-in browser tests: `pnpm e2e` (or `pnpm e2e dialogs|completion|characterisation|delete|diagram|findings|fold|generation|highlight|hover|layout|python|save|static|tabs|theme` for one part).
 //
 // Starts a throw-away `nestml-codium` (temporary workspace and library, free port), opens the real page in
 // headless Chromium and drives it. Needs Python deps installed (`uv sync`) and a Chromium: set
@@ -16,6 +16,7 @@ import { completion } from "./completion.mjs";
 import { highlight } from "./highlight.mjs";
 import { hover } from "./hover.mjs";
 import { layout } from "./layout.mjs";
+import { pythonTab } from "./python.mjs";
 import { findChromium, startServer, summary } from "./lib.mjs";
 import { save } from "./save.mjs";
 import { staticFiles } from "./static.mjs";
@@ -34,6 +35,7 @@ const SCENARIOS = {
   highlight,
   hover,
   layout,
+  python: pythonTab,
   save,
   static: staticFiles,
   tabs,

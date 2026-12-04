@@ -35,6 +35,10 @@ export interface GenerationReport {
   duration_s: number;
   cached: boolean;
 }
+/** The generation report with the Python code NESTML made for the model (`files` is empty when it made none). */
+export interface PythonReport extends GenerationReport {
+  files: { name: string; code: string }[];
+}
 /** The settings of a characterisation; null where the server works the value out from the model. */
 export interface CharOptions {
   step: number;
@@ -234,6 +238,8 @@ export interface Backend {
   libraryModel(kind: string, name: string): Promise<LibraryDoc>;
   check(code: string): Promise<Finding[]>;
   generation(code: string): Promise<GenerationReport>;
+  /** The Python code that NESTML generates for the model (seconds: the same generation as the check). */
+  python(code: string): Promise<PythonReport>;
   /** The synaptic response, the pulse response and the f-I curve of the model (seconds: it generates and runs code). */
   characterisation(code: string, options: Partial<CharOptions>): Promise<Characterisation>;
   /** The parts of a characterisation as they are made (the f-I curve last, a point at a time); stops when *signal* aborts. */
@@ -354,6 +360,9 @@ export class HttpBackend implements Backend {
   }
   generation(code: string) {
     return this.call<GenerationReport>("/api/generation", { code });
+  }
+  python(code: string) {
+    return this.call<PythonReport>("/api/python", { code });
   }
   save(id: string, code: string, baseVersion?: number, overwriteHash?: string) {
     return this.call<{ id: string; version: number; hash: string }>("/api/save", {

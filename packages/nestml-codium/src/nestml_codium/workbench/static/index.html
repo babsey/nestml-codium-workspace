@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="/characterisation.css" />
     <link rel="stylesheet" href="/characterisation-plane.css" />
     <link rel="stylesheet" href="/characterisation-panels.css" />
+    <link rel="stylesheet" href="/python-panel.css" />
   </head>
   <body>
     <header class="bar">
@@ -231,6 +232,9 @@
           <section id="panel-characterisation" role="tabpanel" aria-labelledby="tab-characterisation" hidden>
             <div id="characterisation" class="characterisation"></div>
           </section>
+          <section id="panel-python" role="tabpanel" aria-labelledby="tab-python" hidden>
+            <div id="python" class="python"></div>
+          </section>
           <section id="panel-parameters" role="tabpanel" aria-labelledby="tab-parameters" hidden>
             <label class="model-name" for="model-id"
               >Model name
@@ -288,6 +292,18 @@
               aria-label="Characterisation"
             >
               <span class="label">Characterisation</span>
+            </button>
+            <button
+              id="tab-python"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-python"
+              data-icon="python"
+              title="The Python code that NESTML generates for this model"
+              aria-label="Python"
+            >
+              <span class="label">Python</span>
             </button>
           </div>
           <div class="dock" role="group" aria-label="Panel position">

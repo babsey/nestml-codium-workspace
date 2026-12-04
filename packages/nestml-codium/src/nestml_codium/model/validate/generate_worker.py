@@ -4,6 +4,9 @@ It asks NESTML to generate code for the model with the pure-Python target (the o
 a compiler) and classifies the outcome. The check exists because a model can parse and pass every semantic check yet
 still produce no code: for example an ODE whose units do not match, or `spikes * 1 mV / (1 / s)`.
 
+The report has ``files``: the Python code NESTML generated for each model of the text (``{"<name>.py": source}``),
+empty when it produced none.
+
 Verdicts (see ``classify``):
 
 - ``generated``: code was produced.
@@ -55,11 +58,13 @@ def generate(code: str) -> dict:
         except BaseException as exc:  # noqa: BLE001 (incl. SystemExit: any failure of the generator is an outcome)
             detail = f"{type(exc).__name__}: {exc}"
         produced = bool(names) and all(Path(target, f"{name}.py").is_file() for name in names)
+        # the code of the model(s) itself, not the files every generated package shares (neuron.py, simulator.py, ...)
+        files = {f"{n}.py": Path(target, f"{n}.py").read_text(encoding="utf-8") for n in names if produced}
     findings = findings_from_log(Logger.get_log())
     verdict = classify(produced, findings, detail)
     if verdict == "inconclusive" and detail is None:
         detail = "NESTML produced no code and logged no error"
-    return {"target": TARGET, "verdict": verdict, "findings": findings, "detail": detail}
+    return {"target": TARGET, "verdict": verdict, "findings": findings, "detail": detail, "files": files}
 
 
 def main() -> None:

@@ -13,8 +13,8 @@ export async function completion({ browser, server }) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const problems = trackProblems(page);
   await page.goto(pageUrl(server, "completion_demo"));
-  await page.waitForSelector(".cm-line", { timeout: 30_000 });
-  await page.locator(".cm-content").click();
+  await page.waitForSelector("#editor .cm-line", { timeout: 30_000 });
+  await page.locator("#editor .cm-content").click();
   await page.keyboard.press("ControlOrMeta+End");
 
   const rows = (what) => page.locator(`.cm-tooltip-autocomplete .cm-completion${what}`).allInnerTexts();
@@ -90,7 +90,7 @@ export async function completion({ browser, server }) {
       !["max", "min", "model"].some((l) => units.labels.includes(l)),
     units.labels?.slice(0, 12).join(),
   );
-  await page.locator(".cm-line", { hasText: "V_m mV = -70 mV" }).click();
+  await page.locator("#editor .cm-line", { hasText: "V_m mV = -70 mV" }).click();
   await page.keyboard.press("End");
   const newName = await list("\n        ", "ta", 2500);
   check("a new name in the state block opens no list", newName.labels === null, newName.labels?.join());

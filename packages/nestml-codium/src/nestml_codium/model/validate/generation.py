@@ -4,7 +4,8 @@ Unlike ``WarmValidator`` this is not meant to run while typing: generating code 
 the official NESTML models, worst case about 50 s). So each call starts its own process (killed, with its whole process
 group, on timeout), only one runs at a time, and finished reports are cached by the hash of the code.
 
-A report is a plain dict: ``{"target", "verdict", "findings", "detail", "duration_s", "cached"}``. The verdict is
+A report is a plain dict: ``{"target", "verdict", "findings", "detail", "duration_s", "cached"}``; ``python`` adds
+``files``, the generated code of the model (``[{"name", "code"}]``), which a check leaves out. The verdict is
 ``generated``, ``model_errors`` or ``inconclusive`` (see ``generate_worker``), or ``timeout`` / ``internal`` when the
 check itself could not finish. Only the first three describe the model.
 """
@@ -46,6 +47,16 @@ class GenerationChecker:
         self._run_lock = threading.Lock()  # one generation at a time: each one keeps a CPU busy for seconds
 
     def check(self, code: str) -> dict:
+        """The verdict of NESTML's code generation for this model (without the code it generated)."""
+        return {k: v for k, v in self._report(code).items() if k != "files"}
+
+    def python(self, code: str) -> dict:
+        """The report with the Python code that NESTML generated for the model: ``files`` is ``[{"name", "code"}]``."""
+        report = self._report(code)
+        files = [{"name": name, "code": text} for name, text in (report.get("files") or {}).items()]
+        return {**report, "files": files}
+
+    def _report(self, code: str) -> dict:
         ensure_checkable(code)
         key = hashlib.sha256(code.encode("utf-8")).hexdigest()
         hit = self._cached(key)

@@ -202,7 +202,12 @@ def generation_client(tmp_path, monkeypatch):
         calls.append(code)
         return {"target": "python_standalone", "verdict": "generated", "findings": [], "detail": None, "cached": False}
 
+    def fake_python(code):
+        calls.append(("python", code))
+        return {"verdict": "generated", "findings": [], "detail": None, "files": [{"name": "m.py", "code": "x = 1\n"}]}
+
     monkeypatch.setattr(parts.core, "check_generation", fake)
+    monkeypatch.setattr(parts.core, "generated_python", fake_python)
     return TestClient(create_app(parts.core, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}"), calls
 
 
@@ -389,3 +394,15 @@ def test_the_parts_of_a_stream_are_checked_and_passed_on(tmp_path, monkeypatch):
         ["psp", "fi"],
         ["psp", "train", "mix", "sweep", "pulse", "ramp", "noise", "fi", "screen"],
     ]  # in the order they are made; none: all
+
+
+def test_the_generated_python_over_http_is_the_files_and_is_guarded_like_the_check(generation_client):
+    client, calls = generation_client
+    response = client.post("/api/python", headers=H, json={"code": "model m:\n"})
+    assert response.status_code == 200 and response.json()["data"]["files"] == [{"name": "m.py", "code": "x = 1\n"}]
+    assert calls == [("python", "model m:\n")]
+    assert client.post("/api/python", headers={"Host": H["Host"]}, json={"code": "x"}).status_code == 401
+    assert client.post("/api/python", headers={**H, "Origin": "http://evil.com"}, json={"code": "x"}).status_code == 403
+    assert client.post("/api/python", headers=H, json=[1]).status_code == 400
+    assert client.get("/api/python", headers=H).status_code in (404, 405)
+    assert len(calls) == 1  # the rejected requests did not reach the generation

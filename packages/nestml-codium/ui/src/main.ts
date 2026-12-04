@@ -1,10 +1,9 @@
 import { autocompletion, CompletionContext } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { HighlightStyle, syntaxHighlighting, indentUnit } from "@codemirror/language";
+import { syntaxHighlighting, indentUnit } from "@codemirror/language";
 import { Diagnostic, linter, lintGutter, nextDiagnostic, previousDiagnostic } from "@codemirror/lint";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, hoverTooltip, keymap, lineNumbers, highlightActiveLine } from "@codemirror/view";
-import { tags as t } from "@lezer/highlight";
 import { Backend, Finding, HttpBackend } from "./api";
 import { allows, categoryOf, contextAt, serverTypes, unitCanStandAt } from "./completion-context";
 import { describeVariable, variableCompletions } from "./declarations";
@@ -16,6 +15,8 @@ import { CompareView } from "./compare";
 import { Dialogs } from "./dialogs";
 import { Documents, TEMPLATE } from "./documents";
 import { headerFold } from "./header-fold";
+import { PythonPanel } from "./python-panel";
+import { highlight } from "./highlight-style";
 import { PathNavigation } from "./navigation";
 import { applyIcons } from "./icons";
 import { CharacterisationPanel } from "./characterisation-panel";
@@ -27,18 +28,6 @@ import { parameterRows, stateRows } from "./parameters-model";
 import { ParametersPanel } from "./parameters-panel";
 import { SideTabs } from "./side-tabs";
 import { VersionBar } from "./version-bar";
-
-const highlight = HighlightStyle.define([
-  { tag: t.keyword, color: "var(--tok-keyword)", fontWeight: "600" },
-  { tag: t.typeName, color: "var(--tok-type)" },
-  { tag: t.unit, color: "var(--tok-unit)" },
-  { tag: [t.number, t.atom], color: "var(--tok-number)" },
-  { tag: t.string, color: "var(--tok-string)" },
-  { tag: t.comment, color: "var(--tok-comment)", fontStyle: "italic" },
-  { tag: t.meta, color: "var(--tok-meta)" },
-  { tag: t.special(t.variableName), color: "var(--tok-derivative)" },
-  { tag: t.operator, color: "var(--tok-operator)" },
-]);
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
@@ -222,6 +211,7 @@ const view = new EditorView({
         if (u.docChanged) {
           diagramSoon();
           characterisation.markStale();
+          python.markStale();
         }
         if (u.selectionSet || u.docChanged) {
           void backend
@@ -257,6 +247,11 @@ const characterisation = new CharacterisationPanel($("characterisation"), {
     backend.characterisationStream(code, options, onEvent, signal, parts),
   stored: (code, options, parts) => backend.characterisationStored(code, options, parts),
 });
+let modelLoaded = false; // the Python tab waits for the first model: the editor starts with a template
+const python = new PythonPanel($("python"), {
+  text: () => docs.text(),
+  python: (code) => backend.python(code),
+});
 const docs: Documents = new Documents({
   backend,
   view,
@@ -272,6 +267,8 @@ const docs: Documents = new Documents({
     await versionBar.refresh();
     showTitle();
     if (sideTabs.shown === "characterisation") void characterisation.restore(); // the charts follow the model
+    modelLoaded = true;
+    if (sideTabs.shown === "python") python.show(); // so does the code
   },
 });
 const libraryLoad = (kind: string, name: string) =>
@@ -339,6 +336,8 @@ const diagram = new DiagramView($("diagram"), (line) => {
 const sideTabs = new SideTabs(main, (tab) => {
   parameters.refresh();
   main.classList.toggle("diagram-open", tab === "diagram" || tab === "characterisation"); // both want room
+  main.classList.toggle("python-open", tab === "python");
+  if (tab === "python" && modelLoaded) python.show(); // (before the first model is loaded it is the template)
   if (tab === "characterisation") {
     characterisation.markStale();
     void characterisation.restore();

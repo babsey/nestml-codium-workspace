@@ -15,12 +15,12 @@ export async function hover({ browser, server }) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const problems = trackProblems(page);
   await page.goto(pageUrl(server, "hover_demo"));
-  await page.waitForSelector(".cm-line", { timeout: 30_000 });
+  await page.waitForSelector("#editor .cm-line", { timeout: 30_000 });
   // Names are plain text in the line (no span), so the word's place on screen comes from a DOM range.
   const wordPoint = (lineText, word, nth) =>
     page.evaluate(
       ([lineText, word, nth]) => {
-        const line = [...document.querySelectorAll(".cm-line")].find((l) => l.textContent.includes(lineText));
+        const line = [...document.querySelectorAll("#editor .cm-line")].find((l) => l.textContent.includes(lineText));
         const text = line.textContent;
         let at = -1;
         for (let i = 0; i <= nth; i++) at = text.indexOf(word, at + 1);

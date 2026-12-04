@@ -91,6 +91,11 @@ class WorkbenchCore:
         """Ask NESTML to generate code for the model: finds problems that ``check`` cannot see (slow, on demand)."""
         return self.generation.check(code)
 
+    def generated_python(self, code: str) -> dict:
+        """The Python code that NESTML generates for the model (the same generation as the check, and shared with its
+        cache: asking for the code after a check costs nothing). ``files`` is empty when NESTML made none."""
+        return self.generation.python(code)
+
     def characterisation(self, code: str, options: object = None) -> dict:
         """How the neuron behaves (synaptic response, current pulse, f-I curve), like NESTML's model pages."""
         return self.characterise.run(code, options)

@@ -41,7 +41,7 @@ export async function findings({ browser, server }) {
   check("clicking a finding selects the whole word", (await selection()).text === "zzz", (await selection()).text);
   check("and moves focus into the editor", await page.evaluate(() => !!document.activeElement.closest(".cm-editor")));
 
-  await page.locator(".cm-content").click();
+  await page.locator("#editor .cm-content").click();
   await page.keyboard.press("ControlOrMeta+Home");
   check("(the cursor really is at the top before F8)", (await selection()).activeLine.startsWith("model"));
   await page.keyboard.press("F8");
