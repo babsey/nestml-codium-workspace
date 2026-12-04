@@ -24,6 +24,8 @@ from nestml_codium.model.validate.checker import ensure_checkable
 from nestml_codium.model.validate.generation import GenerationChecker
 from nestml_codium.model.validate.warm import WarmValidator
 from nestml_codium.workbench.environment import describe
+from nestml_codium.workbench.settings import Resolved
+from nestml_codium.workbench.setup import FETCHES, Setup
 
 UI_STATE_KEYS = ("model_id", "version", "cursor_line", "selection")
 WORKERS = 2  # characterisations that run at once (each is a process that keeps a CPU busy)
@@ -37,6 +39,7 @@ class WorkbenchCore:
         library_dir: Path | None = None,
         getter: Getter = http_get,
         docs_dir: Path | None = None,
+        settings: Resolved | None = None,
     ) -> None:
         self.workspace = workspace
         self.python = python
@@ -53,6 +56,7 @@ class WorkbenchCore:
             Path(docs_dir) if docs_dir else (self.library_dir.parent / "docs" if library_dir else default_docs_dir())
         )
         self._getter = getter  # injectable so tests never touch the network
+        self.setup = Setup(self, settings)  # the settings dialog: the report, the settings file, the fetches
         self.ui_state: dict = {}
         self._validated: dict[tuple[str, int], bool] = {}
 
@@ -171,6 +175,20 @@ class WorkbenchCore:
         """Copy a library model into the workspace as a new version (the library copy is untouched)."""
         code = read_library_model(kind, name, self.library_dir)
         return self.save(model_id or name, code)
+
+    # -- the settings dialog -------------------------------------------------------
+    def setup_report(self) -> dict:
+        """The engine, the docs, the library and the files (a few seconds when the engine is another Python)."""
+        return {**self.setup.report(), "fetches": {name: self.setup.fetch_status(name) for name in FETCHES}}
+
+    def save_settings(self, changes: object) -> dict:
+        return self.setup.save_settings(changes)
+
+    def start_fetch(self, what: object) -> dict:
+        return self.setup.start_fetch(what)
+
+    def fetch_status(self, what: object) -> dict:
+        return self.setup.fetch_status(what)
 
     # -- model docs (doc/models_library of nest/nestml as Markdown) -------------
     def fetch_docs(self, ref: str | None = None) -> dict:

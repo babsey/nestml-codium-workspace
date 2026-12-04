@@ -6,7 +6,7 @@
 export const TAB_KEY = "nestml-codium-side-tab";
 export const OPEN_KEY = "nestml-codium-panel-open";
 export type TabName = "findings" | "parameters" | "diagram" | "characterisation" | "python";
-const NAMES: TabName[] = ["findings", "parameters", "diagram", "characterisation", "python"];
+const NAMES: TabName[] = ["findings", "parameters", "diagram", "python", "characterisation"];
 
 export function parseTab(stored: string | null): TabName {
   return NAMES.includes(stored as TabName) ? (stored as TabName) : "findings";

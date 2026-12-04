@@ -154,7 +154,7 @@ export async function layout({ browser, server }) {
   check(
     "each tab shows its name",
     (await page.locator("#findings-panel .tabs .label").allTextContents()).join("|") ===
-      "Findings|Parameters|Diagram|Characterisation|Python",
+      "Findings|Parameters|Diagram|Python|Characterisation",
   );
   await page.locator("#splitter").focus();
   const tall = place.height;

@@ -26,7 +26,7 @@ Over MCP: `check_generation`, `fetch_model_library`, `list_library_models`, `get
 
 MCP client config: see `.mcp.json`.
 
-Env: `NESTML_WORKSPACE_DIR` (model storage), `NESTML_LIBRARY_DIR` (fetched library), `NESTML_PYTHON` (interpreter with NESTML installed).
+Env: `NESTML_WORKSPACE_DIR` (model storage), `NESTML_LIBRARY_DIR` (fetched library), `NESTML_DOCS_DIR` (fetched docs), `NESTML_PYTHON` (interpreter with NESTML installed). The same, and the port, can be set in `~/.config/nestml/settings.json` (`workspace`, `library_dir`, `docs_dir`, `port`, `nestml_python`); a command-line option wins over an environment variable, which wins over the file. The settings button at the right end of the header shows what is ready, fetches the docs and the library, and edits the port and folders for the next start.
 
 ## Develop
 

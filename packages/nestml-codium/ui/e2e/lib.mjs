@@ -91,6 +91,8 @@ export async function startServer() {
   const dirs = {
     workspace: await mkdtemp(path.join(os.tmpdir(), "nestml-e2e-ws-")),
     library: await mkdtemp(path.join(os.tmpdir(), "nestml-e2e-lib-")),
+    docs: await mkdtemp(path.join(os.tmpdir(), "nestml-e2e-docs-")),
+    config: await mkdtemp(path.join(os.tmpdir(), "nestml-e2e-config-")), // the settings file: never the real one
   };
   const port = await freePort();
   const child = spawn("uv", ["run", "nestml-codium", "--no-open", "--port", String(port)], {
@@ -102,6 +104,8 @@ export async function startServer() {
       PYTHONUNBUFFERED: "1",
       NESTML_WORKSPACE_DIR: dirs.workspace,
       NESTML_LIBRARY_DIR: dirs.library,
+      NESTML_DOCS_DIR: dirs.docs,
+      XDG_CONFIG_HOME: dirs.config,
     },
   });
   let output = "";
@@ -181,10 +185,10 @@ export async function setDoc(page, text) {
 export const modelListShows = (page, text) =>
   page
     .waitForFunction(
-      // a folder row reads "name" and "vN"; the text is what it was in the flat list: "name (vN)"
+      // a folder row has its newest version in `data-latest` (an open one does not show it); the text is "name (vN)"
       (t) =>
         [...document.querySelectorAll("#models button.label:not([data-version])")].some(
-          (b) => `${b.querySelector(".name").textContent} (${b.querySelector(".detail").textContent})` === t,
+          (b) => `${b.querySelector(".name").textContent} (v${b.dataset.latest})` === t,
         ),
       text,
       {

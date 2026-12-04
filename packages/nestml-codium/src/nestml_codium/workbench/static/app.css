@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light dark; /* the browser's own scrollbars, number-input arrows and menus follow the theme, as in nest-codium */
   --bg: #fafafa;
   --fg: #1f2328;
   --panel: #f0f1f3;

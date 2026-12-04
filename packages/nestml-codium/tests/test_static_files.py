@@ -25,7 +25,7 @@ def client(tmp_path):
         "/model-list.css",
         "/diagram.css",
         "/characterisation.css",
-        "/favicon.svg",
+        "/favicon.png",
     ],
 )
 def test_every_static_file_must_be_revalidated(client, path):

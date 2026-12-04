@@ -1,0 +1,109 @@
+/* The settings dialog: a button at the right end of the header, and a dialog that is not modal under it (see
+   setup-dialog.ts). The button's colour is the state. */
+#setup[data-tone="ok"] {
+  color: var(--tok-unit);
+}
+#setup[data-tone="warn"] {
+  color: var(--warn);
+}
+#setup[data-tone="error"] {
+  color: var(--err);
+}
+dialog.setup {
+  position: fixed;
+  inset: 46px 12px auto auto; /* under the right end of the header */
+  margin: 0;
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100vh - 64px);
+  overflow: auto;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+}
+dialog.setup h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.setup-row {
+  margin: 0 0 10px;
+  padding: 2px 0 2px 10px;
+  border-left: 4px solid var(--border);
+}
+.setup-row[data-tone="ok"] {
+  border-left-color: var(--tok-unit);
+}
+.setup-row[data-tone="warn"] {
+  border-left-color: var(--warn);
+}
+.setup-row[data-tone="error"] {
+  border-left-color: var(--err);
+}
+.setup-row h3 {
+  margin: 0;
+  font-size: 13px;
+}
+.setup-row p {
+  margin: 2px 0;
+}
+.setup-row ul {
+  margin: 2px 0 4px;
+  padding-left: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.setup-fetch {
+  margin: 2px 0;
+}
+.setup-log {
+  max-height: 140px;
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  font:
+    11px/1.4 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+}
+.setup-notice {
+  margin: 0 0 8px;
+  color: var(--err);
+}
+.setup-settings {
+  margin: 0 0 10px;
+}
+.setup-settings h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.setup-settings label {
+  display: block;
+  margin: 4px 0;
+  font-size: 12px;
+}
+.setup-settings input {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  padding: 3px 6px;
+  font: inherit;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.setup-hint {
+  margin: 4px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+dialog.setup .actions {
+  justify-content: flex-end;
+}
+header.bar > #setup {
+  margin-left: auto;
+  flex: none;
+}

@@ -47,12 +47,15 @@ export async function tabs({ browser, server }) {
   await status("ta v2");
   await page.waitForSelector("#models button.label[data-version]");
   check(
-    "each model is a folder with its newest version",
-    (await folder("ta").innerText()).replace(/\s+/g, " ") === "ta v2",
+    "a closed folder shows its newest version and its state",
+    (await folder("tc").innerText()).replace(/\s+/g, " ") === "tc v1" &&
+      (await stateOf(folder("tc"))).includes("draft"),
   );
   check(
-    "a model whose newest version passed the check is validated",
-    (await stateOf(folder("ta"))).includes("validated"),
+    "an open folder shows neither: its files do, and it knows its newest version",
+    (await folder("ta").innerText()).replace(/\s+/g, " ") === "ta" &&
+      (await folder("ta").locator(".state").count()) === 0 &&
+      (await folder("ta").getAttribute("data-latest")) === "2",
   );
   check("a model whose newest version has errors is a draft", (await stateOf(folder("tc"))).includes("draft"));
   check(

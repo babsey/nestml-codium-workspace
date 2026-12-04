@@ -167,6 +167,19 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
     async def environment(request: Request) -> Response:
         return _ok(core.environment()["nestml"])  # only the NESTML part: the editor needs no paths
 
+    async def setup(request: Request) -> Response:
+        # the engine may be another Python that has to be asked: in a thread so the server keeps answering
+        return _ok(await run_in_threadpool(core.setup_report))
+
+    async def setup_settings(request: Request) -> Response:
+        return _ok(core.save_settings(await body(request)))
+
+    async def setup_fetch_start(request: Request) -> Response:
+        return _ok(core.start_fetch((await body(request)).get("what")))
+
+    async def setup_fetch_status(request: Request) -> Response:
+        return _ok(core.fetch_status(request.path_params["what"]))
+
     async def library(request: Request) -> Response:
         return _ok(core.library(request.query_params.get("kind")))
 
@@ -208,6 +221,10 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         Route("/api/characterisation/stream", guarded(characterisation_stream), methods=["POST"]),
         Route("/api/characterisation/stored", guarded(characterisation_stored), methods=["POST"]),
         Route("/api/environment", guarded(environment)),
+        Route("/api/setup", guarded(setup)),
+        Route("/api/setup/settings", guarded(setup_settings), methods=["POST"]),
+        Route("/api/setup/fetch", guarded(setup_fetch_start), methods=["POST"]),
+        Route("/api/setup/fetch/{what}", guarded(setup_fetch_status)),
         Route("/api/save", guarded(save), methods=["POST"]),
         Route("/api/delete", guarded(delete), methods=["POST"]),
         Route("/api/completions", guarded(completions)),

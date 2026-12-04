@@ -236,8 +236,8 @@ node, level, code, position, message)` in every NESTML we tried (8.2 to 9.0.1). 
   header; Save refuses a name the server would refuse (`model-state.ts` `MODEL_ID`). The Parameters tab has a section "Parameters" and one
   "State" (the initial values of the `state` block, edited the same way: `stateRows`), and no title with the name and
   version; the browser tab title is `<name> v<N>` (`<name> (not saved)` for a model that has no version yet). The model list
-  is a tree like nest-codium's script list (`model-list.ts`): a folder per model (chevron, name, `vN`, state icon of its
-  newest version) that opens to its versions as files `<id>_v<N>.nestml`. A folder only opens and closes; a file opens
+  is a tree like nest-codium's script list (`model-list.ts`): a folder per model (chevron, name, and when it is closed `vN` and the state icon of its
+  newest version; an open folder shows neither, its files do, and `data-latest` keeps the number for tests) that opens to its versions as files `<id>_v<N>.nestml`. A folder only opens and closes; a file opens
   that version. Up/Down/Left/Right move around. The states: **validated** (it passed the check when saved), **draft**
   (errors, or never checked), **sealed** (an older version: read-only history). There is no remove (bin) as in
   nest-codium: nestml has no delete. `POST /api/save` runs the check after saving and `/api/models` carries
@@ -297,8 +297,11 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   committed bundle in `workbench/static/`; it fails if the UI source changed without a rebuild. esbuild's output is
   deterministic, so any difference is real. Before this nothing noticed a forgotten `pnpm build`.
 - **Formatting:** the UI uses Prettier with `printWidth: 120` (`pnpm format`; `pnpm check` runs `format:check`), to
-  keep the 120-character line limit without hand-wrapping. The favicon is `ui/favicon.svg` (an inline data URL
-  could not be wrapped).
+  keep the 120-character line limit without hand-wrapping. The favicon is `ui/favicon.png`, the NEST logo
+  (192 x 192) that nest-codium uses too: the logo of NEST Desktop (MIT licence, github.com/nest-desktop/nest-desktop).
+- The page sets `color-scheme: light dark` (as nest-codium does): the browser's own scrollbars, the arrows of a number input and
+  the pop-up menus follow the theme, with no style of ours for them. The right panel (`aside#findings-panel`) is the colour of
+  the other panels (`--panel`); a bar that must hide what scrolls under it (`.ch-bar`) has that colour too.
 - Theme: the editor's gutter and active line are coloured from the same CSS variables as the rest of the page
   (`#editor .cm-gutters` and friends in `app.css`); without that the gutter stayed light in dark mode.
 - **The caret is the browser's native one.** The editor does not use `drawSelection()`, so there are no
@@ -320,11 +323,30 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
 - To check contrast, open the page with Playwright's `colorScheme: "dark"` (this works, unlike the Chrome flag),
   trigger each tooltip (hover the underlined word, hover a keyword, type `s` for completion) and compare
   `getComputedStyle` colours, walking up to the first non-transparent ancestor for the background.
-- The page has an inline SVG favicon so the browser does not request `/favicon.ico` (the server would answer 404,
+- The page names its favicon (`/favicon.png`) so the browser does not request `/favicon.ico` (the server would answer 404,
   which shows up as a console error).
 - Findings are rendered with `textContent`, never as HTML, so model text and messages cannot inject markup.
+- **The settings dialog** (`ui/src/setup-dialog.ts`, `setup-state.ts`, `workbench/setup.py`, `settings.py`, `settings_edit.py`,
+  `fetch_job.py`; `pnpm e2e setup`), as in nest-codium: a button at the right end of the header (its colour is the state: ok, warn,
+  error) opens a dialog that is **not modal**. It has a row for the **NESTML engine** (the version, the Python and where that came from,
+  the minimum), the **docs** and the **library** (what is fetched, the folder, a button to fetch or fetch again, with the log of the fetch
+  while it runs) and the **settings file**, and a form for **the port and the models, library and docs folders for the next start**.
+  `GET /api/setup` is the report (`WorkbenchCore.setup_report`; a few seconds when the engine is another Python), `POST /api/setup/settings`
+  saves, `POST /api/setup/fetch {what: docs|library}` starts a fetch and `GET /api/setup/fetch/<what>` is its status, polled each second.
+  Only `attention` (NESTML cannot be used: not importable, or older than 9.0) opens the dialog by itself, once per tab (`sessionStorage`);
+  docs or a library that are not fetched only turn the button to warn. **Where a value comes from**, first match wins: the command line
+  (`--port --workspace --library-dir --docs-dir`), the environment (`NESTML_WORKSPACE_DIR`, `NESTML_LIBRARY_DIR`, `NESTML_DOCS_DIR`,
+  `NESTML_PYTHON`), the settings file (`$XDG_CONFIG_HOME/nestml/settings.json`, default `~/.config/nestml/`), the default; the dialog says
+  which one it was. The docs folder defaults to `docs` beside the library folder. **A page may set only the port (1024 to 65535) and the
+  three folders** (`settings_edit`: absolute or `~/`, no `..`, inside the home folder, no hidden folder, an existing folder or one whose
+  parent exists); `nestml_python` names a program, so it is refused and edited by hand. The file is replaced atomically with mode 0600,
+  and one that is not valid JSON is left alone. A change applies at the next start (`restart_needed`). A fetch runs in a thread, one at a
+  time for each kind (a second is a 409), into the folder of the core (never a path from the page), for the release of the NESTML that the
+  engine has (`v9.0.1`), and only the two GitHub hosts of `models_fetch.http_get` are asked. **The e2e server has its own
+  `XDG_CONFIG_HOME` and docs folder** (`startServer`): a Save in a browser test never touches the real settings file, and no e2e check starts
+  a fetch (it would ask GitHub). The port field has `min=1024`, so the browser stops a smaller one before anything is sent.
 - **The Python tab** (`ui/src/python-panel.ts`, `python-language.ts`, `POST /api/python`, `WorkbenchCore.generated_python`,
-  `GenerationChecker.python`; `pnpm e2e python`): the fifth tab of the right activity bar shows the Python code that NESTML's
+  `GenerationChecker.python`; `pnpm e2e python`): the fourth tab of the right activity bar (between Diagram and Characterisation) shows the Python code that NESTML's
   `python_standalone` target generates for the model (the file `<model>.py`, not the files every generated package shares), in a read-only
   CodeMirror view with a small Python highlighter (`highlight-style.ts` is shared with the NESTML editor). It is **the generation of the
   check**: `generate_worker` returns `files` (`{"<name>.py": source}`), the checker caches the whole report by the hash of the text, `check()`

@@ -16,6 +16,7 @@ import { Dialogs } from "./dialogs";
 import { Documents, TEMPLATE } from "./documents";
 import { headerFold } from "./header-fold";
 import { PythonPanel } from "./python-panel";
+import { SetupDialog } from "./setup-dialog";
 import { highlight } from "./highlight-style";
 import { PathNavigation } from "./navigation";
 import { applyIcons } from "./icons";
@@ -360,6 +361,9 @@ $("model-id").addEventListener("input", () => {
 applyIcons();
 $("generation").onclick = () => void runGeneration();
 void docs.start();
+
+const setup = new SetupDialog(backend);
+void setup.start(); // the settings button takes its colour from the report, and the dialog opens when NESTML cannot be used
 
 // A NESTML that is missing or too old is worth saying once, where the user will see it.
 backend

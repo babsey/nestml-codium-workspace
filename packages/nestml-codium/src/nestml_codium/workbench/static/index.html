@@ -4,7 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>NESTML Codium</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- The icon is the NEST logo, as in nest-codium: the NEST Desktop logo (MIT licence, github.com/nest-desktop/nest-desktop). -->
+    <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="stylesheet" href="/app.css" />
     <link rel="stylesheet" href="/layout.css" />
     <link rel="stylesheet" href="/side-panel.css" />
@@ -15,6 +16,7 @@
     <link rel="stylesheet" href="/characterisation-plane.css" />
     <link rel="stylesheet" href="/characterisation-panels.css" />
     <link rel="stylesheet" href="/python-panel.css" />
+    <link rel="stylesheet" href="/setup.css" />
   </head>
   <body>
     <header class="bar">
@@ -160,6 +162,16 @@
           ></button>
         </span>
       </div>
+      <button
+        id="setup"
+        type="button"
+        class="icon-btn"
+        data-icon="settings"
+        data-tone=""
+        title="Settings: NESTML, the docs and the library"
+        aria-label="Settings"
+        aria-controls="setup-dialog"
+      ></button>
     </header>
     <p id="environment-banner" role="status" hidden></p>
     <main id="main">
@@ -282,18 +294,6 @@
               <span class="label">Diagram</span>
             </button>
             <button
-              id="tab-characterisation"
-              type="button"
-              role="tab"
-              aria-selected="false"
-              aria-controls="panel-characterisation"
-              data-icon="characterisation"
-              title="How the neuron behaves: synaptic response, current pulse, f-I curve"
-              aria-label="Characterisation"
-            >
-              <span class="label">Characterisation</span>
-            </button>
-            <button
               id="tab-python"
               type="button"
               role="tab"
@@ -304,6 +304,18 @@
               aria-label="Python"
             >
               <span class="label">Python</span>
+            </button>
+            <button
+              id="tab-characterisation"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-characterisation"
+              data-icon="characterisation"
+              title="How the neuron behaves: synaptic response, current pulse, f-I curve"
+              aria-label="Characterisation"
+            >
+              <span class="label">Characterisation</span>
             </button>
           </div>
           <div class="dock" role="group" aria-label="Panel position">
@@ -372,6 +384,16 @@
       <ul id="generation-findings" aria-label="Findings of the generation check"></ul>
       <div class="actions">
         <button id="generation-close" type="button" class="secondary">Close</button>
+      </div>
+    </dialog>
+    <dialog id="setup-dialog" class="setup" aria-labelledby="setup-title">
+      <h2 id="setup-title">Settings</h2>
+      <div id="setup-rows" role="status" aria-live="polite">Checking NESTML, the docs and the library…</div>
+      <p id="setup-notice" class="setup-notice" role="alert" hidden></p>
+      <form id="setup-settings" class="setup-settings" aria-label="Settings for the next start" hidden></form>
+      <div class="actions">
+        <button id="setup-recheck" type="button" class="secondary">Check again</button>
+        <button id="setup-close" type="button" class="secondary">Close</button>
       </div>
     </dialog>
     <script type="module" src="/app.js"></script>

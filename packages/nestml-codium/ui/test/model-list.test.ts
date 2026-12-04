@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 describe("renderModelList", () => {
-  it("shows a folder per model with its newest version and state, and the open one's files newest first", () => {
+  it("shows a closed folder with its newest version and state, and the open one's files newest first", () => {
     renderModelList(tree, rows(), handlers);
     expect(labels().map((b) => b.querySelector(".name")?.textContent)).toEqual([
       "alpha",
@@ -38,14 +38,24 @@ describe("renderModelList", () => {
       "alpha_v1.nestml",
       "beta",
     ]);
-    expect(labels()[0].querySelector(".detail")?.textContent).toBe("v2");
-    expect(labels().map((b) => b.querySelector(".state")?.getAttribute("aria-label"))).toEqual([
-      "validated",
+    expect(labels().map((b) => b.querySelector(".detail")?.textContent ?? null)).toEqual([null, null, null, "v1"]);
+    expect(labels().map((b) => b.querySelector(".state")?.getAttribute("aria-label") ?? null)).toEqual([
+      null, // the open folder: its files say it
       "validated",
       "sealed",
       "draft",
     ]);
     expect(fileName("alpha", 3)).toBe("alpha_v3.nestml");
+  });
+
+  it("shows the newest version and state of a folder when it is closed, and not when it is open", () => {
+    renderModelList(tree, rows(false), handlers);
+    expect(labels()[0].querySelector(".detail")?.textContent).toBe("v2");
+    expect(labels()[0].querySelector(".state")?.getAttribute("aria-label")).toBe("validated");
+    renderModelList(tree, rows(true), handlers);
+    expect(labels()[0].querySelector(".detail")).toBeNull();
+    expect(labels()[0].querySelector(".state")).toBeNull();
+    expect(labels()[0].dataset.latest).toBe("2"); // still there for tools
   });
 
   it("marks the version on the screen, not its folder", () => {

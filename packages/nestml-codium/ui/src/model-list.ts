@@ -1,6 +1,7 @@
 // The models as a tree like a file explorer (nest-codium's script list): each model is a folder that opens to its
 // versions, which are files named `<id>_v<N>.nestml`. A folder only opens and closes; a file opens that version. Each
-// row shows the state of its version as an icon. Up and Down move between rows, Right opens a folder, Left closes it
+// row shows the state of its version as an icon; a closed folder shows its newest version's number and state, an open one
+// leaves them to its files. Up and Down move between rows, Right opens a folder, Left closes it
 // (or goes to the folder from a file). Names are server data: set with textContent only.
 
 import { icon } from "./icons";
@@ -90,9 +91,12 @@ function model(m: ModelRow, h: ModelListHandlers): HTMLElement {
   toggle.addEventListener("click", () => h.toggle(m.id));
   const label = button("label", m.id);
   label.dataset.id = m.id;
+  label.dataset.latest = String(m.latest); // for tests and tools: an open folder does not show it
   const folder = icon("folder");
   folder.classList.add("kind");
-  label.append(folder, span("name", m.id), span("detail", `v${m.latest}`), stateMark(m.state));
+  label.append(folder, span("name", m.id));
+  // a closed folder says what its newest version is and how it stands; an open one has its versions below, each with its own
+  if (!m.open) label.append(span("detail", `v${m.latest}`), stateMark(m.state));
   label.addEventListener("click", () => h.toggle(m.id)); // a folder only opens and closes
   row.append(
     toggle,

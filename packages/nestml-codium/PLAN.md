@@ -22,7 +22,7 @@ Never imports `mcp` (enforced by a boundary test). Source files stay under 400 l
 - `workbench/`: Starlette API on 127.0.0.1 with Host/Origin checks and a bearer token. Routes:
   `/api/{models, check, save, completions, history, state, generate}`. `WorkbenchCore` is shared with
   the MCP server. `wiring.py` is the composition root.
-- `cli.py`: `nestml-codium [--port --workspace --no-open]`.
+- `cli.py`: `nestml-codium [--port --workspace --library-dir --docs-dir --no-open]`, with the settings file (`workbench/settings.py`).
 - `ui/`: NESTML `StreamLanguage` (keywords, `#` and `"""` comments, `V_m'` derivatives, units,
   `@decorators`, `<-`), lint diagnostics, completions, model explorer, findings panel, versions and diff.
   `Backend` interface with `Api` (HTTP) and `McpBackend` (MCP App).

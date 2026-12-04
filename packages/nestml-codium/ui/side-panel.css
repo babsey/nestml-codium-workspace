@@ -4,6 +4,7 @@ aside#findings-panel {
   padding: 0;
   overflow: hidden;
   border-inline: 0;
+  background: var(--panel); /* the colour of the panels beside the editor, as in nest-codium */
 }
 .side-body {
   flex: 1 1 auto;
