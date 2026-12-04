@@ -68,6 +68,11 @@
   border: 1px solid var(--border);
   border-radius: 4px;
 }
+.ch-form select {
+  grid-column: 2 / 4; /* a choice has no unit: it takes the unit's column too, so a long name is not cut */
+  min-width: 0;
+  font-size: 12px;
+}
 .ch-unit {
   color: var(--muted);
 }

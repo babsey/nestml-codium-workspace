@@ -120,7 +120,7 @@ it("the kind of the noise is a choice from a list and its correlation time a num
   const { field } = makeField(setting("noise_kind"), () => {});
   expect([...(field as HTMLSelectElement).options].map((o) => [o.value, o.textContent])).toEqual([
     ["0", "white (held 2 ms)"],
-    ["1", "Ornstein-Uhlenbeck"],
+    ["1", "correlated (OU)"],
   ]);
   expect(readSettings({ noise_kind: "1", noise_tau: "25" }).options).toMatchObject({ noise_kind: 1, noise_tau: 25 });
   expect(GROUPS.find((g) => g.id === "noise")?.keys).toEqual(expect.arrayContaining(["noise_kind", "noise_tau"]));

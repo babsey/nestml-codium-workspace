@@ -117,7 +117,7 @@ export const SETTINGS: Setting[] = [
     step: "",
     kind: "choice",
     choices: ["0", "1"],
-    labels: ["white (held 2 ms)", "Ornstein-Uhlenbeck"],
+    labels: ["white (held 2 ms)", "correlated (OU)"],
     numeric: true,
   },
   { key: "noise_tau", label: "Noise correlation time", unit: "ms", auto: false, step: "any" },

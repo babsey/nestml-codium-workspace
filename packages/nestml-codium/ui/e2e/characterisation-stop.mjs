@@ -124,6 +124,14 @@ export async function stop(c) {
     ),
     (await headings("train")).join(" | "),
   );
+  const mixNote = await page.locator("#characterisation .ch-group[data-part='mix'] .ch-note").first().innerText();
+  check(
+    "the mix has a train on both ports, the inhibitory one at a share of the excitatory rate, and a trace",
+    /exc_spikes: 200 Hz, weight [\d.e+-]+, \d+ spikes; inh_spikes \(inhibitory\): 60 Hz, weight [\d.e+-]+, \d+ spikes/.test(
+      mixNote,
+    ) && (await page.locator("#characterisation .ch-group[data-part='mix'] svg.ch-chart").count()) >= 1,
+    mixNote,
+  );
   check(
     "the rate sweep has the excitatory port only",
     (await headings("sweep")).length === 1 && (await headings("sweep"))[0].startsWith("exc_spikes"),
