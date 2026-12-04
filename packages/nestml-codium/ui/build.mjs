@@ -11,7 +11,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const committed = join(here, "..", "src", "nestml_codium", "workbench", "static");
 const checking = process.argv.includes("--check");
 const out = checking ? mkdtempSync(join(tmpdir(), "nestml-ui-build-")) : committed;
-const COPIED = ["index.html", "app.css", "layout.css", "side-panel.css", "tabs.css", "model-list.css", "diagram.css", "characterisation.css", "favicon.svg"];
+const COPIED = ["index.html", "app.css", "layout.css", "side-panel.css", "tabs.css", "model-list.css", "diagram.css", "characterisation.css", "characterisation-plane.css", "favicon.svg"];
 mkdirSync(out, { recursive: true });
 
 await build({

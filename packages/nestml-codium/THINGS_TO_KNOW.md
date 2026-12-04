@@ -538,6 +538,12 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   parameters) choose and the choice is kept in localStorage (`nestml-codium-characterisation-screen-style`), not a setting of the server.
   The heatmap registers its numbers in `SPECS` as a series for each value of the second parameter, so SVG and CSV export work as for the
   charts. `characterisation-chart.ts` exports its SVG helper `el` for this.
+- **The plane** (`characterisation-plane.ts`): a third view of the same grid, `drawHeat` with `smooth: true` (`.ch-screen-plane`, the button
+  `data-style='plane'`). The values between the grid points are interpolated (bilinear, points at the middle of their cells; a point with
+  no value counts for nothing between values, and a square whose nearest point has none is grey) and drawn as squares of 4 px, one
+  colour (`ch-px`, the accent) with a `fill-opacity` from 0.1 to 1: no canvas and no script, so the exported SVG looks the same (the export
+  copies `fill-opacity`). Over the squares lie transparent `ch-hit` rects, one for each pair, that carry the `title`; there are no numbers in
+  the plane and no contour lines. It is only a drawing between the points: it shows no value the model was not run for.
 - **The time limit of a figure** (`budget.py`, setting `part_budget`, 30 s, "Time limit of a figure" under Run): the rate sweep, the f-I
   curve and the parameter screen check a `Budget` between their points; when it is used up the figure ends with the points it has and a
   `limit` event (`part`, `after_s`, `done`, `of`) says so, and the figures after it are still made. The checks are between points, never

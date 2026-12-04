@@ -3,6 +3,7 @@
 // in through textContent only (the names of the parameters come from the model).
 
 import { SPECS, el, formatTick, type ChartSpec } from "./characterisation-chart";
+import { drawField } from "./characterisation-plane";
 
 export const LEVELS = 9; // the shades of the scale: `h-0` (the least) to `h-8` (the most)
 const MARGIN = { left: 52, right: 10, top: 8, bottom: 34 };
@@ -17,6 +18,7 @@ export interface Heat {
   yLabel: string;
   zLabel: string; // what the numbers are (the measure)
   base?: [number, number]; // the values of the model: that cell has a frame
+  smooth?: boolean; // a plane with the values between the points interpolated, not a cell for each point
 }
 
 /** The shade (0 to LEVELS - 1) of a value between the least and the most. */
@@ -38,6 +40,7 @@ export function drawHeat(h: Heat, width: number): SVGSVGElement {
   const numbers = h.grid.flat().filter((v): v is number => v !== null && v !== undefined);
   const low = Math.min(...numbers);
   const high = Math.max(...numbers);
+  if (h.smooth && numbers.length) drawField(svg, h, plot, { w: cw, h: CELL_H }, low, high);
   h.ys.forEach((y, j) => {
     // the second parameter goes up the side, from the least at the bottom
     const top = plot.y + plot.h - (j + 1) * CELL_H;
@@ -46,7 +49,7 @@ export function drawHeat(h: Heat, width: number): SVGSVGElement {
       const made = v !== undefined; // a cell that a stopped screen did not reach is not drawn
       if (!made) return;
       const box = { x: plot.x + i * cw, y: top, width: cw, height: CELL_H };
-      const cls = v === null ? "ch-cell none" : `ch-cell h-${level(v, low, high)}`;
+      const cls = h.smooth ? "ch-hit" : v === null ? "ch-cell none" : `ch-cell h-${level(v, low, high)}`;
       const rect = el("rect", { ...box, class: cls });
       rect.append(
         el(
@@ -56,7 +59,7 @@ export function drawHeat(h: Heat, width: number): SVGSVGElement {
         ),
       );
       svg.append(rect);
-      if (cw >= MIN_LABEL_W)
+      if (cw >= MIN_LABEL_W && !h.smooth)
         svg.append(
           el(
             "text",

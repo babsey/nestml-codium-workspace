@@ -94,6 +94,9 @@ describe("the choice between the curves and the heatmap", () => {
     expect(s.querySelector<HTMLElement>(".ch-screen-curves")!.hidden).toBe(false);
     expect(s.querySelector<HTMLElement>(".ch-screen-heat")!.hidden).toBe(true);
     expect(s.querySelectorAll(".ch-screen-heat rect.ch-cell")).toHaveLength(9);
+    expect(s.querySelector<HTMLElement>(".ch-screen-plane")!.hidden).toBe(true);
+    expect(s.querySelectorAll(".ch-screen-plane rect.ch-hit")).toHaveLength(9);
+    expect(s.querySelector(".ch-screen-plane .ch-heat-scale")?.textContent).toContain("20 rate (Hz)");
     expect(s.querySelector(".ch-heat-scale")?.textContent).toContain("20 rate (Hz)");
   });
   it("is switched by the buttons, and the choice is kept for the next drawing", () => {
@@ -104,6 +107,14 @@ describe("the choice between the curves and the heatmap", () => {
     expect(s.querySelector("button[data-style='heat']")!.getAttribute("aria-pressed")).toBe("true");
     expect(localStorage.getItem(STYLE_KEY)).toBe("heat");
     expect(screen().querySelector<HTMLElement>(".ch-screen-heat")!.hidden).toBe(false);
+  });
+  it("has a third choice, the plane, and remembers it", () => {
+    const s = screen();
+    s.querySelector<HTMLButtonElement>("button[data-style='plane']")!.click();
+    expect(s.querySelector<HTMLElement>(".ch-screen-plane")!.hidden).toBe(false);
+    expect(s.querySelector<HTMLElement>(".ch-screen-heat")!.hidden).toBe(true);
+    expect(localStorage.getItem(STYLE_KEY)).toBe("plane");
+    expect(screen().querySelector<HTMLElement>(".ch-screen-plane")!.hidden).toBe(false);
   });
   it("has no choice for one parameter", () => {
     expect(renderResult(RESULT)[7].querySelector(".ch-styles")).toBeNull();

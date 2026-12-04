@@ -93,21 +93,33 @@ export function renderScreen(r: Characterisation, width = DEFAULT_WIDTH): HTMLEl
     sec.append(curves);
     return sec;
   }
-  const heat = el("div", "ch-charts ch-screen-heat");
-  heat.append(
-    drawHeat(
-      {
-        xs: s.values,
-        ys: s.values2!,
-        grid: s.grid!,
-        xLabel: withUnit(s.param ?? "parameter", unit),
-        yLabel: withUnit(s.param2 ?? "parameter", s.unit2 ?? ""),
-        zLabel: name.axis,
-        base: s.baseline !== undefined && s.baseline2 !== undefined ? [s.baseline, s.baseline2] : undefined,
-      },
-      width,
-    ),
-  );
+  const field = {
+    xs: s.values,
+    ys: s.values2!,
+    grid: s.grid!,
+    xLabel: withUnit(s.param ?? "parameter", unit),
+    yLabel: withUnit(s.param2 ?? "parameter", s.unit2 ?? ""),
+    zLabel: name.axis,
+    base:
+      s.baseline !== undefined && s.baseline2 !== undefined
+        ? ([s.baseline, s.baseline2] as [number, number])
+        : undefined,
+  };
+  const numbers = (s.grid ?? []).flat().filter((v): v is number => typeof v === "number");
+  const scaled = (cls: string, smooth: boolean): HTMLElement => {
+    const box = el("div", `ch-charts ${cls}`);
+    box.append(drawHeat({ ...field, smooth }, width));
+    const scale = el("div", "ch-heat-scale");
+    scale.append(
+      el("span", "", formatTick(Math.min(...numbers))),
+      el("span", "ch-heat-bar"),
+      el("span", "", `${formatTick(Math.max(...numbers))} ${name.axis}`),
+    );
+    box.append(scale);
+    return box;
+  };
+  const heat = scaled("ch-screen-heat", false);
+  const plane = scaled("ch-screen-plane", true);
   const legend = el("ul", "ch-legend");
   for (const x of rows) {
     const item = el("li", "");
@@ -115,33 +127,31 @@ export function renderScreen(r: Characterisation, width = DEFAULT_WIDTH): HTMLEl
     legend.append(item);
   }
   curves.append(legend);
-  const scale = el("div", "ch-heat-scale");
-  const numbers = (s.grid ?? []).flat().filter((v): v is number => typeof v === "number");
-  scale.append(
-    el("span", "", formatTick(Math.min(...numbers))),
-    el("span", "ch-heat-bar"),
-    el("span", "", `${formatTick(Math.max(...numbers))} ${name.axis}`),
-  );
-  heat.append(scale);
-  sec.append(styleChoice(curves, heat), curves, heat);
+  sec.append(styleChoice({ curves, heat, plane }), curves, heat, plane);
   return sec;
 }
 
 export const STYLE_KEY = "nestml-codium-characterisation-screen-style";
 
-/** The two buttons that choose between the curves and the heatmap of two parameters: both are drawn, one is shown. */
-function styleChoice(curves: HTMLElement, heat: HTMLElement): HTMLElement {
+const STYLES = [
+  ["curves", "Curves"],
+  ["heat", "Heatmap"],
+  ["plane", "Plane"],
+] as const;
+
+/** The buttons that choose how the screen of two parameters is drawn: all are drawn, one is shown. */
+function styleChoice(views: Record<(typeof STYLES)[number][0], HTMLElement>): HTMLElement {
   let chosen = "curves";
   try {
-    chosen = localStorage.getItem(STYLE_KEY) === "heat" ? "heat" : "curves";
+    const saved = localStorage.getItem(STYLE_KEY) ?? "";
+    chosen = STYLES.some(([id]) => id === saved) ? saved : "curves";
   } catch {
     /* the choice is only not remembered */
   }
   const bar = el("div", "ch-styles");
   const buttons = new Map<string, HTMLButtonElement>();
   const show = (which: string, remember = true): void => {
-    curves.hidden = which !== "curves";
-    heat.hidden = which !== "heat";
+    for (const [id] of STYLES) views[id].hidden = id !== which;
     buttons.forEach((b, id) => {
       b.setAttribute("aria-pressed", String(id === which));
       b.classList.toggle("selected", id === which);
@@ -153,10 +163,7 @@ function styleChoice(curves: HTMLElement, heat: HTMLElement): HTMLElement {
       /* the choice is only not remembered */
     }
   };
-  for (const [id, title] of [
-    ["curves", "Curves"],
-    ["heat", "Heatmap"],
-  ] as const) {
+  for (const [id, title] of STYLES) {
     const b = el("button", "ch-style", title);
     b.type = "button";
     b.dataset.style = id;

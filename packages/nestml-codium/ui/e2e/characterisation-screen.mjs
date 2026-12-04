@@ -100,6 +100,21 @@ export async function screen(c) {
     (await page.evaluate(() => localStorage.getItem("nestml-codium-characterisation-screen-style"))) === "heat" &&
       (await page.locator(`${heat} text.ch-cell-label`).count()) === 27,
   );
+  await page.locator(`${part} button[data-style='plane']`).click();
+  const plane = `${part} .ch-screen-plane`;
+  check(
+    "the plane is smooth squares with a hit area for each pair, and the heatmap is hidden",
+    (await page.locator(`${plane} rect.ch-hit`).count()) === 27 &&
+      (await page.locator(`${plane} rect.ch-px`).count()) > 200 &&
+      (await page.locator(`${plane} rect.ch-cell-base`).count()) === 1 &&
+      (await page.locator(plane).isVisible()) &&
+      !(await page.locator(heat).isVisible()),
+  );
+  const fill = await page
+    .locator(`${plane} rect.ch-px`)
+    .first()
+    .evaluate((r) => getComputedStyle(r).fill);
+  check("the squares of the plane have the colour of the theme, not the default black", fill !== "rgb(0, 0, 0)", fill);
   await page.locator(`${part} button[data-style='curves']`).click();
   await setting("Second parameter", "tau_m", { settle: true });
   check(

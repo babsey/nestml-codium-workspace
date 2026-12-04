@@ -1,0 +1,15 @@
+/* The plane of the parameter screen: squares of the accent colour with a varying opacity (see characterisation-plane.ts). */
+.ch-px {
+  fill: var(--accent);
+  shape-rendering: crispEdges;
+}
+.ch-px.none {
+  fill: var(--border);
+  opacity: 0.45;
+}
+.ch-hit {
+  fill: transparent;
+}
+.ch-screen-plane[hidden] {
+  display: none;
+}

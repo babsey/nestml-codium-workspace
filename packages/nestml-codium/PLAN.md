@@ -133,7 +133,7 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
     cache is keyed with the NESTML version and an engine number.
     The tab has three views (Synapse, Stimuli, Parameters); the last screens one parameter of the model (the rate, the
     response to a spike or the onset current against its value).
-    The screen takes a second parameter (a curve for each of its values, or a heatmap).
+    The screen takes a second parameter (a curve for each of its values, a heatmap, or a smooth plane).
     NEXT: Ornstein-Uhlenbeck or synaptic noise, burst settings, a mix of trains, a limit for the whole run as a setting (see
     the risks in `OPEN_QUESTIONS.md`). The panel estimates the time of a run before it is made. A long figure has a time limit (setting) and ends with
     the points it has; the next Run goes on from them.
