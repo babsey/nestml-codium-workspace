@@ -83,6 +83,8 @@ export const SETTINGS: Setting[] = [
     labels: ["Poisson", "regular", "bursting"],
     numeric: true,
   },
+  { key: "burst_spikes", label: "Spikes in a burst", unit: "", auto: false, step: "1" },
+  { key: "burst_gap", label: "Gap in a burst", unit: "ms", auto: false, step: "any" },
   { key: "train_seed", label: "Train seed", unit: "", auto: false, step: "1" },
   { key: "sweep_points", label: "Sweep rates", unit: "", auto: false, step: "1" },
   { key: "sweep_max", label: "Sweep top rate", unit: "Hz", auto: true, step: "any" },

@@ -31,6 +31,24 @@ def test_the_train_figure_is_bursting_for_kind_two_and_the_kind_is_still_checked
         parse_options({"train_kind": 3})
 
 
+def test_the_burst_is_a_number_of_spikes_and_a_gap_that_are_checked_and_that_the_train_is_kept_by():
+    times = bursting_times(20.0, 1000.0, 3, 10.0)  # a burst of 3 spikes every 150 ms, the first at 75 ms
+    assert times[:6] == [75.0, 85.0, 95.0, 225.0, 235.0, 245.0]
+    assert bursting_times(20.0, 1000.0) == bursting_times(20.0, 1000.0, 5, 5.0)  # the defaults are the old burst
+    opts = parse_options(
+        {"train_rate": 20.0, "train_duration": 400.0, "train_kind": 2, "burst_spikes": 3, "burst_gap": 10}
+    )
+    run = characterise(model(), opts, ["train"])["train"][0]
+    assert run["inputs"] == bursting_times(20.0, 400.0, 3, 10.0) and run["burst"] == {"spikes": 3, "gap": 10.0}
+    assert "burst" not in characterise(model(), parse_options(QUICK), ["train"])["train"][0]  # Poisson: none
+    assert {"burst_spikes", "burst_gap"} <= set(PART_KEYS["train"]) and not {"burst_spikes", "burst_gap"} & set(
+        PART_KEYS["sweep"]
+    )
+    for bad in ({"burst_spikes": 1}, {"burst_spikes": 51}, {"burst_gap": 0.1}, {"burst_gap": 101}):
+        with pytest.raises(ValueError):
+            parse_options(bad)
+
+
 def test_the_noise_is_around_a_mean_below_the_onset_by_default_and_says_the_rate():
     r = characterise(model(), parse_options(QUICK), ["noise"])["noise"]
     assert r["mean"] == pytest.approx(300.0) and r["std"] == pytest.approx(110.0) and r["duration"] == 500.0

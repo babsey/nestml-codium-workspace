@@ -59,6 +59,8 @@ export interface CharOptions {
   train_duration: number;
   train_kind: number;
   train_seed: number;
+  burst_spikes: number;
+  burst_gap: number;
   sweep_points: number;
   sweep_max: number | null;
   sweep_duration: number;
@@ -101,6 +103,7 @@ export interface Characterisation {
     rate: number;
     weight: number;
     kind?: "poisson" | "regular" | "bursting"; // missing: a result made before the kind was a setting (Poisson)
+    burst?: { spikes: number; gap: number }; // of a bursting train: spikes in a burst, ms between them
     seed: number;
     inputs: number[];
   })[];

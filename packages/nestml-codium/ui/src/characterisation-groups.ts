@@ -26,7 +26,7 @@ export const GROUPS: { id: GroupId; view: ViewId; title: string; keys: SettingKe
     id: "train",
     view: "synapse",
     title: "Response to a spike train",
-    keys: ["train_rate", "train_weight", "train_duration", "train_kind", "train_seed"],
+    keys: ["train_rate", "train_weight", "train_duration", "train_kind", "burst_spikes", "burst_gap", "train_seed"],
   },
   {
     id: "sweep",

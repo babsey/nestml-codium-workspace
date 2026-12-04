@@ -149,7 +149,21 @@ export async function changes(c) {
   check("a regular train says so, and has no seed", /^Regular train: \d+ spikes in/.test(trainNote), trainNote);
   await kind("2");
   const burstNote = await page.locator("#characterisation .ch-group[data-part='train'] .ch-note").first().innerText();
-  check("a bursting train says so", /^Bursting train \(bursts of 5 spikes\): \d+ spikes in/.test(burstNote), burstNote);
+  check(
+    "a bursting train says so, with its burst",
+    /^Bursting train \(bursts of 5 spikes, 5 ms apart\): \d+ spikes in/.test(burstNote),
+    burstNote,
+  );
+  await setting("Spikes in a burst", "8", { settle: true });
+  await setting("Gap in a burst (ms)", "2", { settle: true });
+  const longNote = await page.locator("#characterisation .ch-group[data-part='train'] .ch-note").first().innerText();
+  check(
+    "the burst settings change the train",
+    /^Bursting train \(bursts of 8 spikes, 2 ms apart\)/.test(longNote),
+    longNote,
+  );
+  await setting("Spikes in a burst", "", { settle: true });
+  await setting("Gap in a burst (ms)", "", { settle: true });
   await kind("0"); // Poisson, the default
 
   // the bar with Run and the status stays at the top while the charts scroll

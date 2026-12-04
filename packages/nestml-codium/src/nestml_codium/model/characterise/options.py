@@ -29,6 +29,8 @@ DEFAULTS: dict[str, float | int | None] = {
     "train_duration": 500.0,  # ms
     "train_kind": 0,  # 0: a Poisson train, 1: a regular one (a spike every 1000 / train_rate ms), 2: a bursting one
     "train_seed": 1,  # the same seed gives the same train
+    "burst_spikes": 5,  # spikes in a burst of the bursting train
+    "burst_gap": 5.0,  # ms between the spikes of a burst
     "sweep_points": 11,  # input rates of the sweep, from 0 to sweep_max
     "sweep_max": None,  # Hz, the largest input rate; None: twice the rate of the spike train
     "sweep_duration": 1000.0,  # ms of each run of the sweep
@@ -71,6 +73,8 @@ LIMITS: dict[str, tuple[float, float]] = {
     "train_duration": (50.0, 2000.0),
     "train_kind": (0, 2),
     "train_seed": (0, 1_000_000),
+    "burst_spikes": (2, 50),
+    "burst_gap": (0.5, 100.0),
     "sweep_points": (2, 41),
     "sweep_max": (0.1, 1e5),
     "sweep_duration": (100.0, 5000.0),
@@ -93,6 +97,7 @@ INTEGERS = {
     "fi_fine_after",
     "train_seed",
     "train_kind",
+    "burst_spikes",
     "noise_seed",
     "sweep_points",
 }
@@ -164,7 +169,16 @@ PARTS = ["psp", "train", "sweep", "pulse", "ramp", "noise", "fi", "screen"]
 PART_KEYS: dict[str, list[str]] = {
     "meta": ["step"],  # the facts about the model: variables, ports, the current input
     "psp": ["step", "weight"],
-    "train": ["step", "train_rate", "train_weight", "train_duration", "train_kind", "train_seed"],
+    "train": [
+        "step",
+        "train_rate",
+        "train_weight",
+        "train_duration",
+        "train_kind",
+        "train_seed",
+        "burst_spikes",
+        "burst_gap",
+    ],
     # the sweep takes the weights (and the default top rate) of the trains, and their seeds
     "sweep": ["step", "train_rate", "train_weight", "train_seed", "sweep_points", "sweep_max", "sweep_duration"],
     "pulse": ["step", "pulse_amplitude", "pulse_start", "pulse_stop", "pulse_total"],

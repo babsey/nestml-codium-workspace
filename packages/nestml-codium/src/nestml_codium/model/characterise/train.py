@@ -43,34 +43,35 @@ def regular_times(rate: float, duration: float) -> list[float]:
     return [round(interval / 2 + k * interval, 3) for k in range(count) if interval / 2 + k * interval < duration]
 
 
-BURST_SPIKES = 5  # spikes in a burst
-BURST_GAP_MS = 5.0  # between the spikes of a burst (200 Hz inside it)
+BURST_SPIKES = 5  # spikes in a burst (the default of the setting ``burst_spikes``)
+BURST_GAP_MS = 5.0  # between the spikes of a burst, 200 Hz inside it (the default of ``burst_gap``)
 
 
-def bursting_times(rate: float, duration: float) -> list[float]:
-    """Spike times (ms) of a bursting train over *duration* ms whose mean rate is *rate* Hz: bursts of BURST_SPIKES
-    spikes, BURST_GAP_MS apart, one burst every ``BURST_SPIKES * 1000 / rate`` ms (at least the length of a burst plus a
-    gap, so a rate above 160 Hz is a train of bursts that follow each other at that distance)."""
+def bursting_times(rate: float, duration: float, spikes: int = BURST_SPIKES, gap: float = BURST_GAP_MS) -> list[float]:
+    """Spike times (ms) of a bursting train over *duration* ms whose mean rate is *rate* Hz: bursts of *spikes* spikes,
+    *gap* ms apart, one burst every ``spikes * 1000 / rate`` ms (at least the length of a burst plus a gap, so a rate
+    above ``1000 / gap`` Hz is a train of bursts that follow each other at that distance)."""
     if rate <= 0:
         return []
-    span = BURST_SPIKES * BURST_GAP_MS
-    period = max(BURST_SPIKES * 1000.0 / rate, span)
+    span = spikes * gap
+    period = max(spikes * 1000.0 / rate, span)
     times: list[float] = []
     start = period / 2
     while start < duration and len(times) < MAX_SPIKES:
-        times.extend(
-            round(start + k * BURST_GAP_MS, 3) for k in range(BURST_SPIKES) if start + k * BURST_GAP_MS < duration
-        )
+        times.extend(round(start + k * gap, 3) for k in range(spikes) if start + k * gap < duration)
         start += period
     return times[:MAX_SPIKES]
 
 
-def train_times(kind: str, rate: float, duration: float, seed: int) -> list[float]:
-    """The spike times of a train of this kind (``poisson``, ``regular`` or ``bursting``)."""
+def train_times(
+    kind: str, rate: float, duration: float, seed: int, burst: tuple[int, float] = (BURST_SPIKES, BURST_GAP_MS)
+) -> list[float]:
+    """The spike times of a train of this kind (``poisson``, ``regular`` or ``bursting``, with *burst* as spikes and
+    gap)."""
     if kind == "regular":
         return regular_times(rate, duration)
     if kind == "bursting":
-        return bursting_times(rate, duration)
+        return bursting_times(rate, duration, *burst)
     return poisson_times(rate, duration, seed)
 
 
@@ -119,15 +120,16 @@ def port_drives(model: Model, opts: dict, primary: str, ports: list[str], thresh
 
 def train_runs(model: Model, opts: dict, names: list[str], drives: list[dict]) -> list[dict]:
     """One run for each spike port: a train at ``train_rate`` Hz for ``train_duration`` ms, Poisson (with a seed of its
-    own for each port), regular (``train_kind`` 1) or bursting (2)."""
+    own for each port), regular (``train_kind`` 1) or bursting (2: ``burst_spikes`` spikes ``burst_gap`` ms apart)."""
     step = float(opts["step"])
     rate = float(opts["train_rate"])
     duration = float(opts["train_duration"])
+    burst = (int(opts["burst_spikes"]), float(opts["burst_gap"]))
     out = []
     for i, drive in enumerate(drives):
         seed = int(opts["train_seed"]) + i  # the ports get trains of their own
         kind = ("poisson", "regular", "bursting")[int(opts["train_kind"])]
-        times = train_times(kind, rate, duration, seed)
+        times = train_times(kind, rate, duration, seed, burst)
         spikes = [(t, float(drive["weight"]), drive["port"]) for t in times]
         trace = simulate(model, step, duration, spikes=spikes, record=names)
         out.append(
@@ -137,6 +139,7 @@ def train_runs(model: Model, opts: dict, names: list[str], drives: list[dict]) -
                 "rate": rate,
                 "weight": drive["weight"],
                 "kind": kind,
+                **({"burst": {"spikes": burst[0], "gap": burst[1]}} if kind == "bursting" else {}),
                 "seed": seed,
                 "inputs": times,
                 "t": trace.t,

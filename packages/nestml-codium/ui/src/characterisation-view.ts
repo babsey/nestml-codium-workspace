@@ -30,9 +30,16 @@ export function renderSynapticResponse(
 }
 
 /** What a train is called in the note of its section. */
-function trainName(run: { kind?: "poisson" | "regular" | "bursting"; seed: number }): string {
+function trainName(run: {
+  kind?: "poisson" | "regular" | "bursting";
+  burst?: { spikes: number; gap: number };
+  seed: number;
+}): string {
   if (run.kind === "regular") return "Regular train";
-  if (run.kind === "bursting") return "Bursting train (bursts of 5 spikes)";
+  if (run.kind === "bursting") {
+    const b = run.burst ?? { spikes: 5, gap: 5 }; // a result made before the burst was a setting
+    return `Bursting train (bursts of ${b.spikes} spikes, ${formatTick(b.gap)} ms apart)`;
+  }
   return `Poisson train (seed ${run.seed})`;
 }
 

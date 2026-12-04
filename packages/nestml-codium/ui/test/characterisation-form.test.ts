@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fillPlaceholders, makeField, type Field } from "../src/characterisation-form";
 import { applyEvent, emptyResult, readSettings, SETTINGS } from "../src/characterisation-model";
-import { GENERAL_KEYS } from "../src/characterisation-groups";
+import { GENERAL_KEYS, GROUPS } from "../src/characterisation-groups";
 import { renderResult } from "../src/characterisation-view";
 import { RESULT } from "./characterisation-fixtures";
 
@@ -106,6 +106,14 @@ it("the train kind is a choice from a list, with names, and is sent as a number"
     ["2", "bursting"],
   ]);
   expect(readSettings({ train_kind: "2" }).options).toMatchObject({ train_kind: 2 });
+});
+
+it("the burst of the bursting train is two settings of the train, whole spikes and a gap", () => {
+  expect(readSettings({ burst_spikes: "8", burst_gap: "2.5" }).options).toMatchObject({
+    burst_spikes: 8,
+    burst_gap: 2.5,
+  });
+  expect(GROUPS.find((g) => g.id === "train")?.keys).toEqual(expect.arrayContaining(["burst_spikes", "burst_gap"]));
 });
 
 describe("the screen of two parameters", () => {

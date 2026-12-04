@@ -380,11 +380,13 @@ describe("the ramp section", () => {
 });
 
 describe("a bursting train", () => {
-  it("is named as one", () => {
+  it("is named as one, with the burst it has (5 spikes 5 ms apart for a result that does not say)", () => {
     const bursting = { ...RESULT.train![0], kind: "bursting" as const };
-    const [, train] = renderResult({ ...RESULT, train: [bursting] });
-    expect(train.querySelector(".ch-note")?.textContent).toMatch(
-      /^Bursting train \(bursts of 5 spikes\): \d+ spikes in/,
+    const note = (run: object) =>
+      renderResult({ ...RESULT, train: [run as typeof bursting] })[1].querySelector(".ch-note")?.textContent;
+    expect(note(bursting)).toMatch(/^Bursting train \(bursts of 5 spikes, 5 ms apart\): \d+ spikes in/);
+    expect(note({ ...bursting, burst: { spikes: 8, gap: 2.5 } })).toMatch(
+      /^Bursting train \(bursts of 8 spikes, 2.5 ms apart\): /,
     );
   });
 });
