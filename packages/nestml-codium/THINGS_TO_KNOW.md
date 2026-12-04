@@ -126,7 +126,7 @@ node, level, code, position, message)` in every NESTML we tried (8.2 to 9.0.1). 
 
 - `POST /api/characterisation` `{code, options}`: the figures of the characterisation tab (the NESTML model pages and more) for the model text
   (synaptic response, response to a current pulse, f-I curve). Slow (generates code, then simulates): own process per
-  call (`model/characterise/`), two at a time (one for each model text), timeout 150 s, cached by code and options. `options` is checked and limited
+  call (`model/characterise/`), two at a time (one for each model text), timeout 150 s (the setting `run_budget`), cached by code and options. `options` is checked and limited
   (`options.py`, a 400 for a bad one). `POST /api/characterisation/stream` is the same run as a stream of events (see "The parts come one at a time"); `POST /api/characterisation/stored` (same body) only looks for a result that an
   earlier run left in a file and answers it, or `null`: it never starts a run. Answers `verdict` `ok` (with `psp`, `pulse`, `fi`, `variables`, `threshold`,
   `current`, `notes`), `model_errors`, `cannot_simulate`, `timeout` or `internal`.
@@ -522,7 +522,7 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   its fine part, the product of the two parameters in the screen) over the step, over a speed in steps a second. The speed is a slow guess
   (100 000; a simple neuron does about 300 000) until a run has shown it (`learn` from `duration_s`, not for a run served from files, which
   counts the cached figures as work and so reads a little slow). It is redrawn when a setting is committed, a view is chosen, a figure is
-  opened and a run ends; it turns red and says so when it passes the 150 s of the whole run. The defaults in the file mirror `options.py`.
+  opened and a run ends; it turns red and says so when it passes the limit of the run (`run_budget`, 150 s unless set). The defaults in the file mirror `options.py`.
 - **A stopped figure goes on** (`partial.py`, `runner._keep_partial`, `_resume`; `resume` in the worker request and in
   `characterise_events`): when a run ends with a sweep, a curve or a screen that was asked for, begun and not whole (its time limit, Stop, a
   closed stream, the limit of the run), what it had is kept under `partial_<part>` with the settings of the part (so it is only ever served
@@ -550,7 +550,7 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   inside a run, and never after the last point (a finished figure is never marked). A stopped curve is **not kept** as a figure (`part_done` is false;
   the screen is marked `incomplete`), but its points are kept as a *partial* (see below), so a later Run goes on from them, and `part_budget` is in no `PART_KEYS` (it changes how far a figure
   gets, not what a whole one holds; the test of the settings exempts it). The UI shows a note in the figure (`limitNote`) and no
-  "Computing…". The whole run still has its own limit (`TIMEOUT_S`, 150 s) as a backstop. The real neuron is fast (about 60 points of 2 s
+  "Computing…". The whole run has its own limit, the setting `run_budget` (150 s, 20 to 1800, next to the time limit of a figure; the runner takes it from the options of the run, `Characteriser._limit`, and a runner made with `timeout=` keeps that fixed, for tests). It is in no `PART_KEYS`: it decides how long the worker lives, not what a figure holds. The worker is killed at it, so a longer limit is for slow models, and the parts made by then are kept. The real neuron is fast (about 60 points of 2 s
   in 4 s), so the e2e (`characterisation-limit.mjs`) makes the work bigger with a time step of 0.02 ms, not a smaller limit (5 s is the least).
 - **Views** (`characterisation-views.ts`, `Groups.setView`): the eight figures are in three views chosen by buttons under the
   Run bar, **Synapse** (response, train, rate sweep), **Stimuli** (pulse, ramp, noise, f-I curve) and **Parameters** (the

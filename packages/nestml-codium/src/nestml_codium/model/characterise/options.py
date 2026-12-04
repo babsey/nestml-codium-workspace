@@ -42,6 +42,7 @@ DEFAULTS: dict[str, float | int | None] = {
     "screen_current": None,  # the constant current of the rate; None: 1.5 times the onset of the model
     "screen_duration": 300.0,  # ms of each run
     "part_budget": 30.0,  # s one long figure (sweep, f-I curve, screen) may take: it ends with the points it has
+    "run_budget": 150.0,  # s the whole run may take: the worker is killed after it (the parts made so far are kept)
 }
 
 IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
@@ -80,6 +81,7 @@ LIMITS: dict[str, tuple[float, float]] = {
     "screen_current": (-1e6, 1e6),
     "screen_duration": (50.0, 2000.0),
     "part_budget": (5.0, 600.0),
+    "run_budget": (20.0, 1800.0),
 }
 # settings that are words: a name of a parameter (None: automatic) and one of the measures
 IDENTIFIER_OPTIONS = {"screen_param", "screen_param2"}

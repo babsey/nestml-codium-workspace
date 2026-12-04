@@ -4,7 +4,7 @@
 import type { CharOptions, Characterisation } from "./api";
 import type { GroupId } from "./characterisation-groups";
 
-export const RUN_LIMIT_S = 150; // the limit of the whole run on the server (`runner.TIMEOUT_S`)
+export const RUN_LIMIT_S = 150; // the limit of the whole run when the setting `run_budget` is not typed (`runner.TIMEOUT_S`)
 export const GUESS_STEPS_PER_S = 100_000; // before a run has shown the speed: a slow guess (a simple neuron does 300 000)
 const ONSET_RUNS = 15; // the search for the onset current: runs of 300 ms
 const ONSET_MS = 300;
@@ -78,13 +78,14 @@ export class Estimate {
     const ports = result?.spike_ports ? Math.max(1, result.spike_ports.length) : 1;
     const hasCurrent = result ? result.current != null : true;
     const secs = seconds(workMs(options, parts, ports, hasCurrent), step, this.speed);
-    const long = secs > RUN_LIMIT_S;
+    const limit = typeof options.run_budget === "number" && options.run_budget > 0 ? options.run_budget : RUN_LIMIT_S;
+    const long = secs > limit;
     const shown =
       secs < 1 ? "under 1 s" : secs < 90 ? `about ${Math.round(secs)} s` : `about ${Math.round(secs / 6) / 10} min`;
     const how = this.measured ? "" : " (a guess: the speed is known after a run)";
     return {
       text: long
-        ? `Estimated ${shown}: more than the limit of ${RUN_LIMIT_S} s for a run${how}. Make the figures smaller.`
+        ? `Estimated ${shown}: more than the limit of ${limit} s for a run${how}. Make the figures smaller or raise the limit.`
         : `Estimated ${shown}${how}`,
       long,
     };

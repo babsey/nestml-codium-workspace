@@ -121,6 +121,7 @@ export const SETTINGS: Setting[] = [
   { key: "screen_current", label: "Current of the rate", unit: "pA", auto: true, step: "any" },
   { key: "screen_duration", label: "Run of each value", unit: "ms", auto: false, step: "any" },
   { key: "part_budget", label: "Time limit of a figure", unit: "s", auto: false, step: "any" },
+  { key: "run_budget", label: "Time limit of a run", unit: "s", auto: false, step: "any" },
   { key: "step", label: "Time step", unit: "ms", auto: false, step: "any" },
 ];
 

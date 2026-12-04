@@ -80,10 +80,10 @@ Things that can go wrong and are not fixed yet. Each has what limits the damage 
   wrote or imported (library models from GitHub). Limit: own process per call, killed on timeout, never imported in the
   server; there is no sandbox beyond that.
 - **The time limit works between points, and the estimate is a guess.** A long figure (sweep, f-I curve, screen) stops at its limit (30 s, a
-  setting) and the others go on; the whole run still stops at 150 s, and the onset search (10-12 runs of 300 ms, for the pulse, ramp,
+  setting) and the others go on; the whole run stops at its own limit (150 s, a setting), and the onset search (10-12 runs of 300 ms, for the pulse, ramp,
   noise, curve and the screen's rate) and the quick figures have no limit of their own. A Hodgkin-Huxley model takes 10-35 s for the full
-  set at the default settings, so two slow figures plus the rest can still pass 150 s. Limit: the parts are kept one by one, so a later run
-  only makes the rest, and a stopped figure goes on from its points. The panel shows an estimate before Run (a guess from the speed of the last run). Fix if it matters: a limit for the whole run that is a setting.
+  set at the default settings, so two slow figures plus the rest can still pass 150 s. Limit: the limit of the run can be raised, the parts are kept one by one, so a later run
+  only makes the rest, and a stopped figure goes on from its points. The panel shows an estimate before Run (a guess from the speed of the last run).
 - **The parameter screen writes into a neuron that is already made.** The value goes into `P_` and the internals are made again, but the
   state keeps its initial values, and a model whose constructor uses a parameter in some other way is not followed. Limit: the figure is
   honest about it only in `LIMITATIONS.md`; a result that looks flat for a parameter that surely matters is the sign. Fix if it matters:

@@ -39,6 +39,25 @@ def test_the_budget_is_a_setting_that_is_checked_and_that_no_part_is_kept_by():
     assert all("part_budget" not in keys for keys in PART_KEYS.values())
 
 
+def test_the_limit_of_a_run_is_a_setting_that_is_checked_and_that_no_part_is_kept_by():
+    assert parse_options({})["run_budget"] == 150.0
+    assert parse_options({"run_budget": 600})["run_budget"] == 600.0
+    for bad in (5, 5000, "long"):
+        with pytest.raises(ValueError):
+            parse_options({"run_budget": bad})
+    assert all("run_budget" not in keys for keys in PART_KEYS.values())
+
+
+def test_a_run_takes_its_limit_from_the_setting_unless_the_runner_has_a_fixed_one():
+    from nestml_codium.model.characterise.runner import TIMEOUT_S, Characteriser
+
+    runner = Characteriser()
+    assert runner._limit(parse_options({"run_budget": 400})) == 400.0
+    assert runner._limit(parse_options({})) == TIMEOUT_S  # the default of the setting is the old fixed limit
+    assert runner._limit(None) == TIMEOUT_S
+    assert Characteriser(timeout=0.5)._limit(parse_options({"run_budget": 400})) == 0.5
+
+
 def _with_clock(monkeypatch):
     monkeypatch.setattr(suite_module, "Budget", lambda limit: Budget(limit, Clock()))
 

@@ -53,6 +53,12 @@ describe("the estimate", () => {
     expect(t.text).toContain(`more than the limit of ${RUN_LIMIT_S} s`);
     expect(e.text({ ...big, step: 0.1 }, ["fi"], null).long).toBe(false); // ten times the step: a tenth of the time
   });
+  it("compares with the limit of the run that is set, and with the default when none is", () => {
+    const e = new Estimate();
+    const big = { fi_points: 41, fi_duration: 2000, fi_fine_before: 50, fi_fine_after: 50, step: 0.01 };
+    expect(e.text({ ...big, run_budget: 1800 }, ["fi"], null).long).toBe(false); // about 290 s at the guessed speed
+    expect(e.text({ ...big, run_budget: 20 }, ["fi"], null).text).toContain("limit of 20 s");
+  });
   it("says nothing when no figure is open, and counts the ports and the current of the result", () => {
     const e = new Estimate();
     expect(e.text({}, [], null).text).toBe("");

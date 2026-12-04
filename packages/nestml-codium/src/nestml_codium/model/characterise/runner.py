@@ -19,77 +19,34 @@ import hashlib
 import json
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 from nestml_codium.model.characterise.events import events_of, fresh, merge, notes_for, part_done
 from nestml_codium.model.characterise.options import parse_options, parse_parts, part_options
 from nestml_codium.model.characterise.partial import LONG_PARTS, PARTIAL, partials
+from nestml_codium.model.characterise.run_stream import RunStream, kill, verdict
 from nestml_codium.model.characterise.slots import Slots
 from nestml_codium.model.characterise.store import ResultStore, part_key
 from nestml_codium.model.characterise.version import ENGINE, nestml_version
 from nestml_codium.model.validate.checker import ensure_checkable
 
-TIMEOUT_S = 150
+TIMEOUT_S = 150  # the limit of a run whose options say nothing (the default of the setting `run_budget`)
 CACHE_SIZE = 64  # parts in memory
 GENERATED_KEPT = 8  # models whose generated code is kept
-
-
-def _kill(proc: subprocess.Popen) -> None:
-    """Stop the worker and everything it started (its own process group, on POSIX)."""
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except (AttributeError, ProcessLookupError, PermissionError, OSError):
-        proc.kill()
-
-
-class RunStream:
-    """The events of a run, as an iterator that can be cancelled from another thread.
-
-    A listener that is gone (a model was switched to, Stop was pressed) cancels it: the worker is killed, which ends the
-    stream wherever it is waiting, and nothing is kept of a run that did not finish."""
-
-    def __init__(self, make: Callable[[dict], Iterator[dict]]) -> None:
-        self._state: dict = {}
-        self._events = make(self._state)
-
-    def __iter__(self) -> RunStream:
-        return self
-
-    def __next__(self) -> dict:
-        return next(self._events)
-
-    def cancel(self) -> None:
-        self._state["cancelled"] = True
-        proc = self._state.get("proc")
-        if proc is not None and proc.poll() is None:
-            _kill(proc)
-
-    def close(self) -> None:
-        """Cancel, and close the generator when nothing is running in it (when something is, it ends by itself)."""
-        self.cancel()
-        with contextlib.suppress(
-            ValueError
-        ):  # "generator already executing": another thread is reading, the kill ends it
-            self._events.close()
-
-
-def _verdict(verdict: str, message: str) -> dict:
-    return {"part": "verdict", "data": {"verdict": verdict, "detail": message, "findings": []}}
 
 
 class Characteriser:
     def __init__(
         self,
         python: str | None = None,
-        timeout: float = TIMEOUT_S,
+        timeout: float | None = None,
         cache_size: int = CACHE_SIZE,
         store: ResultStore | None = None,
         generated: Path | None = None,
@@ -100,7 +57,7 @@ class Characteriser:
         self._generated = Path(generated) if generated else None  # where the generated code of a model is kept
         self._python = python or os.environ.get("NESTML_PYTHON") or sys.executable
         self._nestml = nestml  # the version of NESTML for the keys of kept parts; None: ask the interpreter, once
-        self._timeout = timeout
+        self._timeout = timeout  # a fixed limit that overrides the setting `run_budget` (for tests); None: the setting
         self._cache_size = cache_size
         self._cache: OrderedDict[str, dict] = OrderedDict()
         self._cache_lock = threading.Lock()
@@ -140,6 +97,13 @@ class Characteriser:
         effective = parse_options(options)  # raises ValueError for a bad setting, before any process starts
         wanted = parse_parts(parts)
         return RunStream(lambda state: self._stream(code, effective, wanted, state))
+
+    def _limit(self, options: object) -> float:
+        """The seconds a run may take: the setting of the run, unless the runner was made with a fixed limit."""
+        if self._timeout is not None:
+            return self._timeout
+        value = options.get("run_budget") if isinstance(options, dict) else None
+        return float(value) if isinstance(value, int | float) else float(TIMEOUT_S)
 
     # -- the parts that are kept -------------------------------------------
     def _key(self, part: str, code: str, effective: dict) -> str:
@@ -324,7 +288,7 @@ class Characteriser:
                 start_new_session=True,
             )
         except OSError as exc:
-            yield _verdict("internal", f"cannot start {self._python}: {exc}")
+            yield verdict("internal", f"cannot start {self._python}: {exc}")
             return
         state["proc"] = proc  # so that cancel() can stop it from another thread
         errors: list[str] = []
@@ -338,11 +302,12 @@ class Characteriser:
 
         def expire() -> None:
             timed_out.set()
-            _kill(proc)
+            kill(proc)
 
         reader = threading.Thread(target=drain, daemon=True)
         reader.start()
-        timer = threading.Timer(self._timeout, expire)
+        limit = self._limit(options)
+        timer = threading.Timer(limit, expire)
         timer.daemon = True
         timer.start()
         seen = 0  # events that are parts of the result
@@ -372,14 +337,14 @@ class Characteriser:
             proc.wait()
             reader.join(timeout=2)  # what the worker said last is read before the verdict is made of it
             if timed_out.is_set():
-                yield _verdict("timeout", f"the simulation did not finish within {self._timeout:.0f} s")
+                yield verdict("timeout", f"the simulation did not finish within {limit:.0f} s")
             elif proc.returncode is not None and proc.returncode < 0:  # a native crash, not the model
                 if seen == 0 and not retried:
                     yield from self._events(code, options, parts, state, retried=True)
                     return
-                yield _verdict("internal", f"the simulation was killed by signal {-proc.returncode}")
+                yield verdict("internal", f"the simulation was killed by signal {-proc.returncode}")
             elif proc.returncode != 0:
-                yield _verdict(
+                yield verdict(
                     "internal", errors[-1] if errors else f"the simulation exited with status {proc.returncode}"
                 )
             else:
@@ -387,7 +352,7 @@ class Characteriser:
         finally:
             timer.cancel()
             if proc.poll() is None:  # closed early, or an error: nobody wants the rest
-                _kill(proc)
+                kill(proc)
             proc.wait()
             for pipe in (proc.stdout, proc.stderr):
                 if pipe is not None:

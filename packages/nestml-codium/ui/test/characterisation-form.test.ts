@@ -94,6 +94,7 @@ it("a screen that was stopped keeps its values and says so; the time limit is a 
   expect(section.querySelectorAll("circle")).toHaveLength(2);
   expect(section.textContent).toContain("2 of 3 values are made");
   expect(GENERAL_KEYS).toContain("part_budget");
+  expect(GENERAL_KEYS).toContain("run_budget");
 });
 
 it("the train kind is a choice from a list, with names, and is sent as a number", () => {

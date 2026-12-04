@@ -73,6 +73,7 @@ export interface CharOptions {
   screen_current: number | null;
   screen_duration: number;
   part_budget: number; // s: the time one long figure (sweep, f-I curve, screen) may take
+  run_budget: number; // s: the time the whole run may take (the server stops it after that)
 }
 export interface CharTrace {
   t: number[]; // ms

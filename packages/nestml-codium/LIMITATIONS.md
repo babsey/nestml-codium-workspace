@@ -201,7 +201,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **A long figure has a time limit** (30 s, a setting, 5 to 600 s): the rate sweep, the f-I curve and the parameter screen stop between two
   points when it is used up and show the points they have. The limit is not checked inside a run (one point, up to 2 s for the curve, longer
   for a big model), and a stopped figure is not kept as a figure: the next Run goes on from its points (they are kept for the same settings only; a change of one setting
-  of the figure starts it again). The whole run still stops at 150 s.
+  of the figure starts it again). The whole run stops at its own limit (150 s, the setting "Time limit of a run", 20 to 1800 s).
 - **The parameter screen changes one parameter, or two** (the second gives a curve for each of up to 7 values, both over the same range of factors), over values from 0.5 to 1.5 times the one of the model (a zero is taken as 1), and
   measures one of the output rate at a constant current (1.5 times the onset of the model), the peak of the response to one spike (one
   weight for every value) and the onset current. The value is written into the generated neuron (`P_` and `recompute_internal_variables`),
@@ -229,7 +229,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
   current some other way (a conductance port, a spike-driven current only) gets no pulse and no f-I curve. The unit is the
   unit of that port (shown); the automatic amplitudes assume pA with `C_m` in pF, `tau_m` in ms and `V_th`, `E_L` in mV.
 - **The step is NESTML's Python target's, 0.1 ms by default.** Fast dynamics need a smaller step (a setting); the whole
-  request is limited to 150 s, so a model with expensive dynamics and a fine step may time out.
+  request is limited to 150 s (a setting of the characterisation: "Time limit of a run"), so a model with expensive dynamics and a fine step may time out.
 - **Some official models fail in the generated code itself.** On 9.0.1: `hh_cond_exp_destexhe` (`random_normal` is not
   defined), `iaf_cond_beta` (`ln` is not defined); the models of the `inconclusive` list above produce no code at all. The tab
   reports the error as "cannot be simulated". The Hodgkin-Huxley family takes 10-35 s (generating the code dominates).
