@@ -21,10 +21,41 @@ export interface Heat {
   smooth?: boolean; // a plane with the values between the points interpolated, not a cell for each point
 }
 
+/** From the least value to the most, in even steps or (when a few values are far above the rest) in a logarithm. */
+export interface Scale {
+  low: number;
+  high: number;
+  log: boolean;
+}
+
+const SKEW = 10; // the most is more than this many times the middle of the values above zero: the scale is logarithmic
+
+/**
+ * The scale for the numbers of a grid. A screen can have a few values that are far above the rest (a threshold below the
+ * resting potential makes a neuron fire at every time step, 10 000 Hz, against a few hundred elsewhere): on an even scale
+ * they take all the shades and the rest looks flat. Then the scale is a logarithm, from the least value.
+ */
+export function scaleOf(numbers: number[]): Scale {
+  if (!numbers.length) return { low: 0, high: 0, log: false };
+  const low = Math.min(...numbers);
+  const high = Math.max(...numbers);
+  const above = numbers.filter((v) => v > 0).sort((a, b) => a - b);
+  const middle = above.length ? above[Math.floor(above.length / 2)] : 0;
+  return { low, high, log: low >= 0 && middle > 0 && high > SKEW * middle };
+}
+
+/** Where a value is on the scale, from 0 (the least) to 1 (the most). */
+export function position(value: number, scale: Scale): number {
+  if (!(scale.high > scale.low)) return 1;
+  const t = scale.log
+    ? Math.log1p(value - scale.low) / Math.log1p(scale.high - scale.low)
+    : (value - scale.low) / (scale.high - scale.low);
+  return Math.min(1, Math.max(0, t));
+}
+
 /** The shade (0 to LEVELS - 1) of a value between the least and the most. */
-export function level(value: number, low: number, high: number): number {
-  if (!(high > low)) return LEVELS - 1;
-  return Math.min(LEVELS - 1, Math.max(0, Math.floor(((value - low) / (high - low)) * LEVELS)));
+export function level(value: number, low: number, high: number, log = false): number {
+  return Math.min(LEVELS - 1, Math.floor(position(value, { low, high, log }) * LEVELS));
 }
 
 /** The cell of the grid that is nearest to a value: the one that holds the values of the model. */
@@ -38,9 +69,8 @@ export function drawHeat(h: Heat, width: number): SVGSVGElement {
   const plot = { x: MARGIN.left, y: MARGIN.top, w: width - MARGIN.left - MARGIN.right, h: h.ys.length * CELL_H };
   const cw = plot.w / Math.max(1, h.xs.length);
   const numbers = h.grid.flat().filter((v): v is number => v !== null && v !== undefined);
-  const low = Math.min(...numbers);
-  const high = Math.max(...numbers);
-  if (h.smooth && numbers.length) drawField(svg, h, plot, { w: cw, h: CELL_H }, low, high);
+  const scale = scaleOf(numbers);
+  if (h.smooth && numbers.length) drawField(svg, h, plot, { w: cw, h: CELL_H }, scale);
   h.ys.forEach((y, j) => {
     // the second parameter goes up the side, from the least at the bottom
     const top = plot.y + plot.h - (j + 1) * CELL_H;
@@ -49,7 +79,11 @@ export function drawHeat(h: Heat, width: number): SVGSVGElement {
       const made = v !== undefined; // a cell that a stopped screen did not reach is not drawn
       if (!made) return;
       const box = { x: plot.x + i * cw, y: top, width: cw, height: CELL_H };
-      const cls = h.smooth ? "ch-hit" : v === null ? "ch-cell none" : `ch-cell h-${level(v, low, high)}`;
+      const cls = h.smooth
+        ? "ch-hit"
+        : v === null
+          ? "ch-cell none"
+          : `ch-cell h-${level(v, scale.low, scale.high, scale.log)}`;
       const rect = el("rect", { ...box, class: cls });
       rect.append(
         el(
@@ -64,7 +98,7 @@ export function drawHeat(h: Heat, width: number): SVGSVGElement {
           el(
             "text",
             {
-              class: `ch-cell-label${v !== null && level(v, low, high) >= 6 ? " strong" : ""}`,
+              class: `ch-cell-label${v !== null && level(v, scale.low, scale.high, scale.log) >= 6 ? " strong" : ""}`,
               x: box.x + cw / 2,
               y: top + CELL_H / 2 + 3.5,
               "text-anchor": "middle",

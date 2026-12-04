@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { SPECS } from "../src/characterisation-chart";
 import { chartCsv } from "../src/characterisation-export";
-import { drawHeat, LEVELS, level, nearest, type Heat } from "../src/characterisation-heat";
+import { drawHeat, LEVELS, level, nearest, position, scaleOf, type Heat } from "../src/characterisation-heat";
 import { STYLE_KEY } from "../src/characterisation-screen";
 import { renderResult } from "../src/characterisation-view";
 import { RESULT } from "./characterisation-fixtures";
@@ -30,6 +30,30 @@ describe("the shades", () => {
   it("find the cell that is nearest to a value", () => {
     expect(nearest([5, 10, 15], 11)).toBe(1);
     expect(nearest([-70, -55], -60)).toBe(1);
+  });
+});
+
+describe("the scale", () => {
+  it("is even when the values are of one size, with the least and the most as its ends", () => {
+    const s = scaleOf([0, 10, 20, 15, 5]);
+    expect(s).toEqual({ low: 0, high: 20, log: false });
+    expect(position(10, s)).toBe(0.5);
+    expect(scaleOf([0, 0, 40, 50]).log).toBe(false); // zeros are not the middle of the values
+    expect(scaleOf([]).log).toBe(false);
+  });
+  it("is a logarithm when a few values are far above the rest, so that the rest is not flat", () => {
+    const rates = [0, 0, 27, 40, 50, 270, 300, 310, 320, 10000, 10000, 10000];
+    const s = scaleOf(rates);
+    expect(s.log).toBe(true);
+    expect(position(0, s)).toBe(0);
+    expect(position(10000, s)).toBe(1);
+    expect(position(300, s)).toBeGreaterThan(0.5); // on an even scale it would be 0.03: the first shade
+    expect(position(40, s)).toBeGreaterThan(0.35);
+    expect(level(300, s.low, s.high, true)).toBeGreaterThan(level(300, s.low, s.high));
+    expect(position(30, s)).toBeLessThan(position(300, s)); // still rising with the value
+  });
+  it("is not a logarithm for values below zero, which it cannot take the logarithm of", () => {
+    expect(scaleOf([-5, 1, 2, 5000]).log).toBe(false);
   });
 });
 
@@ -70,6 +94,32 @@ describe("drawHeat", () => {
   });
   it("puts a label with the names of the parameters for a screen reader", () => {
     expect(drawHeat(heat, 460).getAttribute("aria-label")).toBe("rate (Hz) for V_th (mV) and tau_m (ms)");
+  });
+});
+
+describe("the scale under the screen", () => {
+  it("says it is logarithmic when it is, and not otherwise", () => {
+    const skewed = {
+      ...RESULT.screen!,
+      param2: "V_th",
+      unit2: "mV",
+      baseline2: -55,
+      values2: [-70, -55],
+      grid: [
+        [10000, 300, 320],
+        [0, 30, 280],
+      ],
+    };
+    const note = (grid: object) =>
+      renderResult({ ...RESULT, screen: { ...skewed, grid } as typeof skewed })[8].querySelectorAll(".ch-scale-note");
+    expect(note(skewed.grid)).toHaveLength(2); // the heatmap and the plane
+    expect(note(skewed.grid)[0].textContent).toContain("logarithmic");
+    expect(
+      note([
+        [10, 20, 30],
+        [0, 30, 300],
+      ]),
+    ).toHaveLength(0);
   });
 });
 

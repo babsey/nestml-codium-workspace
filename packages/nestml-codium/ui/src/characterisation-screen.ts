@@ -3,7 +3,7 @@
 
 import type { Characterisation } from "./api";
 import { drawChart, formatTick } from "./characterisation-chart";
-import { drawHeat } from "./characterisation-heat";
+import { drawHeat, scaleOf } from "./characterisation-heat";
 import { unitOf, withUnit } from "./characterisation-model";
 import { DEFAULT_WIDTH, section, tall } from "./characterisation-parts";
 import { el } from "./dom";
@@ -105,16 +105,20 @@ export function renderScreen(r: Characterisation, width = DEFAULT_WIDTH): HTMLEl
         ? ([s.baseline, s.baseline2] as [number, number])
         : undefined,
   };
-  const numbers = (s.grid ?? []).flat().filter((v): v is number => typeof v === "number");
+  const range = scaleOf((s.grid ?? []).flat().filter((v): v is number => typeof v === "number"));
   const scaled = (cls: string, smooth: boolean): HTMLElement => {
     const box = el("div", `ch-charts ${cls}`);
     box.append(drawHeat({ ...field, smooth }, width));
     const scale = el("div", "ch-heat-scale");
     scale.append(
-      el("span", "", formatTick(Math.min(...numbers))),
+      el("span", "", formatTick(range.low)),
       el("span", "ch-heat-bar"),
-      el("span", "", `${formatTick(Math.max(...numbers))} ${name.axis}`),
+      el("span", "", `${formatTick(range.high)} ${name.axis}`),
     );
+    if (range.log) {
+      const note = el("span", "ch-scale-note", "logarithmic: a few values are far above the rest");
+      scale.append(note);
+    }
     box.append(scale);
     return box;
   };

@@ -553,6 +553,11 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   the cell when it is 34 px wide at least, the cell of the model's own values framed (`ch-cell-base`), a `title` on each cell, and a scale
   under it. Both views are in the figure, `.ch-screen-curves` and `.ch-screen-heat`, one `hidden`: the buttons (`.ch-styles`, only for two
   parameters) choose and the choice is kept in localStorage (`nestml-codium-characterisation-screen-style`), not a setting of the server.
+  The shades come from `scaleOf(numbers)`: an even scale from the least value to the most, or **a logarithm** (`log1p(value - least)`) when
+  the most is more than 10 times the middle of the values above zero (a threshold below the resting potential makes a neuron fire at every
+  step, 10 000 Hz, against a few hundred elsewhere: on an even scale that row takes all the shades and the rest looks flat) and the least is
+  not below zero. The plane uses the same `position()`, and the scale under the figure says "logarithmic" then (`.ch-scale-note`); its bar
+  is drawn even all the same (a gradient in CSS), so it shows only the direction, light to dark.
   The heatmap registers its numbers in `SPECS` as a series for each value of the second parameter, so SVG and CSV export work as for the
   charts. `characterisation-chart.ts` exports its SVG helper `el` for this.
 - **The plane** (`characterisation-plane.ts`): a third view of the same grid, `drawHeat` with `smooth: true` (`.ch-screen-plane`, the button

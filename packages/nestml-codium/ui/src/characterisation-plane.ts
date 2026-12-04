@@ -3,7 +3,7 @@
 // varying opacity, since an SVG file has to look the same outside the page (no canvas, no script).
 
 import { el } from "./characterisation-chart";
-import type { Heat } from "./characterisation-heat";
+import { position, type Heat, type Scale } from "./characterisation-heat";
 
 export const PIXEL = 4; // px: the side of a square of the plane
 const FLOOR = 0.1; // the opacity of the least value (as the first shade of the cells)
@@ -45,16 +45,8 @@ export function interpolate(grid: (number | null | undefined)[][], gx: number, g
 }
 
 /** Draws the squares of the plane into `svg`; `cell` is the size of a cell of the grid, the least at the bottom left. */
-export function drawField(
-  svg: SVGSVGElement,
-  h: Heat,
-  plot: Box,
-  cell: { w: number; h: number },
-  low: number,
-  high: number,
-): void {
+export function drawField(svg: SVGSVGElement, h: Heat, plot: Box, cell: { w: number; h: number }, scale: Scale): void {
   const group = el("g", { class: "ch-plane" });
-  const span = high - low;
   const rows = h.ys.length;
   for (let py = 0; py < plot.h; py += PIXEL) {
     const size = Math.min(PIXEL, plot.h - py);
@@ -70,7 +62,7 @@ export function drawField(
         group.append(el("rect", { ...box, class: "ch-px none" }));
         continue;
       }
-      const t = span > 0 ? (v - low) / span : 1;
+      const t = position(v, scale);
       group.append(el("rect", { ...box, class: "ch-px", "fill-opacity": (FLOOR + (1 - FLOOR) * t).toFixed(3) }));
     }
   }
