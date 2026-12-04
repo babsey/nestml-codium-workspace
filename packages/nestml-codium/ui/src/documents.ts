@@ -6,6 +6,7 @@
 import { forceLinting } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
 import { ApiError, Backend, ModelInfo, VersionInfo } from "./api";
+import { collapseHeader } from "./header-fold";
 import { ModelListHandlers, ModelRow, fileName, listKey, renderModelList } from "./model-list";
 import { MODEL_ID, versionState } from "./model-state";
 import { PathNavigation, Route, sameRoute } from "./navigation";
@@ -244,6 +245,7 @@ export class Documents {
   private setText(text: string): void {
     const view = this.d.view;
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+    collapseHeader(view); // the comments above the code start collapsed
   }
 
   async refreshModels(): Promise<void> {

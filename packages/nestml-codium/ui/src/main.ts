@@ -15,6 +15,7 @@ import { createNestml, FALLBACK, nestml, parseVocabulary, Vocabulary } from "./n
 import { CompareView } from "./compare";
 import { Dialogs } from "./dialogs";
 import { Documents, TEMPLATE } from "./documents";
+import { headerFold } from "./header-fold";
 import { PathNavigation } from "./navigation";
 import { applyIcons } from "./icons";
 import { CharacterisationPanel } from "./characterisation-panel";
@@ -187,6 +188,7 @@ const view = new EditorView({
     doc: TEMPLATE,
     extensions: [
       lineNumbers(),
+      headerFold,
       highlightActiveLine(),
       history(),
       language.of(nestml),

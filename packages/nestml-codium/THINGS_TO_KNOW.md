@@ -323,6 +323,14 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
 - The page has an inline SVG favicon so the browser does not request `/favicon.ico` (the server would answer 404,
   which shows up as a console error).
 - Findings are rendered with `textContent`, never as HTML, so model text and messages cannot inject markup.
+- **The header of a model starts collapsed** (`ui/src/header-fold.ts`, `pnpm e2e fold`): the comment lines (`#`) and `"""` docstrings from
+  the first line to the first line of code (empty lines allowed between them) are folded from the end of the first line to the end of the
+  last one, when a model is loaded into the editor (`Documents.setText`: opening, a new model, the library). It needs 3 lines of header at
+  least and a line of code after it (a docstring that is never closed would take the whole model, a text of comments only has nothing to
+  show). `headerFold` is the fold gutter (a `›` / `⌄` marker on the first line), CodeMirror's fold keys (Ctrl-Shift-[ and ]) and a
+  `foldService` that offers that one range; the text is not changed, so nothing is dirty. Only the load collapses it: after an unfold, or
+  an edit, it stays as the person left it. **Folded lines are not in the DOM**: a test that reads `.cm-line` (`docText`) does not see
+  them: unfold first (the visible marker is `.cm-foldGutter span[title='Unfold line']`; the gutter also holds a hidden copy of it).
 - The CodeMirror `tokenTable` maps our `unit` and `derivative` token names to highlight tags; renaming a
   token in `nestml-language.ts` also means updating the table and the highlight style in `main.ts`.
 - Name tooltips: hovering a name that the model declares shows the declaration and its comment (trailing, or the `#` lines right above), also where the
