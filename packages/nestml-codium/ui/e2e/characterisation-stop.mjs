@@ -138,10 +138,8 @@ export async function stop(c) {
     (await headings("sweep")).join(" | "),
   );
   check(
-    "and a note says that the inhibitory port was left out",
-    (await page.locator("#characterisation .ch-notes").innerText()).includes(
-      "The inhibitory port inh_spikes is not in the rate sweep",
-    ),
+    "and there is no note about the inhibitory port that was left out",
+    !(await page.locator("#characterisation .ch-notes").innerText()).includes("inhibitory port"),
     await page.locator("#characterisation .ch-notes").innerText(),
   );
 }

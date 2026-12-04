@@ -104,7 +104,7 @@ def merge(result: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
 
 
 def notes_for(meta: dict[str, Any], opts: dict[str, Any]) -> list[str]:
-    """The notes for the reader: what the model lacks, and what is left out (from the facts and the settings)."""
+    """The notes for the reader: what the model lacks (from the facts and the settings)."""
     notes: list[str] = []
     if not meta.get("spike_ports"):
         notes.append("The model has no spike input port: there is no synaptic response or spike train.")
@@ -112,11 +112,6 @@ def notes_for(meta: dict[str, Any], opts: dict[str, Any]) -> list[str]:
     if current is None:
         notes.append("The model has no current input (a continuous input port, or the parameter I_e).")
     # the current at which the neuron starts to fire is found by runs: the f-I curve says when it was not
-    for item in meta.get("port_effects") or []:
-        if item["effect"] == "inhibitory":
-            notes.append(
-                f"The inhibitory port {item['port']} is not in the rate sweep: its spikes cannot make the neuron fire."
-            )
     return notes
 
 

@@ -104,7 +104,7 @@ def test_the_sweep_leaves_out_the_inhibitory_ports_and_the_events_say_which():
     assert [p["port"] for p in plan["ports"]] == ["exc"]
     assert {e["data"]["port"] for e in events if e["part"] == "sweep_point"} == {"exc"}
     notes = [n for e in events if e["part"] == "notes" for n in e["data"]]
-    assert any("inhibitory port inh is not in the rate sweep" in n for n in notes)
+    assert not any("inhibitory" in n for n in notes)  # the sweep shows which ports it has: no note for the others
     assert [t["port"] for t in next(e["data"] for e in events if e["part"] == "train")] == [
         "exc",
         "inh",
@@ -156,7 +156,7 @@ def test_with_real_nestml_an_excitatory_and_an_inhibitory_port_have_trains_but_o
     assert r["verdict"] == "ok", r["detail"]
     assert {t["port"]: t["effect"] for t in r["train"]} == {"exc_spikes": "excitatory", "inh_spikes": "inhibitory"}
     assert [s["port"] for s in r["sweep"]] == ["exc_spikes"]
-    assert any("inhibitory port inh_spikes" in n for n in r["notes"])
+    assert not any("inhibitory" in n for n in r["notes"])
 
 
 # -- one part at a time: changing a setting makes again only the parts that depend on it ----------------------

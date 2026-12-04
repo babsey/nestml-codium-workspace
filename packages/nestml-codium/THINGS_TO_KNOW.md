@@ -390,7 +390,7 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   spikes of a train. `suite.py` runs everything for a model (it was in `experiments.py`).
 - **Rate sweep** (`train.py` `sweep_plan`, `sweep_points`): the output rate against the input rate. For each **excitatory**
   spike port (a port is inhibitory when one spike of weight 1 lowers the membrane potential: the sign of the area under its
-  response, `train[].effect`; such a port has a train but is left out of the sweep, a note says so, since its spikes can
+  response, `train[].effect`; such a port has a train but is left out of the sweep (no note says so any more), since its spikes can
   never make the neuron fire and its curve would be a line at zero),
   `sweep_points` Poisson trains (default 11) of rates from 0 to `sweep_max` Hz (default twice `train_rate`), each for
   `sweep_duration` ms (1000), all with the weight of that port's train, so the curve shows how the neuron answers a stronger
