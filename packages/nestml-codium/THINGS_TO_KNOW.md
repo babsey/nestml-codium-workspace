@@ -503,8 +503,10 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
 - **The parameter screen** (part `screen`, `screen.py`, `renderScreen` in `characterisation-screen.ts`): a parameter of the model is
   changed over `screen_from`..`screen_to` times its value (`screen_points` values) and one measure is made for each: `rate` at a constant
   current (`screen_current`, default 1.5x the onset), `psp` (the peak of the response to one spike on the first spike port, one weight for
-  all values) or `onset` (`find_onset`, the formula guess recomputed for the changed parameters). The changed value is written in `P_` and
-  `recompute_internal_variables(step)` is called (`screen.changed`: a wrapper `Model`); the state is not remade. It is **one event** that
+  all values) or `onset` (`find_onset`, the formula guess recomputed for the changed parameters). A changed value is set while the neuron is made
+  (`screen.changed` is a wrapper `Model` whose `make` calls `Model.build`, `pinned.construct`: a subclass of the generated class whose `Parameters_`
+  holds the values while the constructor runs, so `V_m = E_L`, the internals and parameters worked out from others follow; a value the constructor
+  never assigns is written afterwards with `recompute_internal_variables`, as is the value for a fake neuron that has no `build`). It is **one event** that
   comes last (after the f-I curve), is kept like the pulse, depends on `weight` for the psp measure (so a change of the spike weight asks for
   it, `GROUP_PARTS.psp`), and holds `message` (and no values) when the model lacks the parameter, the current input or the spike port. The
   meta lists `parameters` (name, value, unit) for the field's suggestions. Two settings are words, not numbers: `screen_param` (a name or

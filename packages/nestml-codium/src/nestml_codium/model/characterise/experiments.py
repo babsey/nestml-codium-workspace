@@ -30,6 +30,8 @@ class Model:
     name: str = "model"
     units: dict[str, str] = field(default_factory=dict)  # variable or parameter -> unit
     continuous: list[tuple[str, str]] = field(default_factory=list)  # (port, unit) of the continuous inputs
+    build: Callable[[float, dict[str, float]], Any] | None = None  # a neuron with some parameters set (``pinned.py``)
+    pinned: dict[str, float] = field(default_factory=dict)  # the parameters that ``make`` sets, when there is a build
 
 
 @dataclass

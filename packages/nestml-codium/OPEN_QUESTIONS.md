@@ -84,10 +84,11 @@ Things that can go wrong and are not fixed yet. Each has what limits the damage 
   noise, curve and the screen's rate) and the quick figures have no limit of their own. A Hodgkin-Huxley model takes 10-35 s for the full
   set at the default settings, so two slow figures plus the rest can still pass 150 s. Limit: the limit of the run can be raised, the parts are kept one by one, so a later run
   only makes the rest, and a stopped figure goes on from its points. The panel shows an estimate before Run (a guess from the speed of the last run).
-- **The parameter screen writes into a neuron that is already made.** The value goes into `P_` and the internals are made again, but the
-  state keeps its initial values, and a model whose constructor uses a parameter in some other way is not followed. Limit: the figure is
-  honest about it only in `LIMITATIONS.md`; a result that looks flat for a parameter that surely matters is the sign. Fix if it matters:
-  make the neuron again from a model text with the parameter changed (a generation for each value: seconds each).
+- **The parameter screen sets a parameter in the constructor, not in the model text.** The neuron is made with the value pinned
+  (`pinned.py`), so the state and the internals follow it. Not followed: a number that NESTML folded into the generated code, and a parameter
+  the constructor does not assign as `self.P_.<name>` (written afterwards). Limit: `LIMITATIONS.md`; a result that looks flat for a parameter
+  that surely matters is the sign. Fix if it matters: make the neuron again from a model text with the parameter changed (a generation for
+  each value: seconds each).
 - **The defaults of the noise and the ramp assume a leaky membrane.** Mean 0.8x and standard deviation 0.3x the onset, ramp to 2x: for a neuron
   with a slow membrane or strong adaptation the noise may not make it fire, or the ramp may be too fast to show the onset. Limit: every
   default can be set; the figure says the numbers it used.

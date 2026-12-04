@@ -204,9 +204,10 @@ Things that do not work, or work only partly, as of the first version. Each is v
   of the figure starts it again). The whole run stops at its own limit (150 s, the setting "Time limit of a run", 20 to 1800 s).
 - **The parameter screen changes one parameter, or two** (the second gives a curve for each of up to 7 values, both over the same range of factors), over values from 0.5 to 1.5 times the one of the model (a zero is taken as 1), and
   measures one of the output rate at a constant current (1.5 times the onset of the model), the peak of the response to one spike (one
-  weight for every value) and the onset current. The value is written into the generated neuron (`P_` and `recompute_internal_variables`),
-  **the state keeps what it was made with**: a changed `E_L` does not move the membrane potential the neuron starts from, and a parameter that
-  only the generated constructor uses (a table, a derived state) is not followed. No third parameter. The two can be drawn as curves, as a heatmap (a cell for each pair) or as a plane (the same grid interpolated between its points, with no numbers: a UI choice). The onset measure runs a
+  weight for every value) and the onset current. Each value is set while the generated neuron is made
+  (`pinned.py`), so the state it starts from (`V_m = E_L`), the internal variables and the parameters that are worked out from others follow it, with
+  no new code generation. A parameter that the constructor does not assign as `self.P_.<name>` is written afterwards and then only the internal
+  variables follow; a number that NESTML folded into the generated code is not. No third parameter. The two can be drawn as curves, as a heatmap (a cell for each pair) or as a plane (the same grid interpolated between its points, with no numbers: a UI choice). The onset measure runs a
   search for each value (a few seconds each for a slow model).
 - **The ramp is one straight rise from 0** to a top current over one length: no steps, no down-ramp, no holding current before it. The first-spike
   current it reports is a little above the onset (the membrane lags the rising current), so the onset of the f-I curve is the better number.

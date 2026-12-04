@@ -1,8 +1,9 @@
 """The parameter screen: one parameter of the model is changed over a range and one measure is made for each value.
 
-The generated neuron keeps its parameters in ``P_``; a changed value is written there and the internal variables that
-are worked out from the parameters are made again (``recompute_internal_variables``), as ``set_<name>`` does. The state
-keeps the values it was made with (a changed ``E_L`` does not move the membrane potential the neuron starts from).
+A neuron for a changed value is made with that value from the start (``pinned.construct``), so the state it starts
+from (``V_m = E_L``), the internal variables and the parameters worked out from others follow it, as in a model that
+was generated with that value. A model without a ``build`` (a fake neuron) gets the value written into ``P_`` and the
+internal variables made again; its state keeps the values it was made with.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from nestml_codium.model.characterise.experiments import (
     simulate,
 )
 from nestml_codium.model.characterise.onset import find_onset
+from nestml_codium.model.characterise.pinned import write_parameters
 
 MEASURES = ("rate", "psp", "onset")
 PREFERRED = (
@@ -39,12 +41,20 @@ PSP_TOTAL_MS = 100.0
 def changed(model: Model, name: str, value: float) -> Model:
     """The same model with the parameter *name* set to *value* in every neuron it makes."""
 
+    if model.build is not None:  # made with the value from the start: the state and what is worked out follow it
+        build, pinned = model.build, {**model.pinned, name: value}
+        return Model(
+            make=lambda step: build(step, pinned),
+            name=model.name,
+            units=model.units,
+            continuous=model.continuous,
+            build=build,
+            pinned=pinned,
+        )
+
     def make(step: float) -> Any:
         neuron = model.make(step)
-        setattr(neuron.P_, name, value)
-        recompute = getattr(neuron, "recompute_internal_variables", None)
-        if callable(recompute):
-            recompute(step)
+        write_parameters(neuron, {name: value}, step)
         return neuron
 
     return Model(make=make, name=model.name, units=model.units, continuous=model.continuous)

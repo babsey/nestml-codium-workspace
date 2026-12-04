@@ -24,6 +24,7 @@ from pathlib import Path
 from nestml_codium.model.characterise.events import fresh, merge
 from nestml_codium.model.characterise.experiments import Model
 from nestml_codium.model.characterise.options import parse_options, parse_parts
+from nestml_codium.model.characterise.pinned import construct
 from nestml_codium.model.characterise.suite import characterise_events
 from nestml_codium.model.validate.generate_worker import MODEL_RE, classify
 from nestml_codium.model.validate.worker import findings_from_log
@@ -132,7 +133,13 @@ def events(
             cls = getattr(module, f"Neuron_{name}")
             units = {a or c: b or d for a, b, c, d in TYPE_COMMENT.findall(source_text)}
             continuous = [(port, unit.strip()) for port, unit in CONTINUOUS_PORT.findall(code)]
-            model = Model(make=lambda step: cls(step), name=name, units=units, continuous=continuous)
+            model = Model(
+                make=lambda step: cls(step),
+                name=name,
+                units=units,
+                continuous=continuous,
+                build=lambda step, values: construct(cls, step, values),
+            )
             yield {"part": "verdict", "data": {"verdict": "ok", "detail": None, "findings": findings}}
             yield from characterise_events(model, options, parts, resume)
         except Exception as exc:  # noqa: BLE001 (whatever the generated code does wrong is an outcome, not a crash)

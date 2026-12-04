@@ -7,9 +7,9 @@ import functools
 import subprocess
 
 PROBE_TIMEOUT_S = 15
-ENGINE = 5  # raise it when the experiments change what a kept part holds: older files are then not served
+ENGINE = 6  # raise it when the experiments change what a kept part holds: older files are then not served
 # (2: the current at which the neuron starts to fire is measured, the f-I curve says when there is none;
-# 3: the ramp; 4: the noise)
+# 3: the ramp; 4: the noise; 6: a parameter of the screen is set while the neuron is made)
 UNKNOWN = "?"
 
 
