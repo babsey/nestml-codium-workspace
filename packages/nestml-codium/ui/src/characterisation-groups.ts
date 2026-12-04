@@ -51,7 +51,7 @@ export const GROUPS: { id: GroupId; view: ViewId; title: string; keys: SettingKe
     id: "noise",
     view: "stimuli",
     title: "Response to a noisy current",
-    keys: ["noise_mean", "noise_std", "noise_duration", "noise_seed"],
+    keys: ["noise_mean", "noise_std", "noise_duration", "noise_kind", "noise_tau", "noise_seed"],
   },
   {
     id: "fi",

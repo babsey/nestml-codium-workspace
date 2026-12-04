@@ -49,6 +49,8 @@ export interface CharOptions {
   noise_std: number | null;
   noise_duration: number;
   noise_seed: number;
+  noise_kind: number;
+  noise_tau: number;
   fi_max: number | null;
   fi_points: number;
   fi_duration: number;
@@ -119,8 +121,18 @@ export interface Characterisation {
   pulse?: (CharTrace & { amplitude: number; start: number; stop: number }) | null;
   /** A current that rises in a straight line from 0 to `maximum`; `first_spike_at` is the current of the first spike. */
   ramp?: (CharTrace & { maximum: number; duration: number; first_spike_at: number | null }) | null;
-  /** A noisy current: a mean and Gaussian noise (held 2 ms at a time); `rate` is the neuron's output rate in Hz. */
-  noise?: (CharTrace & { mean: number; std: number; duration: number; seed: number; rate: number }) | null;
+  /** A noisy current: a mean and Gaussian noise (held 2 ms, or an Ornstein-Uhlenbeck current); `rate` is in Hz. */
+  noise?:
+    | (CharTrace & {
+        mean: number;
+        std: number;
+        duration: number;
+        seed: number;
+        rate: number;
+        kind?: "white" | "ou"; // missing: a result made before the kind was a setting (white)
+        tau?: number; // ms, of the Ornstein-Uhlenbeck current
+      })
+    | null;
   fi?: {
     currents: number[]; // the whole curve, in order
     rates: (number | null)[]; // null: not made yet (the curve is sent a point at a time)

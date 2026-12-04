@@ -135,6 +135,7 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
     response to a spike or the onset current against its value).
     The screen takes a second parameter (a curve for each of its values, a heatmap, or a smooth plane).
     The bursting train has settings (spikes in a burst, gap). A mix of trains: one run with a train on every spike port at once.
-    NEXT: Ornstein-Uhlenbeck or synaptic noise, (see
+    The noisy current can be an Ornstein-Uhlenbeck current (kind and correlation time).
+    NEXT: synaptic noise (see
     the risks in `OPEN_QUESTIONS.md`). The panel estimates the time of a run before it is made. The whole run has a time limit (setting, 150 s). A long figure has a time limit (setting) and ends with
     the points it has; the next Run goes on from them.

@@ -116,6 +116,16 @@ it("the burst of the bursting train is two settings of the train, whole spikes a
   expect(GROUPS.find((g) => g.id === "train")?.keys).toEqual(expect.arrayContaining(["burst_spikes", "burst_gap"]));
 });
 
+it("the kind of the noise is a choice from a list and its correlation time a number, both in the noise group", () => {
+  const { field } = makeField(setting("noise_kind"), () => {});
+  expect([...(field as HTMLSelectElement).options].map((o) => [o.value, o.textContent])).toEqual([
+    ["0", "white (held 2 ms)"],
+    ["1", "Ornstein-Uhlenbeck"],
+  ]);
+  expect(readSettings({ noise_kind: "1", noise_tau: "25" }).options).toMatchObject({ noise_kind: 1, noise_tau: 25 });
+  expect(GROUPS.find((g) => g.id === "noise")?.keys).toEqual(expect.arrayContaining(["noise_kind", "noise_tau"]));
+});
+
 describe("the screen of two parameters", () => {
   const two = {
     ...RESULT.screen!,

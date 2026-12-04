@@ -249,12 +249,33 @@ def ramp_response(model: Model, opts: dict, names: list[str], current: dict, def
 
 
 NOISE_HOLD_MS = 2.0  # how long a sample of the noise is held
+NOISE_KINDS = ("white", "ou")  # ``noise_kind`` 0 and 1
+
+
+def ou_drive(mean: float, std: float, tau: float, rng: random.Random) -> Callable[[float], float]:
+    """An Ornstein-Uhlenbeck current: it wanders around *mean* with the standard deviation *std* (of the whole run, not
+    of a step) and forgets where it was after about *tau* ms. Updated exactly for the time since the last call, so the
+    step does not change the process. The first value is a draw from the stationary distribution."""
+    state: dict[str, float | None] = {"t": None, "x": 0.0}
+
+    def drive(t: float) -> float:
+        last = state["t"]
+        if last is None:
+            x = rng.gauss(0.0, 1.0)
+        else:
+            decay = math.exp(-(t - last) / tau)
+            x = float(state["x"]) * decay + math.sqrt(max(0.0, 1.0 - decay * decay)) * rng.gauss(0.0, 1.0)
+        state["t"], state["x"] = t, x
+        return mean + std * x
+
+    return drive
 
 
 def noise_response(model: Model, opts: dict, names: list[str], current: dict, onset: float | None) -> dict:
     """A noisy current: a mean and Gaussian noise, the same for the same seed. The noise is a new sample every
-    ``NOISE_HOLD_MS`` (a sample at every time step would be smoothed away by the membrane, whatever its size). The
-    defaults, built from the onset, keep the mean below it and let the noise carry the neuron over it now and then."""
+    ``NOISE_HOLD_MS`` (a sample at every time step would be smoothed away by the membrane, whatever its size), or an
+    Ornstein-Uhlenbeck process with the correlation time ``noise_tau`` (``noise_kind`` 1). The defaults, built from the
+    onset, keep the mean below it and let the noise carry the neuron over it now and then."""
     mean, std = opts["noise_mean"], opts["noise_std"]
     mean = (_nice(0.8 * onset) if onset else 400.0) if mean is None else float(mean)
     std = (_nice(0.3 * onset) if onset else 300.0) if std is None else float(std)
@@ -262,11 +283,15 @@ def noise_response(model: Model, opts: dict, names: list[str], current: dict, on
     rng = random.Random(int(opts["noise_seed"]))
     held: dict[str, float] = {"slot": -1.0, "value": 0.0}
 
-    def drive(t: float) -> float:
+    def white(t: float) -> float:
         slot = t // NOISE_HOLD_MS
         if slot != held["slot"]:
             held["slot"], held["value"] = slot, rng.gauss(0.0, 1.0)
         return mean + std * held["value"]
+
+    kind = NOISE_KINDS[int(opts["noise_kind"])]
+    tau = float(opts["noise_tau"])
+    drive = ou_drive(mean, std, tau, rng) if kind == "ou" else white
 
     trace = simulate(
         model,
@@ -281,6 +306,8 @@ def noise_response(model: Model, opts: dict, names: list[str], current: dict, on
         "std": std,
         "duration": duration,
         "seed": int(opts["noise_seed"]),
+        "kind": kind,
+        **({"tau": tau} if kind == "ou" else {}),
         "rate": _sig(len(trace.spikes) / (duration / 1000.0)),
         "t": trace.t,
         "series": trace.series,

@@ -136,6 +136,24 @@ export async function changes(c) {
     /with Gaussian noise of 200 pA .*: \d+ spikes, [\d.]+ Hz\./.test(noiseNote),
     noiseNote,
   );
+  // the noise can be an Ornstein-Uhlenbeck current: a choice from a list, with a correlation time
+  const noiseKind = async (value) => {
+    await c.show("noise");
+    await page.locator("#characterisation select[aria-label='Noise kind']").selectOption(value);
+    await page.waitForFunction(() => window.__charDone(), null, { timeout: 90_000 });
+  };
+  await noiseKind("1");
+  const ouNote = await page.locator("#characterisation .ch-group[data-part='noise'] .ch-note").first().innerText();
+  check(
+    "an Ornstein-Uhlenbeck current says so, with its correlation time",
+    /Ornstein-Uhlenbeck noise of 200 pA \(correlation time 10 ms, seed 1\)/.test(ouNote),
+    ouNote,
+  );
+  await setting("Noise correlation time (ms)", "40", { settle: true });
+  const slowNote = await page.locator("#characterisation .ch-group[data-part='noise'] .ch-note").first().innerText();
+  check("a longer correlation time changes the note", /correlation time 40 ms/.test(slowNote), slowNote);
+  await setting("Noise correlation time (ms)", "", { settle: true });
+  await noiseKind("0"); // white, the default
   await setting("Noise std (pA)", "", { settle: true });
 
   // the train can be regular, or bursting: a choice from a list

@@ -418,6 +418,13 @@ describe("the noise section", () => {
     expect(s.querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(2);
     expect(s.querySelectorAll("line.ch-spike")).toHaveLength(4);
   });
+  it("says it is an Ornstein-Uhlenbeck current, with its correlation time, when it is one", () => {
+    const ou = { ...RESULT, noise: { ...RESULT.noise!, kind: "ou" as const, tau: 25 } };
+    const text = renderNoise(ou, 460).textContent;
+    expect(text).toContain("300 pA with Ornstein-Uhlenbeck noise of 110 pA (correlation time 25 ms, seed 1)");
+    expect(text).not.toContain("Gaussian");
+    expect(renderNoise(RESULT, 460).textContent).toContain("(a new value every 2 ms, seed 1)"); // no kind: white
+  });
   it("says there is no current input when there is none", () => {
     expect(renderNoise({ ...RESULT, current: null }, 460).querySelector(".ch-empty")?.textContent).toContain(
       "no current input",

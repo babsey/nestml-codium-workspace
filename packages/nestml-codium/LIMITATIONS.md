@@ -182,7 +182,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **Only models that NESTML's Python target can generate.** The same models that the generation check calls `inconclusive`
   (all official synapse models, 5 of 30 official neurons on 9.0.1) cannot be simulated; the tab says so. A synapse model has
   no neuron to drive alone.
-- **One neuron, fixed experiments.** No network, no plasticity; noise only as a noisy input current; one spike (weight chosen or given) at 10 ms, a
+- **One neuron, fixed experiments.** No network, no plasticity; noise only as a noisy input current or as trains of Poisson spikes; one spike (weight chosen or given) at 10 ms, a
   single rectangular current pulse, constant currents for the f-I curve. Several spike ports get one run each.
 - **The fine steps are placed at a measured onset.** The current at which the neuron starts to fire is guessed from
   `(V_th - E_L) * g_L` or `* C_m / tau_m`, and two short runs (1 % above and below, 300 ms each, stopped at the first
@@ -192,7 +192,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
   one that fires with no current has no onset. Each fine current is a run of its own: 21 more runs of the length of
   each run (about 21 x 0.1 s for a simple neuron, more for the
   Hodgkin-Huxley family).
-- **The noise is Gaussian white noise held for 2 ms at a time** (not a coloured or a synaptic one), added to the current only: no noise in a
+- **The noise is Gaussian**, held for 2 ms at a time or an Ornstein-Uhlenbeck current (the setting "Noise kind"; its correlation time is a setting too), never a synaptic one, added to the current only: no noise in a
   parameter or in the membrane, and the noise of one run is one seed. Its defaults (mean 0.8 and standard deviation 0.3 times the onset)
   are for a leaky neuron: a neuron with a slow membrane needs a larger one to fire.
 - **The time estimate before Run is a guess**: it counts simulated time and divides by the speed of the last run (a slow default before any run); a model with

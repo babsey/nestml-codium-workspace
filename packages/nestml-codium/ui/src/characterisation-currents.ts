@@ -100,6 +100,15 @@ export function renderRamp(
   return s;
 }
 
+/** What the noise is called in the note: Gaussian, or the Ornstein-Uhlenbeck process (a result with no kind is white). */
+function noiseName(p: { kind?: "white" | "ou" }): string {
+  return p.kind === "ou" ? "Ornstein-Uhlenbeck noise" : "Gaussian noise";
+}
+
+function noiseHow(p: { kind?: "white" | "ou"; tau?: number }): string {
+  return p.kind === "ou" ? `correlation time ${formatTick(p.tau ?? 0)} ms` : "a new value every 2 ms";
+}
+
 export function renderNoise(
   r: Characterisation,
   width = DEFAULT_WIDTH,
@@ -116,8 +125,8 @@ export function renderNoise(
     el(
       "p",
       "ch-note",
-      `A current of ${formatTick(p.mean)} ${unit} with Gaussian noise of ${formatTick(p.std)} ${unit} (a new value every 2 ms, ` +
-        `seed ${p.seed}), into ${r.current.name}: ${p.spikes.length} spikes, ${formatTick(p.rate)} Hz.`,
+      `A current of ${formatTick(p.mean)} ${unit} with ${noiseName(p)} of ${formatTick(p.std)} ${unit} ` +
+        `(${noiseHow(p)}, seed ${p.seed}), into ${r.current.name}: ${p.spikes.length} spikes, ${formatTick(p.rate)} Hz.`,
     ),
   );
   s.append(traceCharts(r, p, { threshold: true }, width, selected));

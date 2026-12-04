@@ -428,6 +428,10 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   the onset) with a seed, Gaussian, a new sample every `NOISE_HOLD_MS` (2 ms): a sample at every 0.1 ms step is averaged away by the membrane
   (a std of 38 pA gave 0 spikes with a 10 ms membrane), the held noise is not. The result is a trace with `mean`, `std`, `seed`, `duration` and
   `rate`. It follows the ramp and comes before the f-I curve; needs a current input; `ENGINE` is 4.
+  `noise_kind` 1 makes it an **Ornstein-Uhlenbeck** current instead (`experiments.ou_drive`): the same mean and `std` (of the whole run), the
+  correlation time `noise_tau` (10 ms), updated exactly for the time since the last call (`x = x * e^(-dt/tau) + sqrt(1 - e^(-2 dt/tau)) * N(0,1)`,
+  so the time step does not change the process) from a first draw of the stationary distribution; the result has `kind` (`white` or `ou`) and, for
+  `ou`, `tau`, and the note says which. Both settings are in `PART_KEYS["noise"]` only.
 - **The mix of trains** (part `mix`, `mix.mix_response`, `characterisation-mix.ts`): one run with a Poisson train on **every** spike port at
   once. An excitatory port gets `mix_exc_rate` (default the rate of the spike train), an inhibitory one `mix_inh_rate` (default 0.3 times the
   excitatory rate, `INHIBITORY_SHARE`: equal drive from both would cancel and the neuron would not fire), each with the weight of its train in

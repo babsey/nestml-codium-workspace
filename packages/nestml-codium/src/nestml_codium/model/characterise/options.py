@@ -29,6 +29,8 @@ DEFAULTS: dict[str, float | int | None] = {
     "train_duration": 500.0,  # ms
     "train_kind": 0,  # 0: a Poisson train, 1: a regular one (a spike every 1000 / train_rate ms), 2: a bursting one
     "train_seed": 1,  # the same seed gives the same train
+    "noise_kind": 0,  # 0: a new sample every 2 ms, 1: an Ornstein-Uhlenbeck current
+    "noise_tau": 10.0,  # ms, the correlation time of the Ornstein-Uhlenbeck current
     "mix_exc_rate": None,  # Hz of each excitatory port in the mix of trains; None: the rate of the spike train
     "mix_inh_rate": None,  # Hz of each inhibitory port; None: 0.3 times the excitatory rate
     "mix_duration": 500.0,  # ms of the run of the mix
@@ -77,6 +79,8 @@ LIMITS: dict[str, tuple[float, float]] = {
     "train_duration": (50.0, 2000.0),
     "train_kind": (0, 2),
     "train_seed": (0, 1_000_000),
+    "noise_kind": (0, 1),
+    "noise_tau": (0.1, 1000.0),
     "mix_exc_rate": (0.0, 1e5),
     "mix_inh_rate": (0.0, 1e5),
     "mix_duration": (50.0, 2000.0),
@@ -107,6 +111,7 @@ INTEGERS = {
     "train_kind",
     "burst_spikes",
     "mix_seed",
+    "noise_kind",
     "noise_seed",
     "sweep_points",
 }
@@ -196,7 +201,7 @@ PART_KEYS: dict[str, list[str]] = {
     "sweep": ["step", "train_rate", "train_weight", "train_seed", "sweep_points", "sweep_max", "sweep_duration"],
     "pulse": ["step", "pulse_amplitude", "pulse_start", "pulse_stop", "pulse_total"],
     "ramp": ["step", "ramp_max", "ramp_duration"],
-    "noise": ["step", "noise_mean", "noise_std", "noise_duration", "noise_seed"],
+    "noise": ["step", "noise_mean", "noise_std", "noise_duration", "noise_seed", "noise_kind", "noise_tau"],
     "fi": ["step", "fi_max", "fi_points", "fi_duration", "fi_fine_before", "fi_fine_after", "fi_fine_step"],
     "screen": [
         "step",

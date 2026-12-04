@@ -75,7 +75,15 @@ def test_the_noise_comes_after_the_ramp_and_before_the_curve_and_has_settings_of
     assert PARTS.index("ramp") < PARTS.index("noise") < PARTS.index("fi")
     order = [e["part"] for e in characterise_events(model(), parse_options(QUICK), ["ramp", "noise", "fi"])]
     assert order.index("ramp") < order.index("noise") < order.index("fi_plan")
-    assert PART_KEYS["noise"] == ["step", "noise_mean", "noise_std", "noise_duration", "noise_seed"]
+    assert PART_KEYS["noise"] == [
+        "step",
+        "noise_mean",
+        "noise_std",
+        "noise_duration",
+        "noise_seed",
+        "noise_kind",
+        "noise_tau",
+    ]
     assert part_options("noise", parse_options({"ramp_max": 5})) == part_options("noise", parse_options(None))
 
 
@@ -91,3 +99,51 @@ def test_a_kept_noise_makes_the_same_events_again():
     result = fresh()
     merge(result, made)
     assert result["noise"] == made["data"] and part_done(result, "noise", {"noise"})
+
+
+def test_an_ornstein_uhlenbeck_current_has_the_mean_and_the_std_and_forgets_after_its_time_constant():
+    import math
+    import random
+    import statistics
+
+    from nestml_codium.model.characterise.experiments import ou_drive
+
+    drive = ou_drive(100.0, 20.0, 10.0, random.Random(3))
+    values = [drive(t * 0.1) for t in range(200_000)]  # 20 s: about 2000 correlation times
+    assert statistics.fmean(values) == pytest.approx(100.0, abs=2.0)
+    assert statistics.pstdev(values) == pytest.approx(20.0, rel=0.1)
+    mean = statistics.fmean(values)
+
+    def correlation(lag):  # lag in samples
+        pairs = list(zip(values, values[lag:], strict=False))
+        return sum((a - mean) * (b - mean) for a, b in pairs) / len(pairs) / statistics.pvariance(values)
+
+    assert correlation(100) == pytest.approx(math.exp(-1.0), abs=0.05)  # 10 ms later: 1/e
+    assert correlation(500) == pytest.approx(0.0, abs=0.05)  # 50 ms later: gone
+
+
+def test_the_ou_process_does_not_depend_on_the_step():
+    import random
+    import statistics
+
+    from nestml_codium.model.characterise.experiments import ou_drive
+
+    for step in (0.05, 0.5):
+        drive = ou_drive(0.0, 10.0, 10.0, random.Random(1))
+        values = [drive(i * step) for i in range(int(40_000 / step))]
+        assert statistics.pstdev(values) == pytest.approx(10.0, rel=0.1)
+
+
+def test_the_noise_figure_says_its_kind_and_the_ou_settings_are_checked_and_kept_by_the_noise_only():
+    white = characterise(model(), parse_options(QUICK), ["noise"])["noise"]
+    assert white["kind"] == "white" and "tau" not in white
+    ou = characterise(model(), parse_options({**QUICK, "noise_kind": 1, "noise_tau": 25}), ["noise"])["noise"]
+    assert ou["kind"] == "ou" and ou["tau"] == 25.0 and ou["mean"] == white["mean"] and ou["std"] == white["std"]
+    assert ou["spikes"] != white["spikes"]
+    again = characterise(model(), parse_options({**QUICK, "noise_kind": 1, "noise_tau": 25}), ["noise"])["noise"]
+    assert again["spikes"] == ou["spikes"]  # the same seed, the same current
+    assert {"noise_kind", "noise_tau"} <= set(PART_KEYS["noise"])
+    assert not {"noise_kind", "noise_tau"} & {k for part, keys in PART_KEYS.items() if part != "noise" for k in keys}
+    for bad in ({"noise_kind": 2}, {"noise_kind": -1}, {"noise_tau": 0.01}, {"noise_tau": 5000}):
+        with pytest.raises(ValueError):
+            parse_options(bad)
