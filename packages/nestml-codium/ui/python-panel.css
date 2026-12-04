@@ -40,6 +40,16 @@ main.python-open {
   color: var(--muted);
   cursor: default;
 }
+/* the generation check, with the other buttons of the bar */
+.py-bar button.icon-btn.py-check {
+  height: auto;
+  padding: 2px 10px;
+  border-color: var(--border);
+  font-size: 12px;
+}
+.py-bar button.icon-btn.py-check:not(:disabled):hover {
+  border-color: var(--accent);
+}
 .py-note {
   padding: 6px 2px;
   font-size: 13px;
@@ -71,7 +81,7 @@ main.python-open {
 }
 .py-code .cm-scroller {
   font:
-    13px ui-monospace,
+    13px/1.55 ui-monospace,
     Menlo,
     Consolas,
     monospace;

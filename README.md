@@ -53,7 +53,7 @@ NESTML 8 is not supported (models differ between the major versions; the bundled
 
 Done:
 - **Editor** (browser): highlighting, live findings panel with filters and a header summary, completion, hover,
-  save with versions, Open… (older versions), Library… (official NESTML models), and **Check generation**, which asks
+  save with versions, Open… (older versions), Library… (official NESTML models), and, at the top of the Python panel, **Check generation**, which asks
   NESTML to generate code and reports problems the live check cannot see (ODE unit mismatches and similar).
 - **Validator:** line/column findings from pynestml in a warm worker process, with silent unit scale factors reported
   as warnings.

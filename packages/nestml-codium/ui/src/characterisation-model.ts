@@ -140,14 +140,14 @@ export const SETTINGS: Setting[] = [
     kind: "choice",
     choices: ["rate", "psp", "onset"],
   },
-  { key: "screen_from", label: "From (times the value)", unit: "", auto: false, step: "any" },
-  { key: "screen_to", label: "To (times the value)", unit: "", auto: false, step: "any" },
+  { key: "screen_from", label: "From (times the value)", unit: "", auto: false, step: "0.1" },
+  { key: "screen_to", label: "To (times the value)", unit: "", auto: false, step: "0.1" },
   { key: "screen_points", label: "Values", unit: "", auto: false, step: "1" },
   { key: "screen_current", label: "Current of the rate", unit: "pA", auto: true, step: "any" },
   { key: "screen_duration", label: "Run of each value", unit: "ms", auto: false, step: "any" },
   { key: "part_budget", label: "Time limit of a figure", unit: "s", auto: false, step: "any" },
   { key: "run_budget", label: "Time limit of a run", unit: "s", auto: false, step: "any" },
-  { key: "step", label: "Time step", unit: "ms", auto: false, step: "any" },
+  { key: "step", label: "Time step", unit: "ms", auto: false, step: "0.01" },
 ];
 
 /** Whether a setting is one of a panel of the parameter screen (each panel has fields of its own for these). */

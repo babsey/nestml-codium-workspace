@@ -78,6 +78,7 @@ export async function theme({ browser, server }) {
 
     // the code generation dialog, with an error result (the "broken" model uses an unknown name)
     await page.keyboard.press("Escape");
+    await page.locator("#tab-python").click(); // the button is at the top of the Python panel
     await page.locator("#generation").click();
     await page.waitForFunction(() => document.getElementById("generation-headline").dataset.tone === "error", null, {
       timeout: 90_000,

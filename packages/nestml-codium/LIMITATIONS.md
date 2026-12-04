@@ -38,7 +38,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
   simulate a model without compiling NEST). Findings have no `suggestion` yet.
 - **Valid is not the same as generatable; the generation check covers part of that gap.** The live check only parses
   and checks semantics, so it accepts models NESTML will not generate code for (an ODE with mismatched units,
-  `V_m += spikes * 1 mV / (1 / s)`). The on-demand generation check ("Check generation" in the editor,
+  `V_m += spikes * 1 mV / (1 / s)`). The on-demand generation check ("Check generation" at the top of the Python panel,
   `check_generation` over MCP, `POST /api/generation`) asks NESTML to generate code and reports those. It has
   limits you should know:
   - **It uses NESTML's Python target, not NEST's.** NEST code is never generated (that needs NEST and a compiler),
@@ -182,6 +182,7 @@ Things that do not work, or work only partly, as of the first version. Each is v
 - **Only models that NESTML's Python target can generate.** The same models that the generation check calls `inconclusive`
   (all official synapse models, 5 of 30 official neurons on 9.0.1) cannot be simulated; the tab says so. A synapse model has
   no neuron to drive alone.
+- **Parameter presets** keep the numbers of the `parameters` block only (no state, no expressions), for saved models only; agents have no tool for them.
 - **One neuron, fixed experiments.** No network, no plasticity; noise only as a noisy input current or as trains of Poisson spikes; one spike (weight chosen or given) at 10 ms, a
   single rectangular current pulse, constant currents for the f-I curve. Several spike ports get one run each.
 - **The fine steps are placed at a measured onset.** The current at which the neuron starts to fire is guessed from

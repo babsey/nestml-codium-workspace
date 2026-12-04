@@ -180,6 +180,18 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
     async def setup_fetch_status(request: Request) -> Response:
         return _ok(core.fetch_status(request.path_params["what"]))
 
+    async def presets(request: Request) -> Response:
+        return _ok(core.list_presets(request.path_params["id"]))
+
+    async def preset_save(request: Request) -> Response:
+        data = await body(request)
+        overwrite = data.get("overwrite") is True
+        return _ok(core.save_preset(data.get("id", ""), data.get("name"), data.get("values"), overwrite))
+
+    async def preset_delete(request: Request) -> Response:
+        data = await body(request)
+        return _ok(core.delete_preset(data.get("id", ""), data.get("name")))
+
     async def library(request: Request) -> Response:
         return _ok(core.library(request.query_params.get("kind")))
 
@@ -212,6 +224,9 @@ def create_app(core: WorkbenchCore, token: str, port: int) -> Starlette:
         Route("/api/models", guarded(models)),
         Route("/api/models/{id}", guarded(model)),
         Route("/api/history/{id}", guarded(history)),
+        Route("/api/presets/save", guarded(preset_save), methods=["POST"]),
+        Route("/api/presets/delete", guarded(preset_delete), methods=["POST"]),
+        Route("/api/presets/{id}", guarded(presets)),
         Route("/api/library", guarded(library)),
         Route("/api/library/{kind}/{name}", guarded(library_model)),
         Route("/api/check", guarded(check), methods=["POST"]),

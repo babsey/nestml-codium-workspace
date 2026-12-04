@@ -93,8 +93,11 @@ describe("the panels of the screen", () => {
     expect(error).toBeNull();
     expect(screens[0]).toMatchObject({ screen_points: 5 });
     expect(screens[1]).toMatchObject({ screen_points: 7, screen_measure: "onset", screen_param: "V_th" });
-    (panels.fieldsOf(1).get("screen_points") as HTMLInputElement).value = "many";
-    expect(panels.settings().error).toBe("Values must be a number".replace("Values", "Panel 2: Values"));
+    // a number field with text it cannot read is empty with `badInput` (jsdom does not model it)
+    const bad = panels.fieldsOf(1).get("screen_points") as HTMLInputElement;
+    bad.value = "";
+    Object.defineProperty(bad, "validity", { value: { badInput: true }, configurable: true });
+    expect(panels.settings().error).toBe("Panel 2: Values must be a number");
   });
 
   it("tell the tab when a field is changed", () => {

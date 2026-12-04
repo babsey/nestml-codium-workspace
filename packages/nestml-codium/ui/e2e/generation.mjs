@@ -39,8 +39,18 @@ export async function generation({ browser, server }) {
     return reached;
   };
 
+  // the button is at the top of the Python panel; what that panel makes by itself is not what is checked here (it is the
+  // same generation, and would answer the check from its cache)
+  await page.route("**/api/python", (route) => route.abort());
   await page.goto(pageUrl(server, "unit_error"));
   await page.waitForSelector("#findings-pill:has-text('No problems')", { timeout: 60_000 });
+  await page.locator("#tab-python").click();
+  check(
+    "the generation check is a button at the top of the Python panel, not in the header",
+    (await page.locator("#python .py-bar #generation").isVisible()) &&
+      (await page.locator("header #generation").count()) === 0 &&
+      (await page.locator("#generation").innerText()).includes("Check generation"),
+  );
   check("the live check calls the unit error model clean (the reason for this check)", true);
 
   // -- a model NESTML rejects ---------------------------------------------------------------------

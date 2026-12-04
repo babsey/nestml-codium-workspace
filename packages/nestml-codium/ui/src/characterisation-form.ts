@@ -7,6 +7,12 @@ import { el } from "./dom";
 
 export type Field = HTMLInputElement | HTMLSelectElement;
 
+export const STEP_DELAY_MS = 400; // a number stepped with the arrows is committed when it stops for this long
+
+/** What a field says: a number field that holds text it cannot read says "?", so that it is not taken for empty. */
+export const fieldValue = (field: Field): string =>
+  field instanceof HTMLInputElement && field.validity?.badInput ? "?" : field.value;
+
 /** The label with the field of a setting; *onCommit* is called when the person ends a change (Enter, or leaving it). */
 export function makeField(
   s: Setting,
@@ -26,20 +32,46 @@ export function makeField(
     field = select;
   } else {
     const input = el("input");
-    input.type = "text";
-    input.inputMode = s.kind === "text" ? "text" : "decimal";
+    if (s.kind === "text") input.type = "text";
+    else {
+      input.type = "number";
+      input.step = s.step; // "1" for whole numbers, "any" for the others
+      input.inputMode = "decimal";
+    }
     input.placeholder = s.auto ? "auto" : "";
     if (s.kind === "text") input.setAttribute("list", `ch-names-${s.key}${idSuffix}`);
     field = input;
   }
   field.setAttribute("aria-label", name);
-  field.addEventListener("change", () => onCommit(field));
-  field.addEventListener("keydown", (e) => (e as KeyboardEvent).key === "Enter" && onCommit(field));
+  commitOn(field, onCommit);
   label.append(field, el("span", "ch-unit", s.unit));
   if (s.kind === "text") label.append(el("datalist")); // filled from the model by `fillPlaceholders`
   const list = label.querySelector("datalist");
   if (list) list.id = `ch-names-${s.key}${idSuffix}`;
   return { label, field };
+}
+
+/**
+ * *onCommit* is called when the person ends a change: Enter, or leaving the field. The arrows of a number field report a
+ * change at every step (many a second while one is held), and each would start a run: those wait until the stepping stops.
+ */
+function commitOn(field: Field, onCommit: (field: Field) => void): void {
+  let stepping = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const now = (): void => {
+    clearTimeout(timer);
+    onCommit(field);
+  };
+  // typing makes an InputEvent; the arrows make a plain Event
+  field.addEventListener("input", (e) => {
+    stepping = field instanceof HTMLInputElement && field.type === "number" && !(e instanceof InputEvent);
+  });
+  field.addEventListener("change", () => {
+    clearTimeout(timer);
+    if (stepping) timer = setTimeout(now, STEP_DELAY_MS);
+    else now();
+  });
+  field.addEventListener("keydown", (e) => (e as KeyboardEvent).key === "Enter" && now());
 }
 
 /**

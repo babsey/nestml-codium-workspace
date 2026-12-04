@@ -16,6 +16,7 @@ import { python } from "./python-language";
 export interface PythonHost {
   text(): string; // the text of the model in the editor
   python(code: string): Promise<PythonReport>;
+  tools?: HTMLElement[]; // buttons of the page that belong in the bar of this panel (the generation check)
 }
 
 export class PythonPanel {
@@ -45,7 +46,7 @@ export class PythonPanel {
     this.pick.addEventListener("change", () => this.showFile());
     this.status.setAttribute("role", "status");
     const bar = el("div", "py-bar");
-    bar.append(this.pick, this.status, this.refresh, this.copy);
+    bar.append(this.pick, this.status, ...(host.tools ?? []), this.refresh, this.copy);
     const code = el("div", "py-code");
     this.view = new EditorView({
       parent: code,

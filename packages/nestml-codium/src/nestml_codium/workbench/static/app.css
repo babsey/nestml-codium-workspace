@@ -52,8 +52,8 @@ body {
   background: var(--bg);
   color: var(--fg);
   font:
-    14px system-ui,
-    sans-serif;
+    14px/1.45 system-ui,
+    sans-serif; /* the line spacing of nest-codium */
 }
 button {
   font: inherit;
@@ -284,7 +284,7 @@ aside li:has(> .finding) {
 }
 #editor .cm-scroller {
   font:
-    14px ui-monospace,
+    14px/1.55 ui-monospace,
     Menlo,
     Consolas,
     monospace;

@@ -5,7 +5,7 @@
 import type { CharEvent, CharOptions, Characterisation } from "./api";
 import { applyEvent, emptyResult, fiProgress, SETTINGS, sweepProgress } from "./characterisation-model";
 import { ALL_PARTS, GENERAL_KEYS, GROUP_PARTS, GROUPS, Groups, MARKER, type GroupId } from "./characterisation-groups";
-import { fillPlaceholders, makeField, type Field } from "./characterisation-form";
+import { fieldValue, fillPlaceholders, makeField, type Field } from "./characterisation-form";
 import { Estimate, workMs } from "./characterisation-estimate";
 import { readRun, ScreenPanels } from "./characterisation-panels";
 import { INTRO, progressText, summaryOf } from "./characterisation-text";
@@ -27,6 +27,7 @@ export interface CharacterisationHost {
   ): Promise<void>;
   /** A result of an earlier run of this text (kept in files), or null; it never starts a run. */
   stored(code: string, options: Partial<CharOptions>, parts?: string[]): Promise<Characterisation | null>;
+  tools?: HTMLElement[]; // things of the page that belong in the bar with Run (the preset chips)
 }
 
 export class CharacterisationPanel {
@@ -70,7 +71,7 @@ export class CharacterisationPanel {
     this.setRunning(false);
     this.run.addEventListener("click", () => (this.running ? this.abort("Stopped.") : void this.start()));
     const bar = el("div", "ch-bar");
-    bar.append(this.run, this.status);
+    bar.append(this.run, this.status, ...(host.tools ?? []));
     const settings = el("details", "ch-settings");
     settings.append(el("summary", "", "Settings"), this.form(GENERAL_KEYS, "general")); // for every figure: the time step
     this.status.setAttribute("role", "status");
@@ -120,6 +121,13 @@ export class CharacterisationPanel {
     if (this.ranFor === null || this.running) return;
     this.status.textContent =
       this.host.text() === this.ranFor ? this.summaryText : "The model has changed since this run.";
+  }
+
+  /** The model was changed on purpose (a preset): make the figures again for the new text, if there are figures. */
+  async rerun(): Promise<void> {
+    if (!this.active) return;
+    this.abort(""); // a run for the text before is not wanted
+    await this.start();
   }
 
   private settings(): { options: Partial<CharOptions>; error: string | null } {
@@ -255,8 +263,9 @@ export class CharacterisationPanel {
 
   /** A setting was typed (Enter, or the field was left): when it changed, the figures that depend on it are made again. */
   private commit(input: Field, group: GroupId | "general"): void {
-    if (input.value === (input.dataset.committed ?? "")) return; // Enter and the change that follows it: once
-    input.dataset.committed = input.value;
+    const value = fieldValue(input);
+    if (value === (input.dataset.committed ?? "")) return; // Enter and the change that follows it: once
+    input.dataset.committed = value;
     this.refreshEstimate();
     void this.changed(group);
   }

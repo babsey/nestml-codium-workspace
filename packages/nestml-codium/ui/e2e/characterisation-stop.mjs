@@ -103,7 +103,14 @@ export async function stop(c) {
   );
 
   // a bad setting is refused in the page
-  await setting("Time step (ms)", "fast");
+  // the fields are number fields: text cannot be typed into one, but a lone "e" is something it cannot read
+  const step = page.locator('#characterisation input[aria-label="Time step (ms)"]');
+  await step.evaluate((i) => {
+    for (let d = i.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+  });
+  await step.fill("");
+  await step.press("e");
+  await step.press("Enter");
   check("a setting that is not a number is named", (await status()) === "Time step must be a number", await status());
   await setting("Time step (ms)", "", { settle: true }); // empty: the default again, a whole run
 

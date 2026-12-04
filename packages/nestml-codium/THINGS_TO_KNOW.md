@@ -73,7 +73,7 @@ node, level, code, position, message)` in every NESTML we tried (8.2 to 9.0.1). 
   exception, so the e2e waits now report a failed check instead.
 - The MCP SDK runs synchronous tools in a worker thread (`anyio.to_thread.run_sync`), so a long generation does not
   block the server. The HTTP route waits in `run_in_threadpool`.
-- **Editor UI** (`ui/src/generation.ts`, `dom.ts`): a "Check generation" header button opens a dialog. Errors are
+- **Editor UI** (`ui/src/generation.ts`, `dom.ts`): a "Check generation" button at the top of the Python panel opens a dialog. Errors are
   listed first (`sortBySeverity`): sorted by position alone, NESTML's three warnings at line 1 pushed the real error
   off the bottom of the list. A result that arrives after the dialog was closed goes to the status line. Seen only by
   looking at screenshots: that ordering, and "No findings." wrongly shown while the check was still running.
@@ -117,6 +117,12 @@ node, level, code, position, message)` in every NESTML we tried (8.2 to 9.0.1). 
 - Responses use one envelope: `{ok: true, data}` or `{ok: false, kind, message}` where kind is
   `conflict` (409), `invalid` (400), `unauthorized` (401) or `forbidden` (403).
 - Static files are served from `workbench/static/` and are not behind the token; only `/api/*` is.
+- **The page keeps the token and takes it out of the address** (`ui/src/token.ts`, called first in `main.ts`): the link with `?t=` is
+  needed once. The token goes into `localStorage` (`nestml-token`; `sessionStorage` when that is blocked) and `history.replaceState`
+  removes `t` from the address, keeping the path and the other parts; when the browser keeps nothing it stays in the address, so a
+  reload works. A later visit of the plain address (also in a new tab) uses the kept one. A token from a link always wins over the kept
+  one. The server makes a **new token at every start**: a kept old one is refused (401), the page forgets it (only if it is still the
+  kept one) and says to open the newly printed link. It is kept per origin (host and port), on this computer only.
 - **Restart the server after updating the code.** The page (`static/`) is read from disk on every request, but the
   API routes live in the running Python process. A page newer than its server gets "Not Found" for routes the
   server does not know yet. Restart `nestml-codium`, and for the link from `edit_model` restart the MCP server
@@ -242,9 +248,10 @@ node, level, code, position, message)` in every NESTML we tried (8.2 to 9.0.1). 
   (errors, or never checked), **sealed** (an older version: read-only history). There is no remove (bin) as in
   nest-codium: nestml has no delete. `POST /api/save` runs the check after saving and `/api/models` carries
   `validated`; the flag lives in server memory, so after a restart every newest version is a draft until saved again.
-  "Check generation" is an icon button (`#generation`, named by `aria-label`; it pulses while a check runs).
+  "Check generation" is a button with an icon and text (`#generation`, named by `aria-label`; it pulses while a check runs) at the top of the
+  Python panel: it is in `index.html` and `PythonPanel` moves it into its bar (`host.tools`), so `GenerationDialog` finds it by id as before.
 - **Router and tabs (as in nest-codium).** The URL path is the route: `/<model>/` is the latest version,
-  `/<model>/<version>/` an older one (read-only), `/` no model; `?t=<token>` stays. The server answers those paths with
+  `/<model>/<version>/` an older one (read-only), `/` no model; `?t=<token>` is taken out (see HTTP API). The server answers those paths with
   the page itself (`static_files.py`: one or two segments without a dot; anything file-like stays a 404). Old
   `/?model=&version=` links still work and are rewritten. `navigation.ts` pushes a history entry on every change the
   user makes, so the back button works; `documents.ts` loads what the route says. Open models are tabs
@@ -301,6 +308,14 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   (192 x 192) that nest-codium uses too: the logo of NEST Desktop (MIT licence, github.com/nest-desktop/nest-desktop).
 - The splitters look like nest-codium's: the panel colour with a line at each side (above and below when the panel is docked at the
   bottom), tinted with the accent under the pointer, while resizing and with the keyboard focus (no outline: the tint is the mark).
+- Line spacing is nest-codium's: `1.45` for the page (`body`) and `1.55` for the code in the NESTML editor and the Python view (about
+  21.7 px a line at 14 px; nest-codium's editor is 13.5 px, so its lines are a little closer). A `font:` shorthand resets the line height,
+  so write it in the shorthand (`14px/1.55 ui-monospace, …`).
+- The settings of the Characterisation tab are **number inputs** (`characterisation-form.ts`; names are text fields), with the step of
+  the setting (`"1"` for whole numbers, `"0.01"` the time step, `"0.1"` the screen factors, `"any"` elsewhere, where an arrow moves by 1).
+  A number input says it is empty for text it cannot read: `fieldValue` reads `validity.badInput` as `"?"`, so "… must be a number" is
+  still said. An arrow reports a change at every step; those are committed `STEP_DELAY_MS` (400 ms) after the stepping stops (a typed value,
+  or Enter, at once; an arrow's `input` event is not an `InputEvent`). jsdom does not model `badInput`: a test sets it.
 - The page sets `color-scheme: light dark` (as nest-codium does): the browser's own scrollbars, the arrows of a number input and
   the pop-up menus follow the theme, with no style of ours for them. The right panel (`aside#findings-panel`) is the colour of
   the other panels (`--panel`); a bar that must hide what scrolls under it (`.ch-bar`) has that colour too.
@@ -347,6 +362,22 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   engine has (`v9.0.1`), and only the two GitHub hosts of `models_fetch.http_get` are asked. **The e2e server has its own
   `XDG_CONFIG_HOME` and docs folder** (`startServer`): a Save in a browser test never touches the real settings file, and no e2e check starts
   a fetch (it would ask GitHub). The port field has `min=1024`, so the browser stops a smaller one before anything is sent.
+- **Parameter presets** (`core/presets.py`, `ui/src/presets-bar.ts`, `presets-model.ts`, `parameters-setup.ts`; `pnpm e2e presets`): the
+  bar at the top of the Parameters tab has a dropdown of the model's presets, **Save…** and a bin. A preset is a name and the values of the
+  **parameters block** (not the state, not an expression: only the numbers the tab can edit), as written (`{"tau_m": "10 ms"}`), in
+  `<workspace>/<id>/presets/<name>.json`, so they go with the model, also into `.trash`; a deleted preset is moved there too. Only a saved
+  model has them (a new or a library text says "save the model first"), and a read-only old version cannot take one. Choosing a preset writes
+  its values into their lines in **one history step of its own** (`isolateHistory`: quick edits are otherwise merged and one undo took more);
+  parameters the preset does not name stay, names it has and the model has not are said in the status line. The dropdown shows the preset whose
+  values the text has (else "Presets…"); the bin means the one shown or last used. Save… asks for a name (1 to 40 letters, digits, space,
+  `_ . -`) and, for one that is taken (a 409 `conflict`), whether to replace it. Routes: `GET /api/presets/<id>`,
+  `POST /api/presets/save {id, name, values, overwrite?}`, `POST /api/presets/delete {id, name}`; at most 100 presets of 200 values; a value with a
+  new line, `#` or `@` is refused (it goes into a line of code). There is no MCP tool for them.
+  **Chips in the Characterisation tab** (`preset-chips.ts`): the presets are chips on a line of their own in the sticky bar with Run (the
+  element is in `index.html`, the panel moves it there, `host.tools`), hidden without presets; the chip whose values the text has is
+  pressed. A click writes the values (the same one history step) and, when there are figures, runs them again for the new text
+  (`CharacterisationPanel.rerun`: it stops a run for the old text); a chip whose values the text already has runs nothing. Saving and
+  deleting is the Parameters tab's, which tells the chips to read the list again.
 - **The Python tab** (`ui/src/python-panel.ts`, `python-language.ts`, `POST /api/python`, `WorkbenchCore.generated_python`,
   `GenerationChecker.python`; `pnpm e2e python`): the fourth tab of the right activity bar (between Diagram and Characterisation) shows the Python code that NESTML's
   `python_standalone` target generates for the model (the file `<model>.py`, not the files every generated package shares), in a read-only

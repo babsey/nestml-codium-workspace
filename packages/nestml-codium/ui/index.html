@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="/characterisation-panels.css" />
     <link rel="stylesheet" href="/python-panel.css" />
     <link rel="stylesheet" href="/setup.css" />
+    <link rel="stylesheet" href="/presets.css" />
   </head>
   <body>
     <header class="bar">
@@ -151,16 +152,6 @@
             hidden
           ></button>
         </span>
-        <span class="group">
-          <button
-            id="generation"
-            type="button"
-            class="icon-btn"
-            data-icon="generate"
-            title="Ask NESTML to generate code for this model (a few seconds)"
-            aria-label="Check generation"
-          ></button>
-        </span>
       </div>
       <button
         id="setup"
@@ -242,12 +233,26 @@
             <div id="diagram" class="diagram"></div>
           </section>
           <section id="panel-characterisation" role="tabpanel" aria-labelledby="tab-characterisation" hidden>
+            <!-- the Characterisation panel moves the chips into its bar with Run -->
+            <div id="preset-chips" class="preset-chips" role="group" aria-label="Parameter presets" hidden></div>
             <div id="characterisation" class="characterisation"></div>
           </section>
           <section id="panel-python" role="tabpanel" aria-labelledby="tab-python" hidden>
+            <!-- the Python panel moves this button into its bar -->
+            <button
+              id="generation"
+              type="button"
+              class="icon-btn py-check"
+              data-icon="generate"
+              title="Ask NESTML to generate code for this model (a few seconds)"
+              aria-label="Check generation"
+            >
+              <span class="label">Check generation</span>
+            </button>
             <div id="python" class="python"></div>
           </section>
           <section id="panel-parameters" role="tabpanel" aria-labelledby="tab-parameters" hidden>
+            <div id="preset-bar" class="preset-bar" role="toolbar" aria-label="Parameter presets"></div>
             <label class="model-name" for="model-id"
               >Model name
               <input id="model-id" value="my_neuron" aria-label="Model name" spellcheck="false" maxlength="64" />

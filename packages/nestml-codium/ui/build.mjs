@@ -24,6 +24,7 @@ const COPIED = [
   "characterisation-panels.css",
   "python-panel.css",
   "setup.css",
+  "presets.css",
   "favicon.png",
 ];
 mkdirSync(out, { recursive: true });

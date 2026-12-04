@@ -1,7 +1,7 @@
 // Which model and version the page shows, and how that changes: the router. It is the URL path, as in nest-codium:
 // `/my_neuron/` is the model (its latest version), `/my_neuron/2/` its version 2, `/` no model. A link, the back button
-// and a reload all work. The old query links (`/?model=my_neuron&version=2`) are still read. The token (`?t=`) stays
-// in the address while the path changes. The routes are served as the page itself (static_files.py).
+// and a reload all work. The old query links (`/?model=my_neuron&version=2`) are still read. A token that is still in the address
+// (`token.ts` takes it out) stays while the path changes. The routes are served as the page itself (static_files.py).
 
 export interface Route {
   id: string | null;

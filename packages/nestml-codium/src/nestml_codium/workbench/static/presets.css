@@ -1,0 +1,79 @@
+/* The bar of presets at the top of the Parameters tab (see presets-bar.ts). */
+.preset-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.preset-pick {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px 6px;
+  font: inherit;
+  font-size: 12px;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.preset-btn {
+  flex: none;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 12px;
+  cursor: pointer;
+}
+/* the presets as chips, a line of their own in the bar with Run of the Characterisation tab */
+.ch-bar {
+  flex-wrap: wrap;
+}
+.preset-chips {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.preset-chips[hidden] {
+  display: none;
+}
+.preset-chip {
+  max-width: 100%;
+  padding: 1px 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.preset-chip:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.preset-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--bg));
+  font-weight: 600;
+}
+.preset-chip:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.preset-delete {
+  display: inline-flex;
+  padding: 3px 6px;
+}
+.preset-delete .icon {
+  width: 14px;
+  height: 14px;
+}
+.preset-btn:disabled,
+.preset-pick:disabled {
+  color: var(--muted);
+  cursor: default;
+}

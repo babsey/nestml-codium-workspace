@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { fillPlaceholders, makeField, type Field } from "../src/characterisation-form";
+import { fieldValue, fillPlaceholders, makeField, STEP_DELAY_MS, type Field } from "../src/characterisation-form";
 import { applyEvent, emptyResult, readSettings, SETTINGS } from "../src/characterisation-model";
 import { GENERAL_KEYS, GROUPS } from "../src/characterisation-groups";
 import { renderResult } from "../src/characterisation-view";
@@ -170,4 +170,49 @@ it("a figure that is made again forgets that an earlier run stopped it", () => {
   expect(r.limits?.sweep).toBeDefined(); // the others stay
   applyEvent(r, { part: "sweep_plan", data: { duration: 100, ports: [] } as never });
   expect(r.limits?.sweep).toBeUndefined();
+});
+
+describe("number fields of the settings", () => {
+  const field = (key: string, commit = vi.fn()) => ({
+    input: makeField(setting(key as never), commit).field as HTMLInputElement,
+    commit,
+  });
+
+  it("are number inputs with the step of the setting; a name is typed in a text field", () => {
+    expect([field("fi_points").input.type, field("fi_points").input.step]).toEqual(["number", "1"]);
+    expect([field("train_rate").input.type, field("train_rate").input.step]).toEqual(["number", "any"]);
+    expect([field("step").input.step, field("screen_from").input.step]).toEqual(["0.01", "0.1"]); // small values
+    expect(field("screen_param").input.type).toBe("text");
+  });
+
+  it("say '?' for text a number field cannot read, so that it is not taken for empty", () => {
+    const { input } = field("step");
+    expect(fieldValue(input)).toBe("");
+    Object.defineProperty(input, "validity", { value: { badInput: true }, configurable: true });
+    expect(fieldValue(input)).toBe("?");
+    expect(readSettings({ step: fieldValue(input) }).error).toBe("Time step must be a number");
+  });
+
+  it("commit a typed value at once, and one stepped with the arrows when the stepping stops", () => {
+    vi.useFakeTimers();
+    const { input, commit } = field("fi_points");
+    input.dispatchEvent(new InputEvent("input"));
+    input.dispatchEvent(new Event("change"));
+    expect(commit).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 5; i++) {
+      input.dispatchEvent(new Event("input")); // an arrow
+      input.dispatchEvent(new Event("change"));
+      vi.advanceTimersByTime(50);
+    }
+    expect(commit).toHaveBeenCalledTimes(1); // still stepping
+    vi.advanceTimersByTime(STEP_DELAY_MS);
+    expect(commit).toHaveBeenCalledTimes(2);
+    input.dispatchEvent(new Event("input"));
+    input.dispatchEvent(new Event("change"));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" })); // Enter does not wait
+    expect(commit).toHaveBeenCalledTimes(3);
+    vi.advanceTimersByTime(STEP_DELAY_MS * 2);
+    expect(commit).toHaveBeenCalledTimes(3);
+    vi.useRealTimers();
+  });
 });

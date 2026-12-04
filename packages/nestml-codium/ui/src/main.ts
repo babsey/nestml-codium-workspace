@@ -4,7 +4,7 @@ import { syntaxHighlighting, indentUnit } from "@codemirror/language";
 import { Diagnostic, linter, lintGutter, nextDiagnostic, previousDiagnostic } from "@codemirror/lint";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, hoverTooltip, keymap, lineNumbers, highlightActiveLine } from "@codemirror/view";
-import { Backend, Finding, HttpBackend } from "./api";
+import { ApiError, Backend, Finding, HttpBackend } from "./api";
 import { allows, categoryOf, contextAt, serverTypes, unitCanStandAt } from "./completion-context";
 import { describeVariable, variableCompletions } from "./declarations";
 import { wordRange } from "./findings-model";
@@ -25,31 +25,14 @@ import { DiagramView } from "./diagram-view";
 import { Dock } from "./dock";
 import { ActivityBar, Resizer } from "./layout";
 import { LibraryPanel } from "./library-panel";
-import { parameterRows, stateRows } from "./parameters-model";
-import { ParametersPanel } from "./parameters-panel";
+import { ParametersView } from "./parameters-setup";
 import { SideTabs } from "./side-tabs";
+import { forgetToken, NO_TOKEN, takeToken } from "./token";
 import { VersionBar } from "./version-bar";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const params = new URLSearchParams(location.search);
-const token = params.get("t") ?? sessionStorageGet("nestml-token") ?? "";
-sessionStoragePut("nestml-token", token);
+const token = takeToken(window); // before the router reads the address: it takes `?t=` out of it
 const backend: Backend = new HttpBackend(token);
-
-function sessionStorageGet(k: string): string | null {
-  try {
-    return sessionStorage.getItem(k);
-  } catch {
-    return null;
-  }
-}
-function sessionStoragePut(k: string, v: string) {
-  try {
-    sessionStorage.setItem(k, v);
-  } catch {
-    /* private mode */
-  }
-}
 
 /** The span of a finding in the document: the whole identifier at its column (at least one character). */
 function findingSpan(doc: EditorState["doc"], f: Finding): { from: number; to: number } {
@@ -247,11 +230,13 @@ const characterisation = new CharacterisationPanel($("characterisation"), {
   stream: (code, options, onEvent, signal, parts) =>
     backend.characterisationStream(code, options, onEvent, signal, parts),
   stored: (code, options, parts) => backend.characterisationStored(code, options, parts),
+  tools: [$("preset-chips")],
 });
 let modelLoaded = false; // the Python tab waits for the first model: the editor starts with a template
 const python = new PythonPanel($("python"), {
   text: () => docs.text(),
   python: (code) => backend.python(code),
+  tools: [$("generation")],
 });
 const docs: Documents = new Documents({
   backend,
@@ -266,6 +251,7 @@ const docs: Documents = new Documents({
   readOnly: () => versionBar.readOnly,
   after: async (): Promise<void> => {
     await versionBar.refresh();
+    parameters.load(); // the presets of the model that is open now
     showTitle();
     if (sideTabs.shown === "characterisation") void characterisation.restore(); // the charts follow the model
     modelLoaded = true;
@@ -311,21 +297,14 @@ new Dock(main);
 const side = $("findings-panel");
 new Resizer(main, $("splitter"), side, "--side-user", "nestml-codium-side-width", "right", () => !docked());
 new Resizer(main, $("splitter"), side, "--side-user-h", "nestml-codium-side-height", "bottom", docked);
-const parameters = new ParametersPanel(
-  $("parameters"),
-  {
-    text: () => view.state.doc.toString(),
-    readOnly: () => versionBar.readOnly,
-    replaceLine: (n, text) => {
-      const line = view.state.doc.line(n + 1);
-      view.dispatch({ changes: { from: line.from, to: line.to, insert: text } });
-    },
-  },
-  (text) => [
-    { title: "Parameters", rows: parameterRows(text) },
-    { title: "State", rows: stateRows(text) },
-  ],
-);
+const parameters = new ParametersView($("parameters"), $("preset-bar"), {
+  view,
+  backend,
+  modelId: () => docs.current?.id ?? null,
+  readOnly: () => versionBar.readOnly,
+  status,
+  chips: { root: $("preset-chips"), applied: () => void characterisation.rerun() },
+});
 const diagram = new DiagramView($("diagram"), (line) => {
   const doc = view.state.doc;
   view.dispatch({
@@ -375,7 +354,13 @@ backend
     banner.textContent = text;
     banner.hidden = false;
   })
-  .catch(() => {}); // the banner is a courtesy: the editor works without it
+  .catch((e) => {
+    if (!(e instanceof ApiError) || e.kind !== "unauthorized") return; // the banner is a courtesy: the editor works
+    forgetToken(window, token);
+    const banner = $("environment-banner");
+    banner.textContent = NO_TOKEN;
+    banner.hidden = false;
+  });
 
 // The highlighter reads the language spec through the server; without it the built-in word lists stay.
 void backend

@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from nestml_codium.core.findings import Finding, has_errors
+from nestml_codium.core.presets import Presets
 from nestml_codium.core.workspace import Workspace, text_hash
 from nestml_codium.knowledge.docs_fetch import default_docs_dir, fetch_docs, list_docs, read_doc, read_reference
 from nestml_codium.knowledge.models_fetch import (
@@ -42,6 +43,7 @@ class WorkbenchCore:
         settings: Resolved | None = None,
     ) -> None:
         self.workspace = workspace
+        self.presets = Presets(workspace)  # named sets of parameter values, beside each model
         self.python = python
         self.validator = WarmValidator(python)  # one long-lived pynestml process, started on first use
         self.generation = GenerationChecker(python)  # one process per call: generating code takes seconds
@@ -86,6 +88,16 @@ class WorkbenchCore:
                 item["diff"] = self.workspace.diff(model_id, vs[i - 1], n)
             out.append(item)
         return out
+
+    # -- parameter presets -------------------------------------------------
+    def list_presets(self, model_id: str) -> list[dict]:
+        return self.presets.list(model_id)
+
+    def save_preset(self, model_id: str, name: object, values: object, overwrite: bool = False) -> dict:
+        return self.presets.save(model_id, name, values, overwrite)
+
+    def delete_preset(self, model_id: str, name: object) -> dict:
+        return self.presets.delete(model_id, name)
 
     # -- checks ----------------------------------------------------------
     def check(self, code: str) -> list[Finding]:

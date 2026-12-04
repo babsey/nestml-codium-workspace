@@ -24,7 +24,14 @@ export async function tabs({ browser, server }) {
   await page.goto(pageUrl(server, "ta"));
   await status("ta v2");
   check("an old query link becomes the model's path", (await path()) === "/ta/", await path());
-  check("the token stays in the address", page.url().includes("?t="));
+  check(
+    "the token is taken out of the address and kept in the browser",
+    !page.url().includes("?t=") && (await page.evaluate(() => localStorage.getItem("nestml-token"))) === server.token,
+    page.url(),
+  );
+  await page.reload();
+  await status("ta v2");
+  check("a reload of the plain address works with the kept token", (await path()) === "/ta/", await path());
   check(
     "the page title is the model and its version",
     (await page.title()) === "ta v2 · NESTML Codium",
@@ -99,9 +106,10 @@ export async function tabs({ browser, server }) {
     "the model name is in the Parameters tab",
     (await page.locator("#parameters-name, #model-id").first().inputValue()) === "ta",
   );
+  await page.locator("#tab-python").click(); // the generation check is at the top of the Python panel
   await page.locator("#generation").hover();
   check(
-    "the generation check is an icon button with a name",
+    "the generation check is a button with an icon and a name",
     (await page.locator("#generation svg.icon").count()) === 1 &&
       (await page.locator("#generation").getAttribute("aria-label")) === "Check generation",
   );
@@ -148,4 +156,24 @@ export async function tabs({ browser, server }) {
   check("closing the last tab hides the strip and leaves a new model", (await path()) === "/");
   check("no console or page errors", problems.length === 0, problems.join("; "));
   await page.close();
+
+  // -- a browser that has no token, or an old one: the page says what to do (the refused requests are expected) -----
+  const stranger = await browser.newPage();
+  await stranger.goto(server.base + "/");
+  await stranger.waitForSelector("#environment-banner:not([hidden])", { timeout: 30_000 });
+  check(
+    "a visit with no kept token says to open the link that was printed",
+    (await stranger.locator("#environment-banner").innerText()).includes("open the link that nestml-codium printed"),
+  );
+  await stranger.goto(`${server.base}/?t=an-old-token`);
+  await stranger.waitForSelector("#environment-banner:not([hidden])");
+  check(
+    "an old token says the same, is taken out of the address, and is forgotten",
+    !stranger.url().includes("?t=") && (await stranger.evaluate(() => localStorage.getItem("nestml-token"))) === null,
+    stranger.url(),
+  );
+  await stranger.goto(pageUrl(server));
+  await stranger.waitForSelector("#models-empty, #models .row", { timeout: 30_000, state: "attached" });
+  check("and the new link works again", !(await stranger.locator("#environment-banner").isVisible()));
+  await stranger.close();
 }

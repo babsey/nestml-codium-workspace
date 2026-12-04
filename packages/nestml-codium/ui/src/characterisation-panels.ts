@@ -3,7 +3,7 @@
 // field keeps what was typed in it. Text goes in through textContent only (parameter names come from the model).
 
 import type { CharOptions, Characterisation, ScreenOptions } from "./api";
-import { makeField, placeholders, type Field } from "./characterisation-form";
+import { fieldValue, makeField, placeholders, type Field } from "./characterisation-form";
 import { isPanelSetting, readSettings, SETTINGS } from "./characterisation-model";
 import { el } from "./dom";
 
@@ -66,7 +66,7 @@ export class ScreenPanels {
   settings(): { screens: Partial<ScreenOptions>[]; error: string | null } {
     const screens: Partial<ScreenOptions>[] = [];
     for (const [i, editor] of this.editors.entries()) {
-      const values = Object.fromEntries([...editor.fields].map(([k, f]) => [k, f.value]));
+      const values = Object.fromEntries([...editor.fields].map(([k, f]) => [k, fieldValue(f)]));
       const { options, error } = readSettings(values, isPanelSetting);
       if (error) return { screens, error: this.editors.length > 1 ? `Panel ${i + 1}: ${error}` : error };
       screens.push(options as Partial<ScreenOptions>);
@@ -169,7 +169,7 @@ export function readRun(
   fields: ReadonlyMap<string, Field>,
   panels: ScreenPanels,
 ): { options: Partial<CharOptions>; error: string | null } {
-  const values = Object.fromEntries([...fields].map(([k, f]) => [k, f.value]));
+  const values = Object.fromEntries([...fields].map(([k, f]) => [k, fieldValue(f)]));
   const whole = readSettings(values, (s) => !isPanelSetting(s));
   const screens = panels.settings();
   return {
