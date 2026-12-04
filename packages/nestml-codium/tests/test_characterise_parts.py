@@ -179,11 +179,11 @@ def test_a_part_kept_in_a_file_belongs_to_the_version_of_nestml_that_made_it(tmp
     options = parse_options(None)
     old = Characteriser(sys.executable, store=ResultStore(tmp_path), nestml="9.0.0")
     new = Characteriser(sys.executable, store=ResultStore(tmp_path), nestml="9.0.1")
-    assert old._key("psp", code, options) != new._key("psp", code, options)
-    assert old._key("verdict", code, options) != new._key("verdict", code, options)
-    assert old._key("psp", code, options) == Characteriser(
+    assert old._parts.key("psp", code, options) != new._parts.key("psp", code, options)
+    assert old._parts.key("verdict", code, options) != new._parts.key("verdict", code, options)
+    assert old._parts.key("psp", code, options) == Characteriser(
         sys.executable, store=ResultStore(tmp_path), nestml="9.0.0"
-    )._key("psp", code, options)
+    )._parts.key("psp", code, options)
 
 
 def test_the_version_is_asked_of_the_interpreter_once_and_an_interpreter_that_cannot_say_is_unknown():
