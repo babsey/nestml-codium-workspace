@@ -121,6 +121,9 @@ main.dock-bottom > #splitter {
   grid-column: 4;
   grid-row: 2;
   cursor: row-resize;
+  box-shadow:
+    inset 0 1px 0 var(--border),
+    inset 0 -1px 0 var(--border); /* the bar lies flat: its lines are above and below */
 }
 main.dock-bottom > aside {
   grid-column: 4;

@@ -299,6 +299,8 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
 - **Formatting:** the UI uses Prettier with `printWidth: 120` (`pnpm format`; `pnpm check` runs `format:check`), to
   keep the 120-character line limit without hand-wrapping. The favicon is `ui/favicon.png`, the NEST logo
   (192 x 192) that nest-codium uses too: the logo of NEST Desktop (MIT licence, github.com/nest-desktop/nest-desktop).
+- The splitters look like nest-codium's: the panel colour with a line at each side (above and below when the panel is docked at the
+  bottom), tinted with the accent under the pointer, while resizing and with the keyboard focus (no outline: the tint is the mark).
 - The page sets `color-scheme: light dark` (as nest-codium does): the browser's own scrollbars, the arrows of a number input and
   the pop-up menus follow the theme, with no style of ours for them. The right panel (`aside#findings-panel`) is the colour of
   the other panels (`--panel`); a bar that must hide what scrolls under it (`.ch-bar`) has that colour too.
