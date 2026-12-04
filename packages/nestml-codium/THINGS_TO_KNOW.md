@@ -428,6 +428,15 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   the onset) with a seed, Gaussian, a new sample every `NOISE_HOLD_MS` (2 ms): a sample at every 0.1 ms step is averaged away by the membrane
   (a std of 38 pA gave 0 spikes with a 10 ms membrane), the held noise is not. The result is a trace with `mean`, `std`, `seed`, `duration` and
   `rate`. It follows the ramp and comes before the f-I curve; needs a current input; `ENGINE` is 4.
+- **The mix of trains** (part `mix`, `mix.mix_response`, `characterisation-mix.ts`): one run with a Poisson train on **every** spike port at
+  once. An excitatory port gets `mix_exc_rate` (default the rate of the spike train), an inhibitory one `mix_inh_rate` (default 0.3 times the
+  excitatory rate, `INHIBITORY_SHARE`: equal drive from both would cancel and the neuron would not fire), each with the weight of its train in
+  the spike-train figure (`port_drives`, so it depends on `train_rate` and `train_weight`, and a change in the train's group asks for the mix
+  too: `GROUP_PARTS.train`), a seed of its own (`mix_seed` + the port's index) and `mix_duration` ms. The result has the output `rate`, the
+  trace, the `spikes` and a `ports` list (`port`, `effect`, `rate`, `weight`, `inputs`); with fewer than two ports it is `{message}` only
+  (`mixRun()` is null then, and the figure says the message). One event, kept like the train; after the train in `PARTS` and in the sections
+  (so the e2e lists and the `renderResult(...)[n]` indexes after it shift), not counted in the estimate for one port. The marks at the
+  bottom of the plot are the spikes of all ports together. A mix of several trains on one port is not made.
 - **The current ramp** (part `ramp`, `experiments.ramp_response`, `renderRamp`): a current that rises in a straight line from 0 to
   `ramp_max` (default 2x the onset, the group's "Ramp top current") in `ramp_duration` ms (500). The result is a trace like the pulse's with
   `maximum`, `duration` and `first_spike_at` (the current at the time of the first spike, None when it did not fire: a slow rise finds the onset
@@ -556,8 +565,8 @@ jsdom` at the top of the file) and checks real DOM behaviour, including that mes
   gets, not what a whole one holds; the test of the settings exempts it). The UI shows a note in the figure (`limitNote`) and no
   "Computing…". The whole run has its own limit, the setting `run_budget` (150 s, 20 to 1800, next to the time limit of a figure; the runner takes it from the options of the run, `Characteriser._limit`, and a runner made with `timeout=` keeps that fixed, for tests). It is in no `PART_KEYS`: it decides how long the worker lives, not what a figure holds. The worker is killed at it, so a longer limit is for slow models, and the parts made by then are kept. The real neuron is fast (about 60 points of 2 s
   in 4 s), so the e2e (`characterisation-limit.mjs`) makes the work bigger with a time step of 0.02 ms, not a smaller limit (5 s is the least).
-- **Views** (`characterisation-views.ts`, `Groups.setView`): the eight figures are in three views chosen by buttons under the
-  Run bar, **Synapse** (response, train, rate sweep), **Stimuli** (pulse, ramp, noise, f-I curve) and **Parameters** (the
+- **Views** (`characterisation-views.ts`, `Groups.setView`): the nine figures are in three views chosen by buttons under the
+  Run bar, **Synapse** (response, train, mix of trains, rate sweep), **Stimuli** (pulse, ramp, noise, f-I curve) and **Parameters** (the
   parameter screen). The groups of the other view are `hidden` (their plots stay) and **are not made**:
   `Groups.isOpen` is "open and in the view shown", so Run, a change of a setting and a switch of model make the figures of
   the view that is shown only, and choosing a view makes its open figures that have no plot (`viewChanged`; a run that is

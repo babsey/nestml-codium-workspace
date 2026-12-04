@@ -7,8 +7,8 @@ result that one call of ``suite.characterise`` returns. The parts, in the order 
 - ``verdict``: the model cannot be simulated (``verdict``, ``detail``, ``findings``): the end;
 - ``meta``: the facts about the model (variables, threshold, ports and whether each excites or inhibits, the current
   input, the current at which it starts to fire, the settings, ``verdict`` ``ok``);
-- ``psp``, ``train``, ``pulse``, ``ramp``, ``noise``, ``screen``: the figures that are quick (the screen of a parameter
-  is one event; it follows the f-I curve, so the curve is not kept waiting);
+- ``psp``, ``train``, ``mix``, ``pulse``, ``ramp``, ``noise``, ``screen``: the figures that are quick (the screen of a
+  parameter is one event; it follows the f-I curve, so the curve is not kept waiting);
 - ``sweep_plan`` (the input rates of the sweep for each spike port, with the weight of its train) and a ``sweep_point``
   for each input rate (its output rate), a point at a time: ``sweep[i].outputs`` hold ``None`` for a rate not done yet;
 - ``fi_plan`` (the currents of the curve) and then a ``fi_point`` for each current (its rate): the slow one, a point at
@@ -35,6 +35,7 @@ def fresh() -> dict[str, Any]:
         "findings": [],
         "psp": [],
         "train": [],
+        "mix": None,
         "sweep": [],
         "pulse": None,
         "ramp": None,
@@ -59,7 +60,7 @@ def merge(result: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
     part, data = event["part"], event.get("data")
     if part in ("verdict", "meta"):
         result.update(data)
-    elif part in ("psp", "train", "pulse", "ramp", "noise", "screen"):
+    elif part in ("psp", "train", "mix", "pulse", "ramp", "noise", "screen"):
         result[part] = data
     elif part == "limit":
         result["limits"][data["part"]] = {k: v for k, v in data.items() if k != "part"}
@@ -117,7 +118,7 @@ def notes_for(meta: dict[str, Any], opts: dict[str, Any]) -> list[str]:
 
 def events_of(part: str, data: Any) -> Iterator[dict[str, Any]]:
     """The events that make up a part, from the part as it is kept (a part that was made before, shown again)."""
-    if part in ("psp", "train", "pulse", "ramp", "noise", "screen"):
+    if part in ("psp", "train", "mix", "pulse", "ramp", "noise", "screen"):
         if data is not None:
             yield {"part": part, "data": data}
     elif part == "sweep":
@@ -145,7 +146,7 @@ def part_done(result: dict[str, Any], part: str, seen: set[str]) -> bool:
     every point of it."""
     if part == "screen":
         return part in seen and not (result["screen"] or {}).get("incomplete")
-    if part in ("psp", "train", "pulse", "ramp", "noise"):
+    if part in ("psp", "train", "mix", "pulse", "ramp", "noise"):
         return part in seen
     if part == "sweep":
         return "sweep_plan" in seen and all(x is not None for run in result["sweep"] for x in run["outputs"])

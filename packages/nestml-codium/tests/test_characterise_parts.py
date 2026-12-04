@@ -90,12 +90,12 @@ def test_asking_for_all_after_one_setting_changed_makes_only_what_depends_on_it(
     assert result["pulse"]["amplitude"] == 400.0 and result["psp"] and result["fi"]["rates"][-1] is not None
 
 
-def test_a_train_setting_makes_the_train_and_the_sweep_and_the_train_length_the_train_only(parts_runner):
+def test_a_train_setting_makes_the_train_the_mix_and_the_sweep_and_the_train_length_the_train_only(parts_runner):
     runner, counted, code = parts_runner
     before = len(counted.calls)
     runner.run(code, {**QUICK, "train_duration": 150.0})  # the sweep does not depend on it
-    runner.run(code, {**QUICK, "train_rate": 150.0})  # the sweep takes the weights and the top rate of the train
-    assert counted.calls[before:] == [["train"], ["train", "sweep"]]
+    runner.run(code, {**QUICK, "train_rate": 150.0})  # the mix and the sweep take the weights of the train
+    assert counted.calls[before:] == [["train"], ["train", "mix", "sweep"]]
 
 
 def test_a_part_that_was_made_is_found_again_by_a_new_server_from_the_files(parts_runner, tmp_path):

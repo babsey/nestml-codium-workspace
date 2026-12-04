@@ -51,6 +51,7 @@ export async function stored(c) {
   );
   await toggle("sweep");
   await toggle("train");
+  await toggle("mix"); // the mix takes the weights of the train too: closed, so that only the train and the sweep are asked
   await page.waitForTimeout(300);
   await page.locator("#characterisation .ch-run").click();
   await idle();
@@ -94,6 +95,9 @@ export async function stored(c) {
   check("the sweep, still closed, has nothing", (await bodyOf("sweep")) === 0);
   await started(() => toggle("sweep"));
   check("and the sweep when it is opened", (await requests()).join("|") === "sweep" && (await bodyOf("sweep")) > 0);
+  await started(() => toggle("mix")); // open again, as it was at the start of the stage
+  await idle();
+  check("and the mix when it is opened", (await requests()).join("|") === "mix" && (await bodyOf("mix")) > 0);
   await setting("Train rate (Hz)", "", { settle: true });
   await setting("Pulse current (pA)", "", { settle: true });
   await setting("Largest current (pA)", "", { settle: true });

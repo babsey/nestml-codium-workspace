@@ -29,6 +29,10 @@ DEFAULTS: dict[str, float | int | None] = {
     "train_duration": 500.0,  # ms
     "train_kind": 0,  # 0: a Poisson train, 1: a regular one (a spike every 1000 / train_rate ms), 2: a bursting one
     "train_seed": 1,  # the same seed gives the same train
+    "mix_exc_rate": None,  # Hz of each excitatory port in the mix of trains; None: the rate of the spike train
+    "mix_inh_rate": None,  # Hz of each inhibitory port; None: 0.3 times the excitatory rate
+    "mix_duration": 500.0,  # ms of the run of the mix
+    "mix_seed": 1,  # the same seed gives the same trains
     "burst_spikes": 5,  # spikes in a burst of the bursting train
     "burst_gap": 5.0,  # ms between the spikes of a burst
     "sweep_points": 11,  # input rates of the sweep, from 0 to sweep_max
@@ -73,6 +77,10 @@ LIMITS: dict[str, tuple[float, float]] = {
     "train_duration": (50.0, 2000.0),
     "train_kind": (0, 2),
     "train_seed": (0, 1_000_000),
+    "mix_exc_rate": (0.0, 1e5),
+    "mix_inh_rate": (0.0, 1e5),
+    "mix_duration": (50.0, 2000.0),
+    "mix_seed": (0, 1_000_000),
     "burst_spikes": (2, 50),
     "burst_gap": (0.5, 100.0),
     "sweep_points": (2, 41),
@@ -98,6 +106,7 @@ INTEGERS = {
     "train_seed",
     "train_kind",
     "burst_spikes",
+    "mix_seed",
     "noise_seed",
     "sweep_points",
 }
@@ -110,6 +119,8 @@ OPTIONAL = {
     "fi_max",
     "train_weight",
     "sweep_max",
+    "mix_exc_rate",
+    "mix_inh_rate",
     "screen_param",
     "screen_param2",
     "screen_current",
@@ -165,7 +176,7 @@ def parse_options(raw: object) -> dict[str, float | int | None]:
 
 # The parts of a characterisation, in the order they are made, and the settings each of them depends on. A part is kept
 # (and found again) by these settings alone, so changing one setting makes only the parts that depend on it again.
-PARTS = ["psp", "train", "sweep", "pulse", "ramp", "noise", "fi", "screen"]
+PARTS = ["psp", "train", "mix", "sweep", "pulse", "ramp", "noise", "fi", "screen"]
 PART_KEYS: dict[str, list[str]] = {
     "meta": ["step"],  # the facts about the model: variables, ports, the current input
     "psp": ["step", "weight"],
@@ -179,6 +190,8 @@ PART_KEYS: dict[str, list[str]] = {
         "burst_spikes",
         "burst_gap",
     ],
+    # the mix takes the weights of the trains (and so their rate)
+    "mix": ["step", "train_rate", "train_weight", "mix_exc_rate", "mix_inh_rate", "mix_duration", "mix_seed"],
     # the sweep takes the weights (and the default top rate) of the trains, and their seeds
     "sweep": ["step", "train_rate", "train_weight", "train_seed", "sweep_points", "sweep_max", "sweep_duration"],
     "pulse": ["step", "pulse_amplitude", "pulse_start", "pulse_stop", "pulse_total"],

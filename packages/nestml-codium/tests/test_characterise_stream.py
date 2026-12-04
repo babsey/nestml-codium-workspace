@@ -69,7 +69,9 @@ def test_closing_the_stream_stops_the_worker_and_keeps_nothing(tmp_path):
     # what was finished is kept (the facts, the quick figures); the curve that was not is not: no whole result
     assert runner.stored(code, options) is None
     kept = ResultStore(tmp_path).count()
-    assert kept >= 4 and kept < 9  # meta, psp, train, sweep, pulse, ramp and noise: not the f-I curve, not a verdict
+    assert (
+        kept >= 4 and kept < 10
+    )  # meta, psp, train, mix, sweep, pulse, ramp and noise: not the f-I curve, not a verdict
 
 
 @posix_only

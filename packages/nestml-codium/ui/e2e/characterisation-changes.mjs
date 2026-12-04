@@ -73,8 +73,8 @@ export async function changes(c) {
   await setting("Train rate (Hz)", "100", { settle: true });
   now = await bodies();
   check(
-    "changing the rate of the spike train makes the train and the sweep (which takes its weights) again, not the rest",
-    (await waited()) === "sweep|train",
+    "changing the rate of the spike train makes the train, the mix and the sweep (which take its weights) again, not the rest",
+    (await waited()) === "mix|sweep|train",
     await waited(),
   );
   check(
@@ -98,7 +98,7 @@ export async function changes(c) {
   await setting("Time step (ms)", "0.2", { settle: true });
   check(
     "the time step is for every figure: all the open ones of the view again (the others when their view is shown)",
-    (await waited()) === "psp|sweep|train",
+    (await waited()) === "mix|psp|sweep|train",
     await waited(),
   );
   await setting("Time step (ms)", "", { settle: true });

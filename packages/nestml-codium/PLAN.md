@@ -117,7 +117,7 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
     Details and Left-right toggles, Copy Mermaid, drag, zoom, click to the line. `pnpm e2e diagram`.
 14. Characterisation tab (right panel): DONE. The figures of the NESTML model pages and some more, for the model on the
     screen: synaptic response, response to a spike train (Poisson, regular or bursting), output rate against input rate,
-    response to a current pulse, to a current ramp and to a noisy current, and the f-I curve with a fine segment of 10
+    excitatory and inhibitory trains together, response to a current pulse, to a current ramp and to a noisy current, and the f-I curve with a fine segment of 10
     currents below and 10 above the onset, 1 pA apart, shown as a zoom. From the code of
     NESTML's Python target, no NEST: `model/characterise/` (options, experiments, worker, runner, store), `POST
     /api/characterisation` and `/api/characterisation/stored`, `ui/src/characterisation-*.ts`, `pytest
@@ -134,7 +134,7 @@ See also: `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `THINGS_TO_KNOW.md` in this fol
     The tab has three views (Synapse, Stimuli, Parameters); the last screens one parameter of the model (the rate, the
     response to a spike or the onset current against its value).
     The screen takes a second parameter (a curve for each of its values, a heatmap, or a smooth plane).
-    The bursting train has settings (spikes in a burst, gap).
-    NEXT: Ornstein-Uhlenbeck or synaptic noise, a mix of trains (see
+    The bursting train has settings (spikes in a burst, gap). A mix of trains: one run with a train on every spike port at once.
+    NEXT: Ornstein-Uhlenbeck or synaptic noise, (see
     the risks in `OPEN_QUESTIONS.md`). The panel estimates the time of a run before it is made. The whole run has a time limit (setting, 150 s). A long figure has a time limit (setting) and ends with
     the points it has; the next Run goes on from them.

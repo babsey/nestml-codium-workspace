@@ -28,6 +28,7 @@ from nestml_codium.model.characterise.experiments import (
     state_names,
     synaptic_response,
 )
+from nestml_codium.model.characterise.mix import mix_response
 from nestml_codium.model.characterise.onset import find_onset
 from nestml_codium.model.characterise.options import PARTS
 from nestml_codium.model.characterise.screen import screen_response
@@ -87,6 +88,8 @@ def characterise_events(
         yield {"part": "psp", "data": synaptic_response(model, opts, primary, names, ports)}
     if "train" in wanted:
         yield {"part": "train", "data": train_runs(model, opts, names, weights())}
+    if "mix" in wanted:
+        yield {"part": "mix", "data": mix_response(model, opts, names, weights())}
     if "sweep" in wanted:
         plan = sweep_plan(opts, weights())
         yield {"part": "sweep_plan", "data": plan}

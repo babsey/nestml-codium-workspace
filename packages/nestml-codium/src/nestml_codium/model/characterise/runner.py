@@ -201,7 +201,9 @@ class Characteriser:
                 {**{k: v for k, v in event["data"].items() if k != "options"}, "findings": findings},
             )
         elif (
-            part in ("psp", "train", "pulse", "ramp", "noise") or part == "screen" and part_done(result, "screen", seen)
+            part in ("psp", "train", "mix", "pulse", "ramp", "noise")
+            or part == "screen"
+            and part_done(result, "screen", seen)
         ):
             self._parts.keep(part, code, effective, result[part])
         elif part in ("sweep_plan", "sweep_point") and part_done(result, "sweep", seen):

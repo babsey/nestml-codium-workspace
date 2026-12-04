@@ -8,7 +8,7 @@ import { addExports } from "./characterisation-export";
 import type { SettingKey } from "./characterisation-model";
 import { el } from "./dom";
 
-export type GroupId = "psp" | "train" | "sweep" | "pulse" | "ramp" | "noise" | "fi" | "screen";
+export type GroupId = "psp" | "train" | "mix" | "sweep" | "pulse" | "ramp" | "noise" | "fi" | "screen";
 export type ViewId = "synapse" | "stimuli" | "parameters";
 
 /** The views, in the order of their buttons: what the neuron does with its synapses, with injected currents, and when
@@ -27,6 +27,12 @@ export const GROUPS: { id: GroupId; view: ViewId; title: string; keys: SettingKe
     view: "synapse",
     title: "Response to a spike train",
     keys: ["train_rate", "train_weight", "train_duration", "train_kind", "burst_spikes", "burst_gap", "train_seed"],
+  },
+  {
+    id: "mix",
+    view: "synapse",
+    title: "Excitatory and inhibitory trains together",
+    keys: ["mix_exc_rate", "mix_inh_rate", "mix_duration", "mix_seed"],
   },
   {
     id: "sweep",
@@ -78,7 +84,8 @@ export const GROUPS: { id: GroupId; view: ViewId; title: string; keys: SettingKe
  */
 export const GROUP_PARTS: Record<GroupId, GroupId[]> = {
   psp: ["psp", "screen"], // the PSP measure of the screen takes the weight
-  train: ["train", "sweep"],
+  train: ["train", "mix", "sweep"], // the mix and the sweep take the weights of the trains
+  mix: ["mix"],
   sweep: ["sweep"],
   pulse: ["pulse"],
   ramp: ["ramp"],
@@ -92,6 +99,7 @@ export const ALL_PARTS: GroupId[] = GROUPS.map((g) => g.id);
 export const MARKER: Record<GroupId, string> = {
   psp: "psp",
   train: "train",
+  mix: "mix",
   sweep: "sweep_plan",
   pulse: "pulse",
   ramp: "ramp",

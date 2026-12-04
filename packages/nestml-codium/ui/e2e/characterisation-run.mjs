@@ -33,7 +33,7 @@ export async function run(c) {
    * commits it: once charts are drawn that makes the figures that depend on it again; with *settle* the run it starts is
    * waited for (before the first run nothing starts).
    */
-  const VIEW_OF = { psp: "synapse", train: "synapse", sweep: "synapse", screen: "parameters" };
+  const VIEW_OF = { psp: "synapse", train: "synapse", mix: "synapse", sweep: "synapse", screen: "parameters" };
   /** Show a view (its open figures that have no plot are made: wait for them). */
   const view = async (name) => {
     const button = page.locator(`#characterisation .ch-view[data-view="${name}"]`);
@@ -97,8 +97,9 @@ export async function run(c) {
   const titles = () =>
     page.locator("#characterisation .ch-group:not([hidden]) > summary.ch-group-title").allTextContents();
   check(
-    "the first view is the synapse: the synaptic response, the spike train and the rate sweep, and the others are hidden",
-    (await titles()).join("|") === "Synaptic response|Response to a spike train|Output rate against input rate" &&
+    "the first view is the synapse: the synaptic response, the trains and the rate sweep, and the others are hidden",
+    (await titles()).join("|") ===
+      "Synaptic response|Response to a spike train|Excitatory and inhibitory trains together|Output rate against input rate" &&
       (await page.locator("#characterisation .ch-view.selected").innerText()) === "Synapse" &&
       (await page.locator("#characterisation .ch-view").count()) === 3,
     (await titles()).join("|"),

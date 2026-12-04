@@ -7,6 +7,7 @@ import { drawChart, formatTick } from "./characterisation-chart";
 import { withUnit } from "./characterisation-model";
 import { renderNoise, renderPulse, renderRamp } from "./characterisation-currents";
 import { DEFAULT_WIDTH, limitNote, section, tall, traceCharts } from "./characterisation-parts";
+import { MIX_TITLE, renderMix } from "./characterisation-mix";
 import { renderScreen } from "./characterisation-screen";
 import { el } from "./dom";
 
@@ -247,6 +248,7 @@ export function renderResult(
   const out = [
     wait("psp") ? waiting("Synaptic response", stopped) : renderSynapticResponse(r, width, selected),
     wait("train") ? waiting("Response to a spike train", stopped) : renderSpikeTrain(r, width, selected),
+    wait("mix") ? waiting(MIX_TITLE, stopped) : renderMix(r, width, selected),
     wait("sweep_plan")
       ? waiting("Output rate against input rate", stopped)
       : limited(renderRateSweep(r, width, stopped || !!r.limits?.sweep), r.limits?.sweep, "input rates"),

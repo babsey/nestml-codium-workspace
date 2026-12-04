@@ -86,7 +86,7 @@ describe("the choice between the curves and the heatmap", () => {
       [null, null, 8],
     ],
   };
-  const screen = () => renderResult({ ...RESULT, screen: two })[7];
+  const screen = () => renderResult({ ...RESULT, screen: two })[8];
   beforeEach(() => localStorage.clear());
 
   it("shows the curves first and has a heatmap with a cell for each pair", () => {
@@ -117,6 +117,6 @@ describe("the choice between the curves and the heatmap", () => {
     expect(screen().querySelector<HTMLElement>(".ch-screen-plane")!.hidden).toBe(false);
   });
   it("has no choice for one parameter", () => {
-    expect(renderResult(RESULT)[7].querySelector(".ch-styles")).toBeNull();
+    expect(renderResult(RESULT)[8].querySelector(".ch-styles")).toBeNull();
   });
 });

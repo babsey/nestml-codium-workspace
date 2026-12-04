@@ -20,6 +20,7 @@ const DEFAULTS: Record<string, number> = {
   fi_fine_before: 10,
   fi_fine_after: 10,
   train_duration: 500,
+  mix_duration: 500,
   sweep_points: 11,
   sweep_duration: 1000,
   screen_points: 9,
@@ -39,6 +40,7 @@ export function workMs(options: Partial<CharOptions>, parts: readonly GroupId[],
   const per: Record<GroupId, number> = {
     psp: 200 * ports,
     train: n("train_duration") * ports,
+    mix: ports > 1 ? n("mix_duration") : 0, // one run with every port
     sweep: n("sweep_points") * n("sweep_duration") * ports,
     pulse: hasCurrent ? n("pulse_total") : 0,
     ramp: hasCurrent ? n("ramp_duration") : 0,

@@ -61,6 +61,7 @@ describe("renderResult", () => {
     expect(parts.map((p) => p.querySelector("h3")?.textContent)).toEqual([
       "Synaptic response",
       "Response to a spike train",
+      "Excitatory and inhibitory trains together",
       "Output rate against input rate",
       "Response to pulse current injection",
       "Response to a current ramp",
@@ -69,13 +70,13 @@ describe("renderResult", () => {
       "Parameter screen",
     ]);
     expect(parts[0].querySelectorAll("svg").length).toBeGreaterThanOrEqual(2); // V_m and refr_t
-    expect(parts[3].querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(3); // V_m, refr_t, the current
-    expect(parts[6].querySelectorAll("svg.ch-chart")).toHaveLength(2); // the whole curve and the zoom on the onset
-    expect(parts[6].querySelectorAll("circle")).toHaveLength(5 + 3); // a dot for each current of the curve, then of the zoom
-    expect(parts[6].textContent).toContain("Near the rheobase: 3 currents, 1 pA apart, from 375 to 377 pA");
+    expect(parts[4].querySelectorAll("svg.ch-chart").length).toBeGreaterThanOrEqual(3); // V_m, refr_t, the current
+    expect(parts[7].querySelectorAll("svg.ch-chart")).toHaveLength(2); // the whole curve and the zoom on the onset
+    expect(parts[7].querySelectorAll("circle")).toHaveLength(5 + 3); // a dot for each current of the curve, then of the zoom
+    expect(parts[7].textContent).toContain("Near the rheobase: 3 currents, 1 pA apart, from 375 to 377 pA");
     expect(parts[0].querySelectorAll("line.ch-level")).toHaveLength(0); // the threshold is for the run that fires
-    expect(parts[3].querySelectorAll("line.ch-level.threshold")).toHaveLength(1);
-    expect(parts[3].querySelectorAll("line.ch-spike")).toHaveLength(2); // the output spikes of the pulse run
+    expect(parts[4].querySelectorAll("line.ch-level.threshold")).toHaveLength(1);
+    expect(parts[4].querySelectorAll("line.ch-spike")).toHaveLength(2); // the output spikes of the pulse run
   });
   it("says why there is no figure when the model has no spike port or no current input", () => {
     const parts = renderResult({
@@ -93,6 +94,7 @@ describe("renderResult", () => {
       "The model has no spike input port.",
       "The model has no spike input port.",
       "The model has no spike input port.",
+      "The model has no spike input port.",
       "The model has no current input, so a current cannot be injected.",
       "The model has no current input, so a current cannot be injected.",
       "The model has no current input, so a current cannot be injected.",
@@ -101,7 +103,7 @@ describe("renderResult", () => {
     ]);
   });
   it("draws the parameter screen: a point for each value, the value of the model marked, and says what is measured", () => {
-    const screen = renderResult(RESULT)[7];
+    const screen = renderResult(RESULT)[8];
     expect(screen.querySelectorAll("svg.ch-chart")).toHaveLength(1);
     expect(screen.querySelectorAll("circle")).toHaveLength(3);
     expect(screen.querySelectorAll("line.ch-moment.arrival")).toHaveLength(1); // the value of the model
@@ -110,7 +112,7 @@ describe("renderResult", () => {
   });
   it("leaves out the values that have no result and says so; a screen that could not be made says why", () => {
     const some = { ...RESULT.screen!, measure: "onset" as const, results: [null, 375, 300] };
-    const parts = renderResult({ ...RESULT, screen: some })[7];
+    const parts = renderResult({ ...RESULT, screen: some })[8];
     expect(parts.querySelectorAll("circle")).toHaveLength(2);
     expect(parts.textContent).toContain("1 of the values have no onset (the neuron did not fire)");
     const none = {
@@ -121,7 +123,7 @@ describe("renderResult", () => {
       results: [],
       message: "Nothing here.",
     };
-    expect(renderResult({ ...RESULT, screen: none })[7].querySelector(".ch-empty")?.textContent).toBe("Nothing here.");
+    expect(renderResult({ ...RESULT, screen: none })[8].querySelector(".ch-empty")?.textContent).toBe("Nothing here.");
   });
   it("shows the reason, as text, when the model cannot be simulated", () => {
     const [box] = renderResult({
@@ -140,14 +142,14 @@ describe("renderResult", () => {
 describe("the f-I curve without a fine segment", () => {
   it("is one chart", () => {
     const fi = { ...RESULT.fi!, fine: null };
-    const [, , , , , , curve] = renderResult({ ...RESULT, fi });
+    const [, , , , , , , curve] = renderResult({ ...RESULT, fi });
     expect(curve.querySelectorAll("svg.ch-chart")).toHaveLength(1);
     expect(curve.textContent).not.toContain("Near the rheobase");
     expect(curve.textContent).not.toContain("did not fire");
   });
   it("says so when the neuron did not fire with any current that was tried", () => {
     const fi = { ...RESULT.fi!, fine: null, no_onset: true };
-    const [, , , , , , curve] = renderResult({ ...RESULT, fi });
+    const [, , , , , , , curve] = renderResult({ ...RESULT, fi });
     expect(curve.querySelector(".ch-note:last-of-type")?.textContent).toContain("did not fire with any current");
   });
   it("is told about it by the event that plans the curve", () => {
@@ -233,6 +235,7 @@ describe("a result that is still coming", () => {
     expect(sections.map((s) => s.querySelector("h3")?.textContent)).toEqual([
       "Synaptic response",
       "Response to a spike train",
+      "Excitatory and inhibitory trains together",
       "Output rate against input rate",
       "Response to pulse current injection",
       "Response to a current ramp",
@@ -247,7 +250,7 @@ describe("a result that is still coming", () => {
     }
   });
   it("says that a section was not made when the run was stopped", () => {
-    expect(some([], true)[4].querySelector(".ch-wait")?.textContent).toBe("Not made: the run was stopped.");
+    expect(some([], true)[5].querySelector(".ch-wait")?.textContent).toBe("Not made: the run was stopped.");
   });
   it("draws the f-I curve with the points it has, over the whole axis, and counts the currents done", () => {
     const r = emptyResult();
@@ -255,24 +258,38 @@ describe("a result that is still coming", () => {
     applyEvent(r, { part: "fi_plan", data: { currents: [0, 100, 200, 300], duration: 500, fine: null } });
     applyEvent(r, { part: "fi_point", data: { current: 0, rate: 0 } });
     applyEvent(r, { part: "fi_point", data: { current: 100, rate: 30 } });
-    const arrived = new Set(["meta", "psp", "train", "sweep_plan", "pulse", "ramp", "noise", "notes", "fi_plan"]);
-    const curve = renderResult(r, 460, { arrived, stopped: false })[6];
+    const arrived = new Set([
+      "meta",
+      "psp",
+      "train",
+      "mix",
+      "sweep_plan",
+      "pulse",
+      "ramp",
+      "noise",
+      "notes",
+      "fi_plan",
+    ]);
+    const curve = renderResult(r, 460, { arrived, stopped: false })[7];
     expect(curve.querySelectorAll("circle.ch-dot")).toHaveLength(2); // only the currents that are done
     expect(curve.querySelector(".ch-wait")?.textContent).toBe("Computing: 2 of 4 currents done…");
-    const stopped = renderResult(r, 460, { arrived, stopped: true })[6];
+    const stopped = renderResult(r, 460, { arrived, stopped: true })[7];
     expect(stopped.textContent).toContain("Stopped: 2 of 4 currents done.");
     expect(stopped.querySelector(".ch-wait")).toBeNull();
   });
   it("is settled by the notes when the model has no current input: the pulse and the curve do not wait for ever", () => {
     const r = emptyResult();
     applyEvent(r, { part: "meta", data: { primary: "V_m", variables: RESULT.variables, current: null } });
-    const sections = renderResult(r, 460, { arrived: new Set(["meta", "psp", "train", "notes"]), stopped: false });
-    expect(sections[2].querySelector(".ch-wait")?.textContent).toBe("Computing…"); // the sweep needs no current: it comes
-    expect(sections[3].querySelector(".ch-wait")).toBeNull();
-    expect(sections[3].querySelector(".ch-empty")?.textContent).toContain("no current input");
+    const sections = renderResult(r, 460, {
+      arrived: new Set(["meta", "psp", "train", "mix", "notes"]),
+      stopped: false,
+    });
+    expect(sections[3].querySelector(".ch-wait")?.textContent).toBe("Computing…"); // the sweep needs no current: it comes
     expect(sections[4].querySelector(".ch-wait")).toBeNull();
+    expect(sections[4].querySelector(".ch-empty")?.textContent).toContain("no current input");
     expect(sections[5].querySelector(".ch-wait")).toBeNull();
     expect(sections[6].querySelector(".ch-wait")).toBeNull();
+    expect(sections[7].querySelector(".ch-wait")).toBeNull();
   });
 });
 

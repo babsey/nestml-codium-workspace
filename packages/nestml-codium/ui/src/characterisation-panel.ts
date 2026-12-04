@@ -212,7 +212,7 @@ export class CharacterisationPanel {
     this.run.textContent = on ? "Stop" : "Run";
     this.run.title = on
       ? "Stop the simulation"
-      : "Simulate the model: synaptic response, spike train, pulse, ramp, noise, f-I curve";
+      : "Simulate the model: synaptic response, spike train, mix of trains, pulse, ramp, noise, f-I curve";
   }
 
   /**

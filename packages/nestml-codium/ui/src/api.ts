@@ -61,6 +61,10 @@ export interface CharOptions {
   train_seed: number;
   burst_spikes: number;
   burst_gap: number;
+  mix_exc_rate: number | null;
+  mix_inh_rate: number | null;
+  mix_duration: number;
+  mix_seed: number;
   sweep_points: number;
   sweep_max: number | null;
   sweep_duration: number;
@@ -107,6 +111,9 @@ export interface Characterisation {
     seed: number;
     inputs: number[];
   })[];
+  /** A Poisson train on every spike port at once: the excitatory ones at one rate, the inhibitory ones at another.
+   * `message` (and nothing else) when the model has fewer than two spike ports. */
+  mix?: MixRun | { message: string } | null;
   /** The output rate against the input rate for a Poisson train on each spike port, a point at a time (null: not made). */
   sweep?: { port: string; weight: number; duration: number; rates: number[]; outputs: (number | null)[] }[];
   pulse?: (CharTrace & { amplitude: number; start: number; stop: number }) | null;
@@ -151,6 +158,13 @@ export interface Characterisation {
   cached: boolean;
 }
 /** One part of a characterisation, sent as soon as it is made (`stage` tells what is going on and is not part of it). */
+/** The response to a train on every spike port at once (the part `mix`). */
+export type MixRun = CharTrace & {
+  duration: number;
+  seed: number;
+  rate: number; // the output rate of the neuron (Hz)
+  ports: { port: string; effect: "excitatory" | "inhibitory"; rate: number; weight: number; inputs: number[] }[];
+};
 export interface CharEvent {
   part: string;
   data?: unknown;

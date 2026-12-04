@@ -1,6 +1,6 @@
 // The characterisation tab without the DOM: which variables are plotted, what a setting field means, how a value reads.
 
-import type { CharEvent, CharOptions, CharTrace, Characterisation } from "./api";
+import type { CharEvent, CharOptions, CharTrace, Characterisation, MixRun } from "./api";
 
 export const MAX_EXTRA_PLOTS = 3; // besides the main variable, so a model with twenty state variables stays readable
 
@@ -29,11 +29,18 @@ export function plotVariables(
   return primary && trace.series[primary] ? [primary, ...rest] : rest;
 }
 
+/** The mix of trains of a result, or null when there is none (not made, or the model has fewer than two ports). */
+export function mixRun(result: Characterisation): MixRun | null {
+  const m = result.mix;
+  return m && "ports" in m ? m : null;
+}
+
 /** The traces of a result: the synaptic response, the spike trains and the pulse response. */
 export function traces(result: Characterisation): CharTrace[] {
   return [
     ...(result.psp ?? []),
     ...(result.train ?? []),
+    ...(mixRun(result) ? [mixRun(result)!] : []),
     ...(result.pulse ? [result.pulse] : []),
     ...(result.ramp ? [result.ramp] : []),
     ...(result.noise ? [result.noise] : []),
@@ -86,6 +93,10 @@ export const SETTINGS: Setting[] = [
   { key: "burst_spikes", label: "Spikes in a burst", unit: "", auto: false, step: "1" },
   { key: "burst_gap", label: "Gap in a burst", unit: "ms", auto: false, step: "any" },
   { key: "train_seed", label: "Train seed", unit: "", auto: false, step: "1" },
+  { key: "mix_exc_rate", label: "Excitatory rate", unit: "Hz", auto: true, step: "any" },
+  { key: "mix_inh_rate", label: "Inhibitory rate", unit: "Hz", auto: true, step: "any" },
+  { key: "mix_duration", label: "Mix run", unit: "ms", auto: false, step: "any" },
+  { key: "mix_seed", label: "Mix seed", unit: "", auto: false, step: "1" },
   { key: "sweep_points", label: "Sweep rates", unit: "", auto: false, step: "1" },
   { key: "sweep_max", label: "Sweep top rate", unit: "Hz", auto: true, step: "any" },
   { key: "sweep_duration", label: "Sweep run", unit: "ms", auto: false, step: "any" },
@@ -155,6 +166,7 @@ export function emptyResult(): Characterisation {
     findings: [],
     psp: [],
     train: [],
+    mix: null,
     sweep: [],
     pulse: null,
     ramp: null,
@@ -178,6 +190,7 @@ export function applyEvent(r: Characterisation, event: CharEvent): Characterisat
       break;
     case "psp":
     case "train":
+    case "mix":
     case "pulse":
     case "ramp":
     case "noise":
@@ -262,6 +275,8 @@ export function autoValues(r: Characterisation): Record<string, number | string 
   return {
     weight: r.psp?.[0]?.weight,
     train_weight: r.train?.[0]?.weight,
+    mix_exc_rate: mixRun(r)?.ports.find((p) => p.effect !== "inhibitory")?.rate,
+    mix_inh_rate: mixRun(r)?.ports.find((p) => p.effect === "inhibitory")?.rate,
     pulse_amplitude: r.pulse?.amplitude,
     ramp_max: r.ramp?.maximum,
     noise_mean: r.noise?.mean,

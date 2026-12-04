@@ -82,15 +82,15 @@ it("a figure that was stopped by its time budget says so, and the curve is not w
   Object.assign(r, { ...RESULT, fi: { ...RESULT.fi!, rates: [0, null, null, null, null] } });
   applyEvent(r, { part: "limit", data: { part: "fi", after_s: 5.1, done: 1, of: 5 } as never });
   expect(r.limits?.fi).toEqual({ after_s: 5.1, done: 1, of: 5 });
-  const fi = renderResult(r)[6];
+  const fi = renderResult(r)[7];
   expect(fi.textContent).toContain("Stopped after 5.1 s, the time limit of a figure: 1 of 5 currents are made.");
   expect(fi.querySelector(".ch-wait")).toBeNull(); // it is not "Computing…"
-  expect(renderResult(RESULT)[6].querySelector(".ch-limit")).toBeNull();
+  expect(renderResult(RESULT)[7].querySelector(".ch-limit")).toBeNull();
 });
 
 it("a screen that was stopped keeps its values and says so; the time limit is a setting of every figure", () => {
   const screen = { ...RESULT.screen!, values: [5, 10], results: [0, 20], incomplete: { done: 2, of: 3, after_s: 5 } };
-  const section = renderResult({ ...RESULT, screen })[7];
+  const section = renderResult({ ...RESULT, screen })[8];
   expect(section.querySelectorAll("circle")).toHaveLength(2);
   expect(section.textContent).toContain("2 of 3 values are made");
   expect(GENERAL_KEYS).toContain("part_budget");
@@ -130,7 +130,7 @@ describe("the screen of two parameters", () => {
     ],
   };
   it("is a curve for each value of the second parameter, with a legend, and says what the second parameter is", () => {
-    const s = renderResult({ ...RESULT, screen: two })[7];
+    const s = renderResult({ ...RESULT, screen: two })[8];
     expect(s.querySelectorAll("path.ch-line")).toHaveLength(3);
     expect(s.querySelectorAll("circle")).toHaveLength(3 + 3 + 1); // the values that have a result
     expect([...s.querySelectorAll(".ch-legend li")].map((li) => li.textContent)).toEqual([
@@ -143,11 +143,11 @@ describe("the screen of two parameters", () => {
     expect(s.textContent).toContain("2 of the values have no result");
   });
   it("has no legend for one parameter", () => {
-    expect(renderResult(RESULT)[7].querySelector(".ch-legend")).toBeNull();
+    expect(renderResult(RESULT)[8].querySelector(".ch-legend")).toBeNull();
   });
   it("a grid that was stopped draws the rows it has", () => {
     const part = { ...two, values2: [-70], grid: [[0, 10, 20]], incomplete: { done: 3, of: 9, after_s: 5 } };
-    const s = renderResult({ ...RESULT, screen: part })[7];
+    const s = renderResult({ ...RESULT, screen: part })[8];
     expect(s.querySelectorAll("path.ch-line")).toHaveLength(1);
     expect(s.textContent).toContain("3 of 9 values are made");
   });

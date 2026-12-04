@@ -183,11 +183,11 @@ def test_the_parts_come_in_order_and_the_slow_f_i_curve_comes_last_a_point_at_a_
     events = list(characterise_events(model(), opts))
     parts = [e["part"] for e in events]
     assert parts[:2] == ["meta", "notes"]  # the facts and the notes at once
-    assert parts[2:4] == ["psp", "train"]  # the quick figures first
-    assert parts[4] == "sweep_plan"  # then the rate sweep, a point for each input rate and spike port
+    assert parts[2:5] == ["psp", "train", "mix"]  # the quick figures first
+    assert parts[5] == "sweep_plan"  # then the rate sweep, a point for each input rate and spike port
     pulse = parts.index("pulse")
-    assert set(parts[5:pulse]) == {"sweep_point"}
-    assert len(parts[5:pulse]) == len(events[4]["data"]["ports"][0]["rates"])
+    assert set(parts[6:pulse]) == {"sweep_point"}
+    assert len(parts[6:pulse]) == len(events[5]["data"]["ports"][0]["rates"])
     swept = parts.index("fi_plan")
     # the pulse, the ramp, the noise, then the f-I curve last, a point at a time
     assert parts[pulse + 1 : pulse + 3] == ["ramp", "noise"] and pulse == swept - 3
@@ -236,5 +236,12 @@ def test_a_model_without_a_current_input_has_no_f_i_events_at_all():
             del self.P_.I_e
 
     parts = [e["part"] for e in characterise_events(Model(make=NoCurrent, name="n"), parse_options({}))]
-    assert parts[:5] == ["meta", "notes", "psp", "train", "sweep_plan"]  # a sweep needs no current: only spike input
+    assert parts[:6] == [
+        "meta",
+        "notes",
+        "psp",
+        "train",
+        "mix",
+        "sweep_plan",
+    ]  # a sweep needs no current: only spike input
     assert "pulse" not in parts and "fi_plan" not in parts

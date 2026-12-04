@@ -98,7 +98,7 @@ export async function groups(c) {
     (await requests()).join("|") === "fi" && (await bodyOf("fi")) > 0,
   );
   await show("sweep"); // the synapse view makes its open figures that have no plot (the sweep is closed)
-  check("showing the synapse view makes its open figures", (await requests()).join("|") === "psp,train");
+  check("showing the synapse view makes its open figures", (await requests()).join("|") === "psp,train,mix");
   await started(() => toggle("sweep"));
   check(
     "and opening the sweep makes it alone",
