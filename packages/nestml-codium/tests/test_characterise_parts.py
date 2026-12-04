@@ -52,9 +52,9 @@ class Counting:
         self.calls: list[list[str]] = []
         original = runner._events
 
-        def counted(code, options, parts, state, retried=False):
+        def counted(code, options, parts, state):
             self.calls.append(list(parts))
-            return original(code, options, parts, state, retried)
+            return original(code, options, parts, state)
 
         runner._events = counted
 
@@ -112,7 +112,9 @@ def test_a_part_that_was_made_is_found_again_by_a_new_server_from_the_files(part
 
 def test_the_generated_code_is_kept_so_that_a_run_of_one_part_does_not_wait_for_nestml(parts_runner):
     runner, _, code = parts_runner
-    assert (runner._cache_dir(code) / "characterise_out").is_dir() and (runner._cache_dir(code) / "info.json").is_file()
+    assert (runner._code.folder(code) / "characterise_out").is_dir() and (
+        runner._code.folder(code) / "info.json"
+    ).is_file()
     stages = [e["data"] for e in runner.stream(code, {**QUICK, "fi_points": 5}, ["fi"]) if e["part"] == "stage"]
     assert stages == ["simulating"]  # no "generating": the code was there
 
@@ -121,7 +123,7 @@ def test_only_the_generated_code_of_the_models_used_last_is_kept(tmp_path):
     runner = Characteriser(sys.executable, generated=tmp_path / "generated")
     for i in range(10):
         (tmp_path / "generated" / f"{i:02d}" / "x").mkdir(parents=True)
-    runner._prune_generated()
+    runner._code.prune()
     assert len(list((tmp_path / "generated").iterdir())) == 8
 
 

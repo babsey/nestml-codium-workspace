@@ -14,12 +14,7 @@ cancels the run.
 
 from __future__ import annotations
 
-import contextlib
-import hashlib
-import json
 import os
-import shutil
-import subprocess
 import sys
 import threading
 import time
@@ -29,17 +24,18 @@ from pathlib import Path
 from typing import Any
 
 from nestml_codium.model.characterise.events import events_of, fresh, merge, notes_for, part_done
+from nestml_codium.model.characterise.generated import GeneratedCode, text_key
 from nestml_codium.model.characterise.options import parse_options, parse_parts, part_options
 from nestml_codium.model.characterise.partial import LONG_PARTS, PARTIAL, partials
-from nestml_codium.model.characterise.run_stream import RunStream, kill, verdict
+from nestml_codium.model.characterise.run_stream import RunStream
 from nestml_codium.model.characterise.slots import Slots
 from nestml_codium.model.characterise.store import ResultStore, part_key
 from nestml_codium.model.characterise.version import ENGINE, nestml_version
+from nestml_codium.model.characterise.worker_process import worker_events
 from nestml_codium.model.validate.checker import ensure_checkable
 
 TIMEOUT_S = 150  # the limit of a run whose options say nothing (the default of the setting `run_budget`)
 CACHE_SIZE = 64  # parts in memory
-GENERATED_KEPT = 8  # models whose generated code is kept
 
 
 class Characteriser:
@@ -54,7 +50,7 @@ class Characteriser:
         workers: int = 1,
     ) -> None:
         self._store = store  # finished parts as files: they outlive the server and the cache below
-        self._generated = Path(generated) if generated else None  # where the generated code of a model is kept
+        self._code = GeneratedCode(generated)  # the generated code of the models, in folders
         self._python = python or os.environ.get("NESTML_PYTHON") or sys.executable
         self._nestml = nestml  # the version of NESTML for the keys of kept parts; None: ask the interpreter, once
         self._timeout = timeout  # a fixed limit that overrides the setting `run_budget` (for tests); None: the setting
@@ -179,7 +175,7 @@ class Characteriser:
             ):
                 yield {"part": "meta", "data": {"duration_s": round(time.monotonic() - started, 1), "cached": True}}
                 return
-        text = self._text_key(code)
+        text = text_key(code)
         if not self._slots.acquire(
             text, lambda: bool(state.get("cancelled"))
         ):  # waiting for its turn: cancelling ends it
@@ -188,7 +184,7 @@ class Characteriser:
         seen: set[str] = set()
         have_facts = served is not None
         try:
-            self._touch(code)
+            self._code.touch(code)
             complete = False
             for event in self._events(code, effective, missing, state):
                 part = event.get("part")
@@ -212,7 +208,7 @@ class Characteriser:
             self._keep_partial(code, effective, result, missing, seen)
             self._slots.release(text)
             if self._slots.idle:  # the code of a model that another run is using is not removed under it
-                self._prune_generated()
+                self._code.prune()
 
     def _resume(self, code: str, effective: dict, parts: list[str]) -> dict[str, Any]:
         """What the figures that are asked for had made when they were stopped (same settings), for the worker."""
@@ -248,112 +244,14 @@ class Characteriser:
         elif part in ("fi_plan", "fi_point") and part_done(result, "fi", seen):
             self._keep("fi", code, effective, result["fi"])
 
-    # -- the generated code ---------------------------------------------
-    @staticmethod
-    def _text_key(code: str) -> str:
-        return hashlib.sha256(code.encode("utf-8")).hexdigest()[:32]
-
-    def _cache_dir(self, code: str) -> Path | None:
-        if self._generated is None:
-            return None
-        return self._generated / self._text_key(code)
-
-    def _touch(self, code: str) -> None:
-        """Mark the generated code of this text as used now: the models used last are the ones that are kept."""
-        folder = self._cache_dir(code)
-        if folder is not None:
-            with contextlib.suppress(OSError):
-                os.utime(folder)
-
-    def _prune_generated(self) -> None:
-        """Keep the generated code of the models used last."""
-        if self._generated is None or not self._generated.is_dir():
-            return
-        dirs = sorted((d for d in self._generated.iterdir() if d.is_dir()), key=lambda d: d.stat().st_mtime)
-        for old in dirs[: max(0, len(dirs) - GENERATED_KEPT)]:
-            shutil.rmtree(old, ignore_errors=True)
-
-    def _events(self, code: str, options: dict, parts: list[str], state: dict, retried: bool = False) -> Iterator[dict]:
+    def _events(self, code: str, options: dict, parts: list[str], state: dict) -> Iterator[dict]:
         """The events of one worker process, and ``end`` when it finished by itself. Closing this stops the worker."""
-        if state.get("cancelled"):
-            return
-        try:
-            proc = subprocess.Popen(
-                [self._python, "-m", "nestml_codium.model.characterise.worker"],
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                encoding="utf-8",
-                start_new_session=True,
-            )
-        except OSError as exc:
-            yield verdict("internal", f"cannot start {self._python}: {exc}")
-            return
-        state["proc"] = proc  # so that cancel() can stop it from another thread
-        errors: list[str] = []
-        timed_out = threading.Event()
-
-        def drain() -> None:  # a full stderr pipe would stop the worker
-            for line in proc.stderr:  # type: ignore[union-attr]
-                if line.strip():
-                    errors.append(line.strip())
-                    del errors[:-20]
-
-        def expire() -> None:
-            timed_out.set()
-            kill(proc)
-
-        reader = threading.Thread(target=drain, daemon=True)
-        reader.start()
-        limit = self._limit(options)
-        timer = threading.Timer(limit, expire)
-        timer.daemon = True
-        timer.start()
-        seen = 0  # events that are parts of the result
-        try:
-            assert proc.stdin is not None and proc.stdout is not None
-            try:
-                cache = self._cache_dir(code)
-                request = {
-                    "code": code,
-                    "options": options,
-                    "parts": parts,
-                    "cache": str(cache) if cache else None,
-                    "resume": self._resume(code, options, parts),
-                }
-                proc.stdin.write(json.dumps(request))
-                proc.stdin.close()
-            except OSError:
-                pass  # the worker is gone: its exit says why
-            for line in proc.stdout:
-                try:
-                    event = json.loads(line)
-                except ValueError:
-                    continue  # not an event: whatever else got onto stdout
-                if event.get("part") not in ("stage", None):
-                    seen += 1
-                yield event
-            proc.wait()
-            reader.join(timeout=2)  # what the worker said last is read before the verdict is made of it
-            if timed_out.is_set():
-                yield verdict("timeout", f"the simulation did not finish within {limit:.0f} s")
-            elif proc.returncode is not None and proc.returncode < 0:  # a native crash, not the model
-                if seen == 0 and not retried:
-                    yield from self._events(code, options, parts, state, retried=True)
-                    return
-                yield verdict("internal", f"the simulation was killed by signal {-proc.returncode}")
-            elif proc.returncode != 0:
-                yield verdict(
-                    "internal", errors[-1] if errors else f"the simulation exited with status {proc.returncode}"
-                )
-            else:
-                yield {"part": "end"}
-        finally:
-            timer.cancel()
-            if proc.poll() is None:  # closed early, or an error: nobody wants the rest
-                kill(proc)
-            proc.wait()
-            for pipe in (proc.stdout, proc.stderr):
-                if pipe is not None:
-                    pipe.close()
+        folder = self._code.folder(code)
+        request = {
+            "code": code,
+            "options": options,
+            "parts": parts,
+            "cache": str(folder) if folder else None,
+            "resume": self._resume(code, options, parts),
+        }
+        return worker_events(self._python, request, self._limit(options), state)
